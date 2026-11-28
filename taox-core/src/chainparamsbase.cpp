@@ -30,7 +30,7 @@ std::unique_ptr<CBaseChainParams> CreateBaseChainParams(const ChainType chain)
         return std::make_unique<CBaseChainParams>("", 11341);
     }
     if (chain == ChainType::REGTEST) {
-        return std::make_unique<CBaseChainParams>("regtest", 31338);
+        return std::make_unique<CBaseChainParams>("regtest", 32338);
     }
     throw std::runtime_error("Unsupported Denzuve network");
 }
