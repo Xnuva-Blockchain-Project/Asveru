@@ -6,6 +6,10 @@ Formerly Europa (ERA) | XNUVA Blockchain Project
 
 Aurzola is the intended modernised identity of the existing pure Proof-of-Work Europa blockchain, inspired by the Roman aureus. The objective is continuity, reliability and independent project-owned development, not a new chain, token sale, re-genesis or coin swap.
 
+## Release objective — 28 November 2026
+
+Transition Release 1 targets a fully qualified production release because legacy Europa reliability issues affect wallets, nodes, treasury and explorer operations. Internal experimental builds are intermediate milestones, not the finishing point. No production cutover or RandomX mainnet activation is authorised until applicable Golden Standard gates pass and separate approval is recorded.
+
 ## Priorities
 
 Investigate reported disappearing wallet balances, synchronisation and RPC instability, explorer interruptions and treasury accounting problems before changing consensus or wallet logic. These reports are symptoms, not proof that coins were destroyed or that a particular defect exists.
