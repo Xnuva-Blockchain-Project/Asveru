@@ -26,7 +26,7 @@ BOOST_FIXTURE_TEST_SUITE(validation_tests, TestingSetup)
 static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
 {
     int maxHalvings = 64;
-    CAmount nInitialSubsidy = 50 * COIN;
+    CAmount nInitialSubsidy = 10 * COIN;
 
     CAmount nPreviousSubsidy = nInitialSubsidy * 2; // for height == 0
     BOOST_CHECK_EQUAL(nPreviousSubsidy, nInitialSubsidy * 2);
@@ -58,14 +58,48 @@ BOOST_AUTO_TEST_CASE(block_subsidy_test)
 BOOST_AUTO_TEST_CASE(subsidy_limit_test)
 {
     const auto chainParams = CreateChainParams(*m_node.args, ChainType::MAIN);
-    CAmount nSum = 0;
-    for (int nHeight = 0; nHeight < 14000000; nHeight += 1000) {
-        CAmount nSubsidy = GetBlockSubsidy(nHeight, chainParams->GetConsensus());
-        BOOST_CHECK(nSubsidy <= 50 * COIN);
-        nSum += nSubsidy * 1000;
-        BOOST_CHECK(MoneyRange(nSum));
+    const auto& consensus = chainParams->GetConsensus();
+
+    BOOST_REQUIRE_EQUAL(consensus.nSubsidyHalvingInterval, 210000);
+    BOOST_REQUIRE_EQUAL(consensus.nRecoveryActivationHeight, 18000);
+    BOOST_CHECK_EQUAL(MAX_MONEY, 4200000LL * COIN);
+
+    CAmount nSum{0};
+    CAmount nDeductions{0};
+
+    constexpr int first_zero_height{6300000};
+    constexpr CAmount recovery_advance{49310LL * COIN};
+
+    for (int height = 0; height <= first_zero_height; ++height) {
+        const CAmount subsidy = GetBlockSubsidy(height, consensus);
+        const CAmount base = (10 * COIN) >> (height / 210000);
+
+        CAmount expected{base};
+
+        if (height >= 18000 && height < 210000) {
+            expected -= 25682291;
+            if (height - 18000 < 128000) {
+                expected -= 1;
+            }
+        }
+
+        BOOST_REQUIRE_EQUAL(subsidy, expected);
+        BOOST_REQUIRE(MoneyRange(subsidy));
+
+        nDeductions += base - subsidy;
+        nSum += subsidy;
+
+        if (height == 18000) {
+            nSum += recovery_advance;
+        }
+
+        BOOST_REQUIRE(MoneyRange(nSum));
     }
-    BOOST_CHECK_EQUAL(nSum, CAmount{2099999997690000});
+
+    BOOST_CHECK_EQUAL(nDeductions, recovery_advance);
+    BOOST_CHECK_EQUAL(nSum, CAmount{419999997270000});
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(6299999, consensus), 1);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(6300000, consensus), 0);
 }
 
 BOOST_AUTO_TEST_CASE(signet_parse_tests)

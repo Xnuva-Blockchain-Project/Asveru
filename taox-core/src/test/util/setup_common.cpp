@@ -433,7 +433,7 @@ TestChain100Setup::TestChain100Setup(
     TestOpts opts)
     : TestingSetup{ChainType::REGTEST, opts}
 {
-    // Deterministic test clock after the pinned TAO regtest genesis.
+    // Deterministic test clock after the pinned Aurzola regtest genesis.
     SetMockTime(1763856000 + 60);
     constexpr std::array<unsigned char, 32> vchKey = {
         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}};
@@ -450,11 +450,11 @@ TestChain100Setup::TestChain100Setup(
         Assert(chain.Genesis()->GetBlockHash() ==
                m_node.chainman->GetConsensus().hashGenesisBlock);
 
-        // Native deterministic tip observed in two separately
-        // constructed fixtures during K10F; requalify on every run.
+        // Aurzola deterministic tip reproduced in FOUNDATION-005B.
+        // Retain strict identity checks on every fixture construction.
         Assert(chain.Tip()->GetBlockHash().ToString() ==
-               "5a93a1067a38c3d0462e69d997a3b12b7dc7d1fd90f4bae91b58325900bb3e19");
-        std::cerr << "DENZUVE_FIXTURE_TIP="
+               "75b043b13a87caf476575dcd80c210e9ebb24a3ab3d621c0e9675397e0b5d1be");
+        std::cerr << "AURZOLA_FIXTURE_TIP="
                   << chain.Tip()->GetBlockHash().ToString()
                   << std::endl;
     }
@@ -556,18 +556,35 @@ CBlock TestChain100Setup::CreateBlock(
         }
     }
 
-    // A light hasher is sufficient for low-difficulty test mining.
-    std::unique_ptr<tao::experimental::RandomXLightHasher> hasher;
+    // Test-only, thread-local cache for low-difficulty mining.
+    // Reuse a light hasher only when the complete consensus seed matches.
+    // Reset on Scrypt blocks and rebuild on every seed transition.
+    static thread_local std::optional<uint256> cached_seed;
+    static thread_local
+        std::unique_ptr<tao::experimental::RandomXLightHasher>
+            cached_hasher;
 
-    if (seed) {
+    if (!seed) {
+        cached_hasher.reset();
+        cached_seed.reset();
+    } else if (!cached_hasher || cached_seed != seed) {
         const std::span<const unsigned char> seed_bytes{
             seed->data(), seed->size()
         };
 
-        hasher =
+        cached_hasher.reset();
+        cached_seed.reset();
+
+        cached_hasher =
             std::make_unique<tao::experimental::RandomXLightHasher>(
                 std::as_bytes(seed_bytes));
+
+        cached_seed = seed;
     }
+
+    auto* hasher = seed ? cached_hasher.get() : nullptr;
+
+    Assert(!seed || (hasher && cached_seed == seed));
 
     bool solved = false;
 
