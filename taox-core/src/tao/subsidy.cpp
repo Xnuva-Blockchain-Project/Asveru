@@ -2,18 +2,17 @@
 // UNTESTED / DO NOT RELEASE.
 
 #include <tao/subsidy.h>
+#include <aurzola/monetary_policy.h>
 #include <consensus/params.h>
 
 namespace tao {
 
 CAmount GetBlockSubsidy(const int height, const Consensus::Params& params)
 {
-    const int halvings = height / params.nSubsidyHalvingInterval;
-    if (halvings >= 64) return 0;
-
-    CAmount subsidy = 50 * COIN;
-    subsidy >>= halvings;
-    return subsidy;
+    return aurzola::monetary::BlockSubsidy(
+        height,
+        params.nSubsidyHalvingInterval,
+        params.nRecoveryActivationHeight);
 }
 
 } // namespace tao

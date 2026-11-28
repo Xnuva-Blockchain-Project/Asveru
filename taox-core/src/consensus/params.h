@@ -85,6 +85,8 @@ struct BIP9Deployment {
 struct Params {
     uint256 hashGenesisBlock;
     int nSubsidyHalvingInterval;
+    // Recovery disabled until network-specific integration.
+    int nRecoveryActivationHeight{-1};
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and
