@@ -41,6 +41,7 @@
 #include <policy/truc_policy.h>
 #include <pow.h>
 #include <tao/subsidy.h>
+#include <aurzola/recovery.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
 #include <random.h>
@@ -2575,7 +2576,48 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<SecondsDouble>(m_chainman.time_connect),
              Ticks<MillisecondsDouble>(m_chainman.time_connect) / m_chainman.num_blocks_total);
 
-    CAmount blockReward = nFees + GetBlockSubsidy(pindex->nHeight, params.GetConsensus());
+    const bool recovery_activation =
+        aurzola::recovery::IsActivation(
+            pindex->nHeight, params.GetConsensus());
+
+    if (recovery_activation && state.IsValid()) {
+        const auto& outputs = block.vtx[0]->vout;
+
+        if (outputs.size() <
+            1 + era_recovery::OUTPUT_COUNT) {
+
+            state.Invalid(
+                BlockValidationResult::BLOCK_CONSENSUS,
+                "bad-era-recovery-count");
+
+        } else {
+            for (std::size_t i = 0;
+                 i < era_recovery::OUTPUT_COUNT; ++i) {
+
+                const auto expected =
+                    aurzola::recovery::ExpectedOutput(i);
+
+                const auto& actual = outputs[i + 1];
+
+                if (actual.nValue != expected.nValue ||
+                    actual.scriptPubKey != expected.scriptPubKey) {
+
+                    state.Invalid(
+                        BlockValidationResult::BLOCK_CONSENSUS,
+                        "bad-era-recovery-output");
+                    break;
+                }
+            }
+        }
+    }
+
+    CAmount blockReward =
+        nFees + GetBlockSubsidy(
+            pindex->nHeight, params.GetConsensus());
+
+    if (recovery_activation) {
+        blockReward += era_recovery::TOTAL_VALUE;
+    }
     if (block.vtx[0]->GetValueOut() > blockReward && state.IsValid()) {
         state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount",
                       strprintf("coinbase pays too much (actual=%d vs limit=%d)", block.vtx[0]->GetValueOut(), blockReward));

@@ -4,6 +4,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <node/miner.h>
+#include <aurzola/recovery.h>
 #include <chain_identity_security.h>
 
 #include <chain.h>
@@ -145,6 +146,10 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     assert(pindexPrev != nullptr);
     nHeight = pindexPrev->nHeight + 1;
 
+    const bool recovery_activation =
+        aurzola::recovery::IsActivation(
+            nHeight, chainparams.GetConsensus());
+
     pblock->nVersion = m_chainstate.m_chainman.m_versionbitscache.ComputeBlockVersion(pindexPrev, chainparams.GetConsensus());
     // -regtest only: allow overriding block.nVersion with
     // -blockversion=N to test forking scenarios
@@ -155,7 +160,8 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     pblock->nTime = TicksSinceEpoch<std::chrono::seconds>(NodeClock::now());
     m_lock_time_cutoff = pindexPrev->GetMedianTimePast();
 
-    if (m_mempool) {
+    // Preserve Europa's reserved recovery template.
+    if (m_mempool && !recovery_activation) {
         LOCK(m_mempool->cs);
         m_mempool->StartBlockBuilding();
         addChunks();
@@ -186,6 +192,18 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     const CAmount block_reward{nFees + GetBlockSubsidy(nHeight, chainparams.GetConsensus())};
     coinbaseTx.vout[0].nValue = block_reward;
     coinbase_tx.block_reward_remaining = block_reward;
+
+    if (recovery_activation) {
+        for (std::size_t i = 0;
+             i < era_recovery::OUTPUT_COUNT; ++i) {
+
+            const auto output =
+                aurzola::recovery::ExpectedOutput(i);
+
+            coinbaseTx.vout.push_back(output);
+            coinbase_tx.required_outputs.push_back(output);
+        }
+    }
 
     // Start the coinbase scriptSig with the block height as required by BIP34.
     // Mining clients are expected to append extra data to this prefix, so

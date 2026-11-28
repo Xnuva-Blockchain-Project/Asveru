@@ -78,8 +78,8 @@ public:
         consensus.signet_challenge.clear();
 
         consensus.nSubsidyHalvingInterval = 210000;
-        // Development only: recovery activation awaits complete integration.
-        consensus.nRecoveryActivationHeight = -1;
+        // Preserve the original Europa recovery consensus.
+        consensus.nRecoveryActivationHeight = 18000;
 
         // Preserve Europa's historical activation heights.
         // Full script-rule compatibility requires historical replay.
