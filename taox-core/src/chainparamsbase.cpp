@@ -27,7 +27,7 @@ const CBaseChainParams& BaseParams()
 std::unique_ptr<CBaseChainParams> CreateBaseChainParams(const ChainType chain)
 {
     if (chain == ChainType::MAIN) {
-        return std::make_unique<CBaseChainParams>("", 31138);
+        return std::make_unique<CBaseChainParams>("", 11341);
     }
     if (chain == ChainType::REGTEST) {
         return std::make_unique<CBaseChainParams>("regtest", 31338);

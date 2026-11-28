@@ -57,6 +57,37 @@ static CBlock CreateTAOGenesisBlock()
     return genesis;
 }
 
+static CBlock CreateEuropaGenesisBlock()
+{
+    const char* pszTimestamp =
+        "Europa Time For Zeus 23032023 1645";
+    const CScript genesisOutputScript =
+        CScript() << ParseHex("04c59ce68603af394b4c4d8155c17eaad7de6d987b2c4e3c0490c255b32f9be060f94d7f66416275fc6cd30f2dc4b087c42113a30f094486a5d46d1484432e810e")
+                  << OP_CHECKSIG;
+
+    CMutableTransaction txNew;
+    txNew.version = 1;
+    txNew.vin.resize(1);
+    txNew.vout.resize(1);
+    txNew.vin[0].scriptSig =
+        CScript() << 486604799 << CScriptNum(4)
+                  << std::vector<unsigned char>(
+                         reinterpret_cast<const unsigned char*>(pszTimestamp),
+                         reinterpret_cast<const unsigned char*>(pszTimestamp) + std::strlen(pszTimestamp));
+    txNew.vout[0].nValue = 10 * COIN;
+    txNew.vout[0].scriptPubKey = genesisOutputScript;
+
+    CBlock genesis;
+    genesis.nVersion = 1;
+    genesis.nTime = 1679590894;
+    genesis.nBits = 0x1e0ffff0;
+    genesis.nNonce = 831965;
+    genesis.vtx.push_back(MakeTransactionRef(std::move(txNew)));
+    genesis.hashPrevBlock.SetNull();
+    genesis.hashMerkleRoot = BlockMerkleRoot(genesis);
+    return genesis;
+}
+
 static void DisableAllVersionBits(Consensus::Params& consensus)
 {
     for (auto& deployment : consensus.vDeployments) {
@@ -78,15 +109,17 @@ public:
         consensus.signet_challenge.clear();
 
         consensus.nSubsidyHalvingInterval = 210000;
+        // Development only: recovery activation awaits complete integration.
+        consensus.nRecoveryActivationHeight = -1;
 
-        // TAO Revival only introduces the serialized-height/version-2 rule
-        // at height 710000. Later Bitcoin softforks did not exist in Revival.
-        consensus.BIP34Height = 710000;
+        // Preserve Europa's historical activation heights.
+        // Full script-rule compatibility requires historical replay.
+        consensus.BIP34Height = 0;
         consensus.BIP34Hash = uint256{}; // intentionally unknown; keeps BIP30 checks enabled
-        consensus.BIP65Height = std::numeric_limits<int>::max();
-        consensus.BIP66Height = std::numeric_limits<int>::max();
-        consensus.CSVHeight = std::numeric_limits<int>::max();
-        consensus.SegwitHeight = std::numeric_limits<int>::max();
+        consensus.BIP65Height = 0;
+        consensus.BIP66Height = 0;
+        consensus.CSVHeight = 0;
+        consensus.SegwitHeight = 0;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
 
         DisableAllVersionBits(consensus);
@@ -106,39 +139,39 @@ public:
         consensus.nMinimumChainWork = uint256{};
         consensus.defaultAssumeValid = uint256{};
 
-        pchMessageStart = {0xb3, 0x3d, 0xdc, 0x92};
-        nDefaultPort = 31137;
+        pchMessageStart = {0x44, 0x5c, 0xfb, 0x14};
+        nDefaultPort = 11342;
         nPruneAfterHeight = 100000;
         m_assumed_blockchain_size = 1;
         m_assumed_chain_state_size = 1;
 
-        genesis = CreateTAOGenesisBlock();
+        genesis = CreateEuropaGenesisBlock();
         consensus.hashGenesisBlock = genesis.GetHash();
         assert(consensus.hashGenesisBlock ==
-               uint256{"41de2a4b7018115eae4a3e7e82189b551aaf871af66929fa28a49ee852abb67e"});
+               uint256{"3371d05fac15f3aa5ceb494538e736ea3b9fcb5c78613ef57c0abe3205ac44a3"});
         assert(genesis.hashMerkleRoot ==
-               uint256{"cb8d58accf6e38658164002f3258e6f9123206997d234537aa725898c1fb1c62"});
+               uint256{"088e3e73609b492d5848cce9d2bc2eab6714fc7fd5c5580a4c40dd142cedb603"});
 
         // Revival source has only explicit genesis/height-1 checkpoints and
         // no authoritative modern-format seed set in this migration phase.
         vSeeds.clear();
         vFixedSeeds.clear();
 
-        base58Prefixes[PUBKEY_ADDRESS] = {65};
+        base58Prefixes[PUBKEY_ADDRESS] = {34};
         base58Prefixes[SCRIPT_ADDRESS] = {5};
-        base58Prefixes[SECRET_KEY] = {193};
+        base58Prefixes[SECRET_KEY] = {161};
 
         // Revival predates HD extended-key and Bech32 formats. These extended
         // key prefixes are temporary modern-wallet plumbing, not historical
         // TAO consensus identity, and are release-gated pending wallet review.
         base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x88, 0xB2, 0x1E};
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x88, 0xAD, 0xE4};
-        bech32_hrp = "tao-disabled";
+        bech32_hrp = "era";
 
         fDefaultConsistencyChecks = false;
         m_is_mockable_chain = false;
         m_assumeutxo_data.clear();
-        chainTxData = {1513853104, 1, 0.0};
+        chainTxData = {1679590894, 1, 0.0};
 
         // Non-consensus header-sync memory tuning; calibrate during testing.
         m_headers_sync_params = {.commitment_period = 673, .redownload_buffer_size = 14460};

@@ -23,7 +23,7 @@
  */
 // Preserve the historical TaoCoin cryptographic domain.
 // Presentation rebranding must not invalidate historical signatures.
-const std::string MESSAGE_MAGIC = "TaoCoin Signed Message:\n";
+const std::string MESSAGE_MAGIC = "Europa Signed Message:\n";
 
 MessageVerificationResult MessageVerify(
     const std::string& address,

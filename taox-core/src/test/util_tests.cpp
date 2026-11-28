@@ -1603,7 +1603,7 @@ BOOST_AUTO_TEST_CASE(denzuve_historical_message_domain)
 {
     BOOST_CHECK_EQUAL(
         MESSAGE_MAGIC,
-        "TaoCoin Signed Message:\n");
+        "Europa Signed Message:\n");
 
     BOOST_CHECK_EQUAL(
         MessageVerify(
