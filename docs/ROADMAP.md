@@ -1,6 +1,6 @@
 # Aurzola Transition Release 1 — initial qualification plan
 
-28 November 2026 — all checkpoints OPEN. No software qualification claimed.
+28 November 2026 — production release target; all checkpoints OPEN. No software qualification claimed. Experimental builds are intermediate checkpoints.
 
 | Checkpoint | Work and exit evidence |
 |---|---|
@@ -11,7 +11,9 @@
 | AUZV-005 | Historical replay, UTXO and monetary reconciliation, legacy wallet migration and signing compatibility; preserve original issuance policy. |
 | AUZV-006 | Functional isolated nodes, mining, payment, maturity, recovery, restart and explorer/treasury interface checks; native regression ledger and independent negative tests. |
 | AUZV-007 | Rebrand after basic functional qualification; use shared localisation, preserve historical identities and requalify branded candidate. |
-| AUZV-008 | Controlled experimental package and review; exact source tags, binary checksums, dependency notices, limitations and explicit distribution approval. |
-| AUZV-009 | Later full production qualification: fresh full regression, cross-machine and real-network acceptance, historical continuity, security/proxy/resource review, treasury integration, 24–48h sustained operation, rollback and independent review. |
+| AUZV-008 | Internal experimental candidate package and review; exact source tags, binary checksums, dependency notices, limitations and explicit distribution approval. |
+| AUZV-009 | Mandatory full production qualification before release: fresh full regression, cross-machine and real-network acceptance, historical continuity, security/proxy/resource review, treasury integration, 24–48h sustained operation, rollback and independent review. |
+
+| AUZV-010 | Production release and separately approved staged cutover: verify exact signed-off source and package, operator instructions, backups and rollback, monitor node/wallet/treasury/explorer reconciliation before wider deployment. RandomX activation is a separate consensus decision. |
 
 Checkpoint identifiers are initial planning labels, not existing completed tests. Refine them after the source audit. Do not carry Denzuve PASS results into Aurzola. Production release and activation remain HOLD. Research into adaptive lost-coin emission is separately gated and excluded from Transition Release 1; no change to issuance authorised.
