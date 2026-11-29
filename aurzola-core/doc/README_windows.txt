@@ -1,23 +1,11 @@
-Bitcoin Core
-=============
+Aurzola Core — experimental development software
 
-Intro
------
-Bitcoin is a free open source peer-to-peer electronic cash system that is
-completely decentralized, without the need for a central server or trusted
-parties.  Users hold the crypto keys to their own money and transact directly
-with each other, with the help of a P2P network to check for double-spending.
+Aurzola (AUZV) continues the Europa (ERA) blockchain.
+Windows binaries and installers require independent qualification.
 
+If testing an independently built and verified Windows package, run aurzola-qt.exe
+in an isolated environment. Mainnet mining remains disabled. Retain original
+Europa installations and verified offline wallet backups.
 
-Setup
------
-Unpack the files into a directory and run bitcoin-qt.exe.
-
-Bitcoin Core is the original Bitcoin client and it builds the backbone of the network.
-However, it downloads and stores the entire history of Bitcoin transactions;
-depending on the speed of your computer and network connection, the synchronization
-process can take anywhere from a few hours to a day or more.
-
-See the bitcoin wiki at:
-  https://en.bitcoin.it/wiki/Main_Page
-for more help and information.
+See https://github.com/Xnuva-Blockchain-Project/Aurzola for project status.
+Do not use development builds to store or transfer funds.

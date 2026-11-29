@@ -90,3 +90,7 @@ No wallet files, keys, RPC cookies or private production evidence in Git.
 TR2-C/D also refine GUI progress reporting during IBD and disk loading,
 guard invalid progress/ETA arithmetic, and refine desktop installation
 paths. No GUI responsiveness or install qualification is claimed yet.
+
+## TR2-E/F — identity and directory boundary
+
+Active source renamed to `aurzola-core/`; update external build scripts and use a fresh CMake build directory. Windows wrapper branding and active application documentation corrected. Full internal identifier and translation/packaging audit remains open. See [identity audit](AURZOLA-TR2-IDENTITY.md).

@@ -2,13 +2,13 @@
 
 Formerly Europa (ERA) | XNUVA Blockchain Project
 
-**Status — 28 November 2026: preparation only. No Aurzola executable or release exists in this repository. Production Europa remains unchanged.**
+**Status — 29 November 2026: Transition Release 2 development. RC1 (Frankenstein) is publicly available for experimental non-mining node testing only. Existing Europa wallets and mining remain on their existing software.**
 
 Aurzola is the intended modernised identity of the existing pure Proof-of-Work Europa blockchain, inspired by the Roman aureus. The objective is continuity, reliability and independent project-owned development, not a new chain, token sale, re-genesis or coin swap.
 
-## Release objective — 28 November 2026
+## Release objective — 29 November 2026
 
-Transition Release 1 targets a fully qualified production release because legacy Europa reliability issues affect wallets, nodes, treasury and explorer operations. Internal experimental builds are intermediate milestones, not the finishing point. No production cutover or RandomX mainnet activation is authorised until applicable Golden Standard gates pass and separate approval is recorded.
+Transition Release 2 targets a fully qualified production release because legacy Europa reliability issues affect wallets, nodes, treasury and explorer operations. Internal experimental builds are intermediate milestones, not the finishing point. No production cutover or RandomX mainnet activation is authorised until applicable Golden Standard gates pass and separate approval is recorded.
 
 ## Priorities
 
