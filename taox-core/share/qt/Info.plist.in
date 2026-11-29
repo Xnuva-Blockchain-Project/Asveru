@@ -34,16 +34,16 @@
   <string>????</string>
 
   <key>CFBundleExecutable</key>
-  <string>Denzuve-Qt</string>
+  <string>Aurzola-Qt</string>
 
   <key>CFBundleName</key>
-  <string>Denzuve-Qt</string>
+  <string>Aurzola-Qt</string>
 
   <key>LSHasLocalizedDisplayName</key>
   <true/>
 
   <key>CFBundleIdentifier</key>
-  <string>org.xnuva.denzuve</string>
+  <string>org.xnuva.aurzola</string>
 
   <key>CFBundleURLTypes</key>
   <array>
@@ -51,10 +51,10 @@
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>CFBundleURLName</key>
-      <string>org.xnuva.denzuve.payment</string>
+      <string>org.xnuva.aurzola.payment</string>
       <key>CFBundleURLSchemes</key>
       <array>
-        <string>denzuve</string>
+        <string>aurzola</string>
       </array>
     </dict>
   </array>

@@ -1,3 +1,5 @@
+OutFile "@abs_top_builddir@/aurzola-win64-setup.exe"
+
 Name "@CLIENT_NAME@"
 
 RequestExecutionLevel highest
@@ -50,7 +52,7 @@ Var StartMenuGroup
 !insertmacro MUI_LANGUAGE English
 
 # Installer attributes
-InstallDir $PROGRAMFILES64\Denzuve
+InstallDir $PROGRAMFILES64\Aurzola
 CRCCheck force
 XPStyle on
 BrandingText " "
@@ -103,7 +105,7 @@ Section -post SEC0001
     WriteRegDWORD HKCU "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$(^Name)" NoModify 1
     WriteRegDWORD HKCU "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$(^Name)" NoRepair 1
     WriteRegStr HKCR "@CLIENT_TARNAME@" "URL Protocol" ""
-    WriteRegStr HKCR "@CLIENT_TARNAME@" "" "URL:Denzuve"
+    WriteRegStr HKCR "@CLIENT_TARNAME@" "" "URL:Aurzola"
     WriteRegStr HKCR "@CLIENT_TARNAME@\DefaultIcon" "" $INSTDIR\@BITCOIN_GUI_NAME@@EXEEXT@
     WriteRegStr HKCR "@CLIENT_TARNAME@\shell\open\command" "" '"$INSTDIR\@BITCOIN_GUI_NAME@@EXEEXT@" "%1"'
 

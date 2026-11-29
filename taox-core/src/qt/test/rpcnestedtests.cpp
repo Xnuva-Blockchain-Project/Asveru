@@ -82,8 +82,8 @@ void RPCNestedTests::rpcNestedTests()
     QVERIFY(result == result2);
 
     RPCConsole::RPCExecuteCommandLine(m_node, result, "getblock(getbestblockhash())[tx][0]", &filtered);
-    // TAO historical genesis transaction (Denzuve continuity).
-    QVERIFY(result == "cb8d58accf6e38658164002f3258e6f9123206997d234537aa725898c1fb1c62");
+    // Europa historical genesis transaction (Aurzola continuity).
+    QVERIFY(result == "088e3e73609b492d5848cce9d2bc2eab6714fc7fd5c5580a4c40dd142cedb603");
     QVERIFY(filtered == "getblock(getbestblockhash())[tx][0]");
 
     RPCConsole::RPCParseCommandLine(nullptr, result, "createwallet test true", false, &filtered);
