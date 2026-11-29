@@ -26,7 +26,7 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 #=============================
 # Project / Package metadata
 #=============================
-set(CLIENT_NAME "Denzuve Core")
+set(CLIENT_NAME "Aurzola Core")
 set(CLIENT_VERSION_MAJOR 31)
 set(CLIENT_VERSION_MINOR 1)
 set(CLIENT_VERSION_BUILD 0)
@@ -57,8 +57,8 @@ set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES
 
 project(BitcoinCore
   VERSION ${CLIENT_VERSION_MAJOR}.${CLIENT_VERSION_MINOR}.${CLIENT_VERSION_BUILD}
-  DESCRIPTION "Denzuve cryptocurrency client software"
-  HOMEPAGE_URL "https://github.com/Xnuva-Blockchain-Project/Denzuve"
+  DESCRIPTION "Aurzola cryptocurrency client software"
+  HOMEPAGE_URL "https://github.com/Xnuva-Blockchain-Project/Aurzola"
   LANGUAGES NONE
 )
 
@@ -69,7 +69,7 @@ endif()
 
 set(COPYRIGHT_HOLDERS "The %s developers")
 set(COPYRIGHT_HOLDERS_FINAL "The Bitcoin Core developers")
-set(CLIENT_BUGREPORT "https://github.com/Xnuva-Blockchain-Project/Denzuve/issues")
+set(CLIENT_BUGREPORT "https://github.com/Xnuva-Blockchain-Project/Aurzola/issues")
 
 #=============================
 # Language setup

@@ -46,13 +46,13 @@ static const int TOOLTIP_WRAP_THRESHOLD = 80;
 /* Number of frames in spinner animation */
 #define SPINNER_FRAMES 36
 
-#define QAPP_ORG_NAME "Denzuve"
+#define QAPP_ORG_NAME "Aurzola"
 #define QAPP_ORG_DOMAIN "europazeus.org"
-#define QAPP_APP_NAME_DEFAULT "Denzuve-Qt"
-#define QAPP_APP_NAME_TESTNET "Denzuve-Qt-testnet"
-#define QAPP_APP_NAME_TESTNET4 "Denzuve-Qt-testnet4"
-#define QAPP_APP_NAME_SIGNET "Denzuve-Qt-signet"
-#define QAPP_APP_NAME_REGTEST "Denzuve-Qt-regtest"
+#define QAPP_APP_NAME_DEFAULT "Aurzola-Qt"
+#define QAPP_APP_NAME_TESTNET "Aurzola-Qt-testnet"
+#define QAPP_APP_NAME_TESTNET4 "Aurzola-Qt-testnet4"
+#define QAPP_APP_NAME_SIGNET "Aurzola-Qt-signet"
+#define QAPP_APP_NAME_REGTEST "Aurzola-Qt-regtest"
 
 /* One gigabyte (GB) in bytes */
 static constexpr uint64_t GB_BYTES{1000000000};
