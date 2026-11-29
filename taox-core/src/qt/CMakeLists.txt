@@ -285,7 +285,7 @@ if(XNUVA_SHARED_LOCALISATION)
   xnuva_add_localisation(
     bitcoinqt
     IDENTITY
-      "${PROJECT_SOURCE_DIR}/localisation/identity/denzuve.json"
+      "${PROJECT_SOURCE_DIR}/localisation/identity/aurzola.json"
     SOURCE_INVENTORY
       "${PROJECT_SOURCE_DIR}/localisation/source-inventory.ts"
   )

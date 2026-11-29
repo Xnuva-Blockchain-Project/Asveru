@@ -1,6 +1,6 @@
-# Independent Localisation dependency
+# Aurzola shared localisation integration
 
-Status: experimental Denzuve development integration.
+Status: development integration; wallet qualification pending.
 
 Repository:
 https://github.com/Xnuva-Blockchain-Project/Localisation
@@ -9,43 +9,37 @@ Dependency path:
 modules/localisation
 
 Pinned revision:
-05ea3e65c17e4c79dbe22fd9bffc6e121a9f5277
+73233b44e093f07a3a43dded29f9fc06cc71d6a2
 
-The Git submodule commit is the authoritative dependency
-revision. The development branch must not be followed
-automatically during application builds.
+The Git submodule commit is authoritative.
+Do not automatically follow development branches.
 
 ## Application-owned inputs
 
-- identity/denzuve.json
+- identity/aurzola.json
 - source-inventory.ts
 
-The source inventory is preserved from the qualified
-Denzuve presentation development baseline.
+The inventory contains 1249 source keys extracted from
+Aurzola application source, including the authenticated
+CMake-generated copyright attribution key.
 
-It is not automatically refreshed by this checkpoint.
-Application source changes require renewed extraction
-and source inventory qualification.
+Inherited language catalogues remain immutable.
 
-## Shared module responsibilities
+## Shared responsibilities
 
 - Identity validation.
-- Portable branding templates.
+- Portable source-key migration.
 - Deterministic catalogue generation.
-- Independent catalogue validation.
-- Application-aware filtering.
-- Native Qt translation compilation.
-- Deterministic Qt resource generation.
-- Reusable CMake integration.
+- Translation corrections and filtering.
+- Native Qt QM compilation.
+- Shared CMake resource generation.
 
-## Outstanding application integration
+## Outstanding qualification
 
-- Connect the existing Qt application build target.
-- Prevent duplicate translation resource registration.
-- Explicitly initialise static-library resources.
-- Qualify the integrated Denzuve wallet.
-- Verify application source inventory freshness.
-- Review translation suppression and placeholders.
+- Complete Aurzola wallet compilation.
+- Actual wallet language selection and fallback.
+- Translation and placeholder review.
+- Cross-platform qualification.
+- Final full application regression.
 
-No consensus changes, monetary changes, production
-deployment or mainnet activation are authorised.
+No consensus or monetary changes are authorised.
