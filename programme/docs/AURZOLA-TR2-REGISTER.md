@@ -16,7 +16,7 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R007 | Independent embedded release version | TR2-A development version; final tag mapping pending |
 | R008 | Universal one-click CPU mining | Shared engine source prepared; native/GUI integration pending |
 | R009 | GUI mining controls and statistics | Functional controls pending; cosmetic redesign deferred |
-| R010 | GUI consistency and localisation | Open |
+| R010 | GUI consistency and localisation | Existing artwork largely complete per operator; functional integration/localisation and runtime qualification remain open |
 | R011 | Universal migration module | Shared conversion/reconciliation/recovery source prepared; integration pending |
 | R012 | Legacy installation detection | MIG-004 discovery source prepared; integration and runtime qualification pending |
 | R013 | Graphical migration assistant | Functional migration assistant pending; cosmetic redesign deferred |
@@ -52,14 +52,16 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R043 | Standard systemd deployment | TR2-B sample service and guide; test pending |
 | R044 | Full 157 registered regression suites on exact candidate | Open; cumulative prior tests not sufficient |
 | R045 | 24–48h sustained operation | Open |
+| R046 | Forward-only RandomX mainnet transition | Agreed target TR2-K; activation parameters, implementation, independent qualification and coordinated deployment open |
 
 ## Immutable project boundaries
 
 Preserve the historical Europa chain, genesis and ownership, hard lifetime cap
 4,200,000 AUZV, base subsidy 10 AUZV, 210000-block halving, maturity 20,
 300-second spacing, P2P 11342 / RPC 11341 and the approved recovery
-activation at height 18000. Preserve Scrypt; no RandomX mainnet activation.
-Any proposed forward consensus change requires separate approval and qualification.
+activation at height 18000. Preserve historical Scrypt validation. Forward-only RandomX mainnet activation
+is an agreed release target; current consensus is unchanged until separately
+specified, approved and qualified. Preserve the independent recovery rules.
 
 ## Release gates
 
@@ -73,7 +75,8 @@ Point DIR_UNIT_TEST_DATA to the verified dataset; do not substitute empty fixtur
 Prior cumulative regression passes are not full exact-candidate qualification.
 
 Qualify end-user install, isolated migration and rollback, balances and ownership,
-real Scrypt block submission, cross-version acceptance, coinbase credit/maturity,
+real Scrypt block submission before transition, qualified RandomX activation,
+independent pre/post-transition acceptance, coinbase credit/maturity,
 send/receive, treasury and explorer accounting, node restart/recovery,
 and 24–48h sustained operation. Do not publish a production release until
 all applicable gates pass. Do not change RC1 binaries or existing lab nodes.

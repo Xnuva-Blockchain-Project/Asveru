@@ -12,7 +12,9 @@ and reward destination resolution. The reusable engine owns cancellation,
 worker lifecycle, CPU/thread limits, nonce partitioning, work refresh,
 hash-rate accounting and immutable status snapshots. Existing RandomX
 foundation remains pinned. Scrypt is the historical mainnet algorithm;
-RandomX is development-only on Aurzola.
+RandomX mainnet activation is an agreed release target (TR2-K); the
+current mainnet rules remain Scrypt until the separately approved forward
+activation boundary. See [activation gates](AURZOLA-TR2-RANDOMX-ACTIVATION.md).
 
 GUI and RPC must share the same local block-template safety boundary.
 Opt-in mining is off by default. Wallet locking, reorganisation, stale
