@@ -926,7 +926,7 @@ BOOST_AUTO_TEST_CASE(test_FormatParagraph)
 BOOST_AUTO_TEST_CASE(test_DenzuvePublicVersion)
 {
     const std::string version = FormatFullVersion();
-    const std::string prefix = "v" DENZUVE_RELEASE_VERSION "+";
+    const std::string prefix = "v" AURZOLA_RELEASE_VERSION "+";
 
     BOOST_CHECK_EQUAL(version.find(prefix), 0U);
     BOOST_CHECK_GT(version.size(), prefix.size());
