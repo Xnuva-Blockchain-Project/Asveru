@@ -364,6 +364,44 @@ BOOST_AUTO_TEST_CASE(aurzola_historical_p2sh_compatibility)
 }
 
 
+
+BOOST_AUTO_TEST_CASE(aurzola_base58_bech32_prefix_collision)
+{
+    SelectParams(ChainType::MAIN);
+
+    // Synthetic public vectors, independent of any production wallet.
+    const auto first = DecodeDestination(
+        "ERAHrdkKZiAYVjodgVaGZEs72mGT8YQEU7");
+    const auto second = DecodeDestination(
+        "ERa13QBfQJQTYqnGsUtZ2rWCLHtpXUqQAd");
+
+    BOOST_REQUIRE(IsValidDestination(first));
+    BOOST_REQUIRE(IsValidDestination(second));
+
+    BOOST_CHECK(std::holds_alternative<ScriptHash>(first));
+    BOOST_CHECK(std::holds_alternative<ScriptHash>(second));
+
+    BOOST_CHECK_EQUAL(
+        HexStr(GetScriptForDestination(first)),
+        "a91457d3ac8534efa464eeb800b0fb366f5e6856043387");
+
+    BOOST_CHECK_EQUAL(
+        HexStr(GetScriptForDestination(second)),
+        "a9145c4f9efd821f4352efc3f1b7f18b6cdbafa6ba3a87");
+
+    BOOST_CHECK(first == DecodeDestination(
+        "39hQHbQFgfC1bbuCzkFLyjF5Qe43CU76Ax"));
+
+    BOOST_CHECK(second == DecodeDestination(
+        "3A77UMqbXFRvehsrBjZdTLtAiAgQcJmkMo"));
+
+    BOOST_CHECK(!IsValidDestinationString(
+        "ERAHrdkKZiAYVjodgVaGZEs72mGT8YQEU1"));
+
+    BOOST_CHECK(!IsValidDestinationString(
+        "ERa13QBfQJQTYqnGsUtZ2rWCLHtpXUqQA1"));
+}
+
 BOOST_AUTO_TEST_CASE(aurzola_historical_segwit_v0)
 {
 

@@ -519,10 +519,18 @@ BOOST_FIXTURE_TEST_CASE(BasicOutputTypesTest, ListCoinsTest)
     // Earlier transfer outputs remain locked but are included
     // in the accounting query.
 
-    for (const auto& out_type : OUTPUT_TYPES) {
-        if (out_type == OutputType::UNKNOWN) continue;
+    // Aurzola supports the three historical Europa wallet output types.
+    // Keep all generic accounting buckets, including the unsupported type.
+    for (const auto out_type : {
+             OutputType::LEGACY,
+             OutputType::P2SH_SEGWIT,
+             OutputType::BECH32}) {
         TestCoinsResult(*this, out_type, 1 * COIN, expected_coins_sizes);
     }
+
+    // Unsupported Taproot address generation must fail explicitly.
+    BOOST_CHECK(!wallet->GetNewDestination(OutputType::BECH32M, ""));
+    BOOST_CHECK(!wallet->GetNewChangeDestination(OutputType::BECH32M));
 }
 
 BOOST_FIXTURE_TEST_CASE(wallet_disableprivkeys, TestChain100Setup)
