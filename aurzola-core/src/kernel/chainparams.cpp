@@ -126,7 +126,10 @@ public:
         // Seeds are discovery hints only, never consensus or privileged peers.
         // DNS seed names require separate deployment and qualification.
         vSeeds.clear();
-        vFixedSeeds = {0x01, 0x04, 0x51, 0x82, 0xd0, 0x97, 0x2c, 0x4e};
+        vFixedSeeds = {
+            0x01, 0x04, 0x51, 0x82, 0xd0, 0x97, 0x2c, 0x4e, // Historical T620
+            0x01, 0x04, 0x54, 0xf7, 0xa4, 0x3e, 0x2c, 0x4e, // Contabo VPS 1; external qualification pending
+        };
 
         base58Prefixes[PUBKEY_ADDRESS] = {34};
         base58Prefixes[SCRIPT_ADDRESS] = {5};

@@ -35,7 +35,7 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R026 | Transaction column widths | RC2 source |
 | R027 | Inherited TAO mining messages | RC2 source; audit remaining |
 | R028 | Historical Scrypt and production mining gate | Partial: RC2 guard; mining disabled |
-| R029 | Automatic discovery and seeds | TR2-G: restored published historical fixed seed; fresh external sync and independent DNS/seed redundancy pending |
+| R029 | Automatic discovery and seeds | TR2-G/H: historical T620 and operator-approved Contabo VPS 1 fixed seeds; external reachability, fresh sync and DNS redundancy pending |
 | R030 | Independent architecture and naming | Partial: TR2-A/B; deeper audit pending |
 | R031 | Standard module interfaces | Open |
 | R032 | Independent module versioning and qualification | Open |

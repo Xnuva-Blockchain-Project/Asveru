@@ -52,6 +52,13 @@ BOOST_AUTO_TEST_CASE(aurzola_fixed_seed_identity)
     BOOST_CHECK(seed.IsValid());
     BOOST_CHECK(seed.IsRoutable());
     BOOST_CHECK_EQUAL(seed.ToStringAddrPort(), "81.130.208.151:11342");
+    BOOST_REQUIRE(!stream.empty());
+    CService second;
+    stream >> second;
+    BOOST_CHECK(second.IsValid());
+    BOOST_CHECK(second.IsRoutable());
+    BOOST_CHECK_EQUAL(second.ToStringAddrPort(), "84.247.164.62:11342");
+    BOOST_CHECK(seed != second);
     BOOST_CHECK(stream.empty());
     BOOST_CHECK(Params().FixedSeeds().empty());
     BOOST_CHECK(Params().DNSSeeds().empty());

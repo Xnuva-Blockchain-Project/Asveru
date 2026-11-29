@@ -16,9 +16,13 @@ when reachable networks have no addresses; normal fallback is after about
 peers.dat persistence and reconnection paths remain unchanged. No consensus,
 chainwork, mining policy, wallet, port or wire identity changes.
 
-This is an initial source correction, not a live discovery PASS. A single
-historical endpoint is not sufficient redundancy for production. Its current
-external P2P reachability and service flags must be tested. DNS seeds remain
+TR2-H adds the operator-approved Contabo VPS 1 endpoint 84.247.164.62:11342
+(BIP155 tuple 01 04 54 f7 a4 3e 2c 4e). The experimental Aurzola service
+was previously configured to listen on this P2P port and synced the
+historical chain. Independent inbound public P2P reachability and service
+flags remain to be verified for both endpoints. Two hosting locations
+reduce single-host dependence but share project administration.
+This is a source correction, not a live discovery PASS. DNS seeds remain
 empty until actually provisioned and independently qualified; do not invent
 DNS hostnames or assume a VPS address is reachable merely because RPC works.
 No privileged peer or operator whitelist. Preserve -connect, -fixedseeds=0,
