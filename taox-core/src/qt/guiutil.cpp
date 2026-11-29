@@ -148,8 +148,10 @@ void AddButtonShortcut(QAbstractButton* button, const QKeySequence& shortcut)
 
 bool parseBitcoinURI(const QUrl &uri, SendCoinsRecipient *out)
 {
-    // return if URI is not valid or is no denzuve: URI
-    if(!uri.isValid() || uri.scheme() != QString("denzuve"))
+    // return if URI is not valid or is neither an aurzola: nor a legacy europa: URI
+    if (!uri.isValid() ||
+        (uri.scheme() != QString("aurzola") &&
+         uri.scheme() != QString("europa")))
         return false;
 
     SendCoinsRecipient rv;
@@ -212,7 +214,7 @@ QString formatBitcoinURI(const SendCoinsRecipient &info)
 {
     bool bech_32 = info.address.startsWith(QString::fromStdString(Params().Bech32HRP() + "1"));
 
-    QString ret = QString("denzuve:%1").arg(bech_32 ? info.address.toUpper() : info.address);
+    QString ret = QString("aurzola:%1").arg(bech_32 ? info.address.toUpper() : info.address);
     int paramCount = 0;
 
     if (info.amount)

@@ -241,7 +241,7 @@ void WalletModel::sendCoins(WalletModelTransaction& transaction)
         std::vector<std::pair<std::string, std::string>> vOrderForm;
         for (const SendCoinsRecipient &rcp : transaction.getRecipients())
         {
-            if (!rcp.message.isEmpty()) // Message from normal denzuve:URI (denzuve:123...?message=example)
+            if (!rcp.message.isEmpty()) // Message from normal aurzola:URI (aurzola:123...?message=example)
                 vOrderForm.emplace_back("Message", rcp.message.toStdString());
         }
 
