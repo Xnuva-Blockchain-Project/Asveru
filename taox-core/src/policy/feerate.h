@@ -16,7 +16,7 @@
 #include <string>
 #include <type_traits>
 
-const std::string CURRENCY_UNIT = "DZUV"; // One formatted unit
+const std::string CURRENCY_UNIT = "AUZV"; // One formatted unit
 const std::string CURRENCY_ATOM = "Princeps"; // One indivisible minimum value unit
 
 enum class FeeRateFormat {
