@@ -52,7 +52,7 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R043 | Standard systemd deployment | TR2-B sample service and guide; test pending |
 | R044 | Full 157 registered regression suites on exact candidate | Open; cumulative prior tests not sufficient |
 | R045 | 24–48h sustained operation | Open |
-| R046 | Forward-only RandomX mainnet transition | Agreed target TR2-K; activation parameters, implementation, independent qualification and coordinated deployment open |
+| R046 | Forward-only RandomX mainnet transition | Agreed target TR2-K/L; activation strictly after recovery height 18000; exact parameters, implementation, independent qualification and coordinated deployment open |
 
 ## Immutable project boundaries
 

@@ -30,3 +30,16 @@ is implied. Current mainnet consensus remains unchanged by this record.
 
 Existing approved artwork is retained. Functional GUI controls and
 responsiveness remain mandatory; wholesale cosmetic redesign is not needed.
+
+## TR2-L — recovery-first activation sequencing
+
+Operator direction: RandomX mainnet activation must follow the existing
+lost-coins recovery activation at height 18000. Keep height 18000 under
+historical Scrypt validation. Require a separately reviewed activation
+height strictly greater than 18000 and a sufficient observation interval
+for recovery accounting, maturity, independent chain agreement and upgraded
+peer readiness. No exact height or interval is approved by this record.
+Test reorganisation and replay across both independent boundaries. If the
+recovery has not qualified, do not proceed with live RandomX activation;
+coordinate any change to a published activation plan before its boundary.
+No runtime consensus values changed.
