@@ -127,7 +127,7 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     if (chainparams.GetChainType() != ChainType::REGTEST &&
         !tao::security::ProductionBlockCreationMayBeEnabled()) {
         throw std::runtime_error(
-            "TAO: block production disabled pending chain verification");
+            "Aurzola: block production disabled pending chain verification");
     }
 
     const auto time_start{SteadyClock::now()};
