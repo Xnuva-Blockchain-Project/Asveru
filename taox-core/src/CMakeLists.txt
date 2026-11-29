@@ -84,7 +84,7 @@ target_link_libraries(bitcoin_consensus
 # XNUVA RandomX foundation for consensus validation and mining.
 # Compiling RandomX support does not activate it on mainnet.
 option(TAO_ENABLE_RANDOMX
-  "Build the pinned RandomX engine for Denzuve consensus and mining"
+  "Build the pinned RandomX engine for Aurzola development and consensus tests"
   ON
 )
 if(TAO_ENABLE_RANDOMX)
@@ -109,7 +109,7 @@ if(TAO_ENABLE_RANDOMX)
     xnuva::randomx_foundation
   )
 
-  # TaoX offline wrong-seed consensus-boundary fixture.
+  # Offline wrong-seed consensus-boundary fixture.
   add_executable(tao-randomx-wrong-seed-test
     tao/crypto/randomx_wrong_seed_test.cpp
   )

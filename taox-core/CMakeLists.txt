@@ -36,7 +36,7 @@ set(CLIENT_VERSION_IS_RELEASE "false")
 # Independent Aurzola public release identity.
 # CLIENT_VERSION_* retains the inherited compatibility
 # numbering until a separately qualified migration.
-set(AURZOLA_RELEASE_VERSION "1.0.0-rc2")
+set(AURZOLA_RELEASE_VERSION "1.0.0-transition2-dev")
 set(COPYRIGHT_YEAR "2026")
 
 # During the enabling of the CXX and CXXOBJ languages, we modify

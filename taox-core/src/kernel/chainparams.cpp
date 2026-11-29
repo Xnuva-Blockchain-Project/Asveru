@@ -121,8 +121,8 @@ public:
         assert(genesis.hashMerkleRoot ==
                uint256{"088e3e73609b492d5848cce9d2bc2eab6714fc7fd5c5580a4c40dd142cedb603"});
 
-        // Revival source has only explicit genesis/height-1 checkpoints and
-        // no authoritative modern-format seed set in this migration phase.
+        // No independently qualified Aurzola seed set is available yet.
+        // Keep discovery explicit until the Release 2 seed qualification.
         vSeeds.clear();
         vFixedSeeds.clear();
 

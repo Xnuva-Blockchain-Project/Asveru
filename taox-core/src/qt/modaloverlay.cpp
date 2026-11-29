@@ -116,8 +116,8 @@ void ModalOverlay::tipUpdate(int count, const QDateTime& blockDate, double nVeri
             if (sample.first < (currentDate.toMSecsSinceEpoch() - 500 * 1000) || i == blockProcessTime.size() - 1) {
                 progressDelta = blockProcessTime[0].second - sample.second;
                 timeDelta = blockProcessTime[0].first - sample.first;
-                progressPerHour = (progressDelta > 0) ? progressDelta / (double)timeDelta * 1000 * 3600 : 0;
-                remainingMSecs = (progressDelta > 0) ? remainingProgress / progressDelta * timeDelta : -1;
+                progressPerHour = (progressDelta > 0 && timeDelta > 0) ? progressDelta / (double)timeDelta * 1000 * 3600 : 0;
+                remainingMSecs = (progressDelta > 0 && timeDelta > 0) ? remainingProgress / progressDelta * timeDelta : -1;
                 break;
             }
         }

@@ -9,6 +9,7 @@
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
 #include <validation.h>
+#include <util/sync_progress.h>
 
 #include <arith_uint256.h>
 #include <chain.h>
@@ -5653,6 +5654,15 @@ double ChainstateManager::GuessVerificationProgress(const CBlockIndex* pindex) c
             nNow - (m_best_header->nHeight - pindex->nHeight) * GetConsensus().nPowTargetSpacing :
             pindex->GetBlockTime(),
     };
+
+    // Aurzola has no calibrated historical transaction-rate estimate yet.
+    // Use a height/time estimate instead of reporting 100% throughout IBD.
+    // This is informational only and does not participate in block validation.
+    if (data.dTxRate <= 0.0 && !GetParams().IsMockableChain()) {
+        const auto* header = m_best_header ? m_best_header : pindex;
+        return aurzola::EstimateSyncProgress(pindex->nHeight, header->nHeight,
+            header->GetBlockTime(), nNow, GetConsensus().nPowTargetSpacing);
+    }
 
     double fTxTotal;
 

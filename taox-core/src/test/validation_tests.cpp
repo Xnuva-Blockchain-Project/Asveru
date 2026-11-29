@@ -12,6 +12,7 @@
 #include <uint256.h>
 #include <util/chaintype.h>
 #include <validation.h>
+#include <util/sync_progress.h>
 
 #include <string>
 
@@ -45,6 +46,17 @@ static void TestBlockSubsidyHalvings(int nSubsidyHalvingInterval)
     Consensus::Params consensusParams;
     consensusParams.nSubsidyHalvingInterval = nSubsidyHalvingInterval;
     TestBlockSubsidyHalvings(consensusParams);
+}
+
+BOOST_AUTO_TEST_CASE(aurzola_sync_progress_estimate)
+{
+    using aurzola::EstimateSyncProgress;
+    BOOST_CHECK_EQUAL(EstimateSyncProgress(0, 100, 1000, 1000, 300), 0.0);
+    BOOST_CHECK_EQUAL(EstimateSyncProgress(50, 100, 1000, 1000, 300), 0.5);
+    BOOST_CHECK_EQUAL(EstimateSyncProgress(100, 100, 1000, 1000, 300), 1.0);
+    BOOST_CHECK_LT(EstimateSyncProgress(100, 100, 1000, 4000, 300), 1.0);
+    BOOST_CHECK_EQUAL(EstimateSyncProgress(100, 90, 1100, 1000, 300), 1.0);
+    BOOST_CHECK_EQUAL(EstimateSyncProgress(100, 100, 1000, 4000, 0), 1.0);
 }
 
 BOOST_AUTO_TEST_CASE(block_subsidy_test)
