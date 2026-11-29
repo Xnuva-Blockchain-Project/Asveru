@@ -59,7 +59,7 @@ SplashScreen::SplashScreen(const NetworkStyle* networkStyle)
     // Coordinates are logical pixels, not device pixels.
     const QRect canvas(QPoint(0, 0), logicalSize);
 
-    const QPixmap artwork(":/icons/denzuve_splash");
+    const QPixmap artwork(":/icons/aurzola_splash");
 
     if (!artwork.isNull()) {
         const QPixmap scaled = artwork.scaled(

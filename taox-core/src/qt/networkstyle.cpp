@@ -30,7 +30,7 @@ NetworkStyle::NetworkStyle(const QString &_appName, const int iconColorHueShift,
     titleAddText(qApp->translate("SplashScreen", _titleAddText))
 {
     // load pixmap
-    QPixmap pixmap(":/icons/denzuve");
+    QPixmap pixmap(":/icons/aurzola");
 
     if(iconColorHueShift != 0 && iconColorSaturationReduction != 0)
     {

@@ -52,7 +52,7 @@
         </size>
        </property>
        <property name="pixmap">
-        <pixmap resource="../bitcoin.qrc">:/icons/denzuve</pixmap>
+        <pixmap resource="../bitcoin.qrc">:/icons/aurzola</pixmap>
        </property>
        <property name="scaledContents">
         <bool>true</bool>
