@@ -4,6 +4,7 @@
 
 #include <addresstype.h>
 #include <coins.h>
+#include <chain_identity_security.h>
 #include <common/system.h>
 #include <consensus/consensus.h>
 #include <consensus/merkle.h>
@@ -830,6 +831,58 @@ void MinerTestingSetup::TestPrioritisedMining(const CScript& scriptPubKey, const
 }
 
 // NOTE: These tests rely on CreateNewBlock doing its own self-validation!
+BOOST_AUTO_TEST_CASE(aurzola_production_chain_identity)
+{
+    using aurzola::security::CanCreateProductionBlock;
+    using aurzola::security::ChainIdentityPolicy;
+    const std::string g(64, '1'), b(64, '2'), a(64, '3'), w(64, '0');
+    const auto gh = *uint256::FromHex(g);
+    const auto bh = *uint256::FromHex(b);
+    const auto ah = *uint256::FromHex(a);
+    const std::string work = w.substr(0, 63) + "2";
+    CBlockIndex genesis, block1, anchor;
+    genesis.nHeight = 0;
+    genesis.phashBlock = &gh;
+    genesis.nChainWork = UintToArith256(*uint256::FromHex(w.substr(0, 63) + "1"));
+    block1.nHeight = 1;
+    block1.phashBlock = &bh;
+    block1.pprev = &genesis;
+    block1.nChainWork = UintToArith256(*uint256::FromHex(work));
+    block1.BuildSkip();
+    anchor.nHeight = 2;
+    anchor.phashBlock = &ah;
+    anchor.pprev = &block1;
+    anchor.nChainWork = UintToArith256(*uint256::FromHex(w.substr(0, 63) + "3"));
+    anchor.BuildSkip();
+
+    ChainIdentityPolicy policy{2, g, b, a, work, true};
+    BOOST_CHECK(CanCreateProductionBlock(policy, &anchor, false, true));
+    BOOST_CHECK(!CanCreateProductionBlock(policy, nullptr, false, true));
+    BOOST_CHECK(!CanCreateProductionBlock(policy, &block1, false, true));
+    BOOST_CHECK(!CanCreateProductionBlock(policy, &anchor, true, true));
+    BOOST_CHECK(!CanCreateProductionBlock(policy, &anchor, false, false));
+    auto bad = policy;
+    bad.production_block_creation_enabled = false;
+    BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+    bad = policy;
+    bad.genesis_hash = b;
+    BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+    bad = policy;
+    bad.block1_hash = a;
+    BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+    bad = policy;
+    bad.buried_anchor_hash = g;
+    BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+    const std::string excessive = w.substr(0, 63) + "4";
+    bad = policy;
+    bad.minimum_chainwork = excessive;
+    BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+    bad.minimum_chainwork = w;
+    BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+    bad.minimum_chainwork = "";
+    BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+}
+
 BOOST_AUTO_TEST_CASE(CreateNewBlock_validity)
 {
     auto mining{MakeMining()};

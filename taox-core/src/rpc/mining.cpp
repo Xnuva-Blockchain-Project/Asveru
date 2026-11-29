@@ -167,7 +167,7 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
 
         if (!selected) {
             throw JSONRPCError(RPC_INTERNAL_ERROR,
-                               "Invalid Denzuve mining algorithm policy");
+                               "Invalid Aurzola mining algorithm policy");
         }
         algorithm = *selected;
 

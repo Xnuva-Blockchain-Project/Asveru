@@ -123,13 +123,6 @@ void BlockAssembler::resetBlock()
 
 std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
 {
-    // TAO migration: fail closed until chain identity is qualified.
-    if (chainparams.GetChainType() != ChainType::REGTEST &&
-        !tao::security::ProductionBlockCreationMayBeEnabled()) {
-        throw std::runtime_error(
-            "Aurzola: block production disabled pending chain verification");
-    }
-
     const auto time_start{SteadyClock::now()};
 
     resetBlock();
@@ -143,6 +136,16 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
 
     LOCK(::cs_main);
     CBlockIndex* pindexPrev = m_chainstate.m_chain.Tip();
+    // Mainnet templates require the independently qualified canonical history.
+    // Regtest is deliberately isolated; unresolved networks remain fail-closed.
+    if (chainparams.GetChainType() != ChainType::REGTEST &&
+        (chainparams.GetChainType() != ChainType::MAIN ||
+         !aurzola::security::CanCreateProductionBlock(
+             aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, pindexPrev,
+             m_chainstate.m_chainman.IsInitialBlockDownload(),
+             m_options.has_mining_peer && m_options.has_mining_peer()))) {
+        throw std::runtime_error("Aurzola: block production disabled pending canonical chain verification");
+    }
     assert(pindexPrev != nullptr);
     nHeight = pindexPrev->nHeight + 1;
 
