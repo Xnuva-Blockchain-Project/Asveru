@@ -14,20 +14,20 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R005 | Transaction utility branding | RC2 source |
 | R006 | General utility branding | RC2 source |
 | R007 | Independent embedded release version | TR2-A development version; final tag mapping pending |
-| R008 | Universal one-click CPU mining | Open |
-| R009 | GUI mining controls and statistics | Open |
+| R008 | Universal one-click CPU mining | Shared engine source prepared; native/GUI integration pending |
+| R009 | GUI mining controls and statistics | Functional controls pending; cosmetic redesign deferred |
 | R010 | GUI consistency and localisation | Open |
-| R011 | Universal migration module | Open |
-| R012 | Legacy installation detection | Open |
-| R013 | Graphical migration assistant | Open; inspect native engine |
-| R014 | Safe blockchain migration/rebuild | Open |
-| R015 | Migration verification, backup, rollback | Open |
+| R011 | Universal migration module | Shared conversion/reconciliation/recovery source prepared; integration pending |
+| R012 | Legacy installation detection | MIG-004 discovery source prepared; integration and runtime qualification pending |
+| R013 | Graphical migration assistant | Functional migration assistant pending; cosmetic redesign deferred |
+| R014 | Safe blockchain migration/rebuild | MIG-003 isolated replay candidate; historical qualification pending |
+| R015 | Migration verification, backup, rollback | Protective staging and reconciliation source prepared; rollback qualification pending |
 | R016 | End-user migration documentation | Open |
-| R017 | Integrate and qualify shared migration module | Open |
+| R017 | Integrate and qualify shared migration module | TR2-J candidate pin; integration pending |
 | R018 | Investigate version/help datadir side effects | Open; unconfirmed |
 | R019 | Accurate GUI sync progress | TR2-A candidate fix; test IBD/reindex |
 | R020 | Desktop launcher and icon integration | TR2-B candidate install rules |
-| R021 | Simple installation packages | Partial; actual package qualification pending |
+| R021 | Simple installation packages | INS-001/002 source prepared; native package qualification pending |
 | R022 | Fresh end-user installation | Open |
 | R023 | Legacy migration usability | Open |
 | R024 | GUI freeze during IBD | TR2-I: blocking chain lookup in wallet status poll corrected in source; actual freeze root cause not yet verified |
@@ -37,10 +37,10 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R028 | Historical Scrypt and production mining gate | Partial: RC2 guard; mining disabled |
 | R029 | Automatic discovery and seeds | TR2-G/H: historical T620 and operator-approved Contabo VPS 1 fixed seeds; external reachability, fresh sync and DNS redundancy pending |
 | R030 | Independent architecture and naming | Partial: TR2-A/B; deeper audit pending |
-| R031 | Standard module interfaces | Open |
-| R032 | Independent module versioning and qualification | Open |
+| R031 | Standard module interfaces | TR2-J pinned module candidates; adapter integration pending |
+| R032 | Independent module versioning and qualification | Candidate manifest recorded; independent qualification pending |
 | R033 | Runtime canonical chain identity | RC2 candidate; independent anchor verification pending |
-| R034 | Historical Scrypt mining/submission | Open |
+| R034 | Historical Scrypt mining/submission | MIN-003 isolated regtest-only candidate; native mainnet integration pending |
 | R035 | Legacy and modern live block acceptance | Initial explorer progression observed; independent qualification pending |
 | R036 | Mining rewards and maturity | Open |
 | R037 | Send and receive transactions | Open |
@@ -94,3 +94,7 @@ paths. No GUI responsiveness or install qualification is claimed yet.
 ## TR2-E/F — identity and directory boundary
 
 Active source renamed to `aurzola-core/`; update external build scripts and use a fresh CMake build directory. Windows wrapper branding and active application documentation corrected. Full internal identifier and translation/packaging audit remains open. See [identity audit](AURZOLA-TR2-IDENTITY.md).
+
+## TR2-J — agreed implementation baseline
+
+See [implementation baseline](AURZOLA-TR2-IMPLEMENTATION.md) and [candidate manifest](../modules/tr2-candidates.json). These are pinned source inputs, not installed dependencies or qualified release artifacts. All agreed functionality remains in scope; defer new research and cosmetic redesign, not functional correctness. Production remains HOLD.

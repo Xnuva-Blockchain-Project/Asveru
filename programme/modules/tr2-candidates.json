@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "coin": "aurzola",
+  "status": "UNQUALIFIED_INTEGRATION_INPUTS",
+  "source_baseline": "f67971a4729eb92a65a28dd6de8ebf9225147400",
+  "modules": [
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Mining-Module",
+      "commit": "6a0799bf0a369ce24440ae987cb22c283b16bb3a",
+      "role": "CPU engine and isolated Scrypt miner",
+      "state": "integration-candidate"
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Migration-Module",
+      "commit": "7c74a5b54a18d4bddc112522d43d048f05600285",
+      "role": "Discovery, conversion, reconciliation, recovery",
+      "state": "integration-candidate"
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Binary-Builder",
+      "commit": "ca217d5ad38f2f2e1745b896a24e02d634d57c0d",
+      "role": "Installer and Debian builder",
+      "state": "integration-candidate"
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-RandomX-Engine",
+      "commit": "546a21488dc3a03588094b4e9bdff6535534bcef",
+      "role": "Existing development RandomX baseline",
+      "state": "baseline-reference"
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Localisation",
+      "commit": "73233b44e093f07a3a43dded29f9fc06cc71d6a2",
+      "role": "Existing localisation baseline",
+      "state": "baseline-reference"
+    }
+  ],
+  "production_approved": false
+}
