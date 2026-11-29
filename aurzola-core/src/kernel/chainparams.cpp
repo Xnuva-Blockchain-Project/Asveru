@@ -121,10 +121,12 @@ public:
         assert(genesis.hashMerkleRoot ==
                uint256{"088e3e73609b492d5848cce9d2bc2eab6714fc7fd5c5580a4c40dd142cedb603"});
 
-        // No independently qualified Aurzola seed set is available yet.
-        // Keep discovery explicit until the Release 2 seed qualification.
+        // Restore the published historical Europa bootstrap endpoint in BIP155
+        // network-id / CompactSize address length / address / big-endian port format.
+        // Seeds are discovery hints only, never consensus or privileged peers.
+        // DNS seed names require separate deployment and qualification.
         vSeeds.clear();
-        vFixedSeeds.clear();
+        vFixedSeeds = {0x01, 0x04, 0x51, 0x82, 0xd0, 0x97, 0x2c, 0x4e};
 
         base58Prefixes[PUBKEY_ADDRESS] = {34};
         base58Prefixes[SCRIPT_ADDRESS] = {5};

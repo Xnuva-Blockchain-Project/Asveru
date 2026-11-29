@@ -40,6 +40,23 @@ using util::ToString;
 
 BOOST_FIXTURE_TEST_SUITE(net_tests, RegTestingSetup)
 
+BOOST_AUTO_TEST_CASE(aurzola_fixed_seed_identity)
+{
+    const auto main = CreateChainParams(*m_node.args, ChainType::MAIN);
+    BOOST_CHECK_EQUAL(main->GetDefaultPort(), 11342);
+    const auto& seeds = main->FixedSeeds();
+    BOOST_REQUIRE(!seeds.empty());
+    ParamsStream stream{SpanReader{seeds}, CAddress::V2_NETWORK};
+    CService seed;
+    stream >> seed;
+    BOOST_CHECK(seed.IsValid());
+    BOOST_CHECK(seed.IsRoutable());
+    BOOST_CHECK_EQUAL(seed.ToStringAddrPort(), "81.130.208.151:11342");
+    BOOST_CHECK(stream.empty());
+    BOOST_CHECK(Params().FixedSeeds().empty());
+    BOOST_CHECK(Params().DNSSeeds().empty());
+}
+
 BOOST_AUTO_TEST_CASE(cnode_listen_port)
 {
     // test default

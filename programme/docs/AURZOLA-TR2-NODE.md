@@ -11,8 +11,10 @@ and a root-owned /etc/aurzola directory. Install the configuration mode 0640
 root:aurzola. Copy only verified binaries to /opt/aurzola/bin; install the
 service into /etc/systemd/system only after reviewing existing ports and paths.
 
-The sample does not include seeds: add only independently verified Aurzola
-peers, and do not hardcode the laboratory public IP into release code.
+The native mainnet fixed-seed fallback restores the already-published historical
+Europa bootstrap endpoint. The sample does not require manual addnode entries.
+Use additional independently verified Aurzola peers if necessary; no private LAN
+addresses or unverified DNS names belong in release code.
 For parallel staging alongside a legacy node, select distinct P2P and RPC
 ports in an isolated config. Never share a data directory.
 

@@ -35,7 +35,7 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R026 | Transaction column widths | RC2 source |
 | R027 | Inherited TAO mining messages | RC2 source; audit remaining |
 | R028 | Historical Scrypt and production mining gate | Partial: RC2 guard; mining disabled |
-| R029 | Automatic discovery and seeds | Open; independently qualify seeds |
+| R029 | Automatic discovery and seeds | TR2-G: restored published historical fixed seed; fresh external sync and independent DNS/seed redundancy pending |
 | R030 | Independent architecture and naming | Partial: TR2-A/B; deeper audit pending |
 | R031 | Standard module interfaces | Open |
 | R032 | Independent module versioning and qualification | Open |
@@ -46,7 +46,7 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R037 | Send and receive transactions | Open |
 | R038 | Treasury integration | Open; protect existing mining |
 | R039 | Underlying verification progress estimator | TR2-A candidate fix; regression added |
-| R040 | Persistent discovery and restart reconnection | Open |
+| R040 | Persistent discovery and restart reconnection | Existing native addrman/peers.dat mechanisms retained; TR2-G adds fresh-node/restart qualification plan |
 | R041 | Transaction index and explorer compatibility | Initial RC1 recovery; final catch-up and TR2 qualification pending |
 | R042 | Secure explorer migration authentication | RC1 path corrected; TR2 deployment verification pending |
 | R043 | Standard systemd deployment | TR2-B sample service and guide; test pending |
