@@ -4,6 +4,7 @@
 
 #include <wallet/wallet.h>
 
+#include <chrono>
 #include <cstdint>
 #include <future>
 #include <memory>
@@ -44,6 +45,35 @@ static_assert(DEFAULT_TRANSACTION_MINFEE >= DEFAULT_MIN_RELAY_TX_FEE, "wallet mi
 static_assert(WALLET_INCREMENTAL_RELAY_FEE >= DEFAULT_INCREMENTAL_RELAY_FEE, "wallet incremental fee is smaller than default incremental relay fee");
 
 BOOST_FIXTURE_TEST_SUITE(wallet_tests, WalletTestingSetup)
+
+BOOST_FIXTURE_TEST_CASE(gui_block_time_lookup_does_not_wait, TestingSetup)
+{
+    uint256 hash;
+    int64_t expected_time;
+    {
+        LOCK(::cs_main);
+        const auto* tip = Assert(m_node.chainman)->ActiveChain().Tip();
+        BOOST_REQUIRE(tip);
+        hash = tip->GetBlockHash();
+        expected_time = tip->GetBlockTime();
+    }
+    int64_t actual_time{-1};
+    BOOST_REQUIRE(m_node.chain->tryGetBlockTime(hash, actual_time));
+    BOOST_CHECK_EQUAL(actual_time, expected_time);
+    std::future<bool> result;
+    std::future_status ready;
+    {
+        LOCK(::cs_main);
+        result = std::async(std::launch::async, [&] {
+            int64_t time{-1};
+            return m_node.chain->tryGetBlockTime(hash, time);
+        });
+        ready = result.wait_for(std::chrono::seconds{2});
+    } // release before get(), even if a regression blocks the lookup
+    BOOST_CHECK(ready == std::future_status::ready);
+    BOOST_CHECK(!result.get());
+    BOOST_CHECK(!m_node.chain->tryGetBlockTime(uint256{}, actual_time));
+}
 
 static CMutableTransaction TestSimpleSpend(const CTransaction& from, uint32_t index, const CKey& key, const CScript& pubkey)
 {

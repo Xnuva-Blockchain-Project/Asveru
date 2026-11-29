@@ -342,8 +342,11 @@ public:
             return false;
         }
         num_blocks = m_wallet->GetLastBlockHeight();
-        block_time = -1;
-        CHECK_NONFATAL(m_wallet->chain().findBlock(m_wallet->GetLastBlockHash(), FoundBlock().time(block_time)));
+        // A GUI status poll must not wait for cs_main after acquiring cs_wallet.
+        // Leave the previously displayed status intact and retry on the next poll.
+        if (!m_wallet->chain().tryGetBlockTime(m_wallet->GetLastBlockHash(), block_time)) {
+            return false;
+        }
         tx_status = MakeWalletTxStatus(*m_wallet, mi->second);
         return true;
     }

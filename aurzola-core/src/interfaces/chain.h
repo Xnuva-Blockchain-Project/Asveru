@@ -147,6 +147,10 @@ public:
     //! or contents.
     virtual bool findBlock(const uint256& hash, const FoundBlock& block={}) = 0;
 
+    //! Read indexed block time without waiting for the chain lock or disk.
+    //! False means unavailable or busy; callers must retry later.
+    virtual bool tryGetBlockTime(const uint256&, int64_t&) { return false; }
+
     //! Find first block in the chain with timestamp >= the given time
     //! and height >= than the given height, return false if there is no block
     //! with a high enough timestamp and height. Optionally return block

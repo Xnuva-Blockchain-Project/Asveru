@@ -32,6 +32,7 @@
 #include <vector>
 
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QMessageBox>
 #include <QSet>
 #include <QTimer>
@@ -99,6 +100,8 @@ void WalletModel::pollBalanceChanged()
     // avoids the GUI from getting stuck on periodical polls if the core is
     // holding the locks for a longer time - for example, during a wallet
     // rescan.
+    QElapsedTimer elapsed;
+    elapsed.start();
     interfaces::WalletBalances new_balances;
     uint256 block_hash;
     if (!m_wallet->tryGetBalances(new_balances, block_hash)) {
@@ -115,6 +118,8 @@ void WalletModel::pollBalanceChanged()
         if(transactionTableModel)
             transactionTableModel->updateConfirmations();
     }
+    const auto duration = elapsed.elapsed();
+    if (duration >= 250) qWarning() << "Aurzola wallet balance/model refresh (ms):" << duration;
 }
 
 void WalletModel::checkBalanceChanged(const interfaces::WalletBalances& new_balances)

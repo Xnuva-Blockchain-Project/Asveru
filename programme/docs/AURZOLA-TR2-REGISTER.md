@@ -30,8 +30,8 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R021 | Simple installation packages | Partial; actual package qualification pending |
 | R022 | Fresh end-user installation | Open |
 | R023 | Legacy migration usability | Open |
-| R024 | GUI freeze during IBD | Open; root cause unproven |
-| R025 | Responsiveness under load | Partial: guard duplicate timing samples; profiling pending |
+| R024 | GUI freeze during IBD | TR2-I: blocking chain lookup in wallet status poll corrected in source; actual freeze root cause not yet verified |
+| R025 | Responsiveness under load | TR2-I adds GUI heartbeat and balance-refresh timing; contention regression added; loaded-wallet profiling pending |
 | R026 | Transaction column widths | RC2 source |
 | R027 | Inherited TAO mining messages | RC2 source; audit remaining |
 | R028 | Historical Scrypt and production mining gate | Partial: RC2 guard; mining disabled |

@@ -50,6 +50,7 @@
 
 #include <QApplication>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QLatin1String>
 #include <QLibraryInfo>
 #include <QLocale>
@@ -392,6 +393,18 @@ void BitcoinApplication::initializeResult(bool success, interfaces::BlockAndHead
     qInfo() << "Platform customization:" << platformStyle->getName();
     clientModel = new ClientModel(node(), optionsModel);
     window->setClientModel(clientModel, &tip_info);
+
+    // Record substantial GUI event-loop delays without logging wallet data.
+    // The timer belongs to the window and runs only on the GUI thread.
+    auto* heartbeat = new QTimer(window);
+    heartbeat->setInterval(250);
+    auto elapsed = std::make_shared<QElapsedTimer>();
+    elapsed->start();
+    connect(heartbeat, &QTimer::timeout, window, [elapsed] {
+        const auto gap = elapsed->restart();
+        if (gap >= 1000) qWarning() << "Aurzola GUI event-loop gap (ms):" << gap;
+    });
+    heartbeat->start();
 
     // If '-min' option passed, start window minimized (iconified) or minimized to tray
     bool start_minimized = gArgs.GetBoolArg("-min", false);

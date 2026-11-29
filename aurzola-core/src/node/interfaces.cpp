@@ -589,6 +589,15 @@ public:
         WAIT_LOCK(cs_main, lock);
         return FillBlock(chainman().m_blockman.LookupBlockIndex(hash), block, lock, chainman().ActiveChain(), chainman().m_blockman);
     }
+    bool tryGetBlockTime(const uint256& hash, int64_t& time) override
+    {
+        TRY_LOCK(::cs_main, lock);
+        if (!lock) return false;
+        const CBlockIndex* index = chainman().m_blockman.LookupBlockIndex(hash);
+        if (!index) return false;
+        time = index->GetBlockTime();
+        return true;
+    }
     bool findFirstBlockWithTimeAndHeight(int64_t min_time, int min_height, const FoundBlock& block) override
     {
         WAIT_LOCK(cs_main, lock);
