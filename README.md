@@ -1,36 +1,122 @@
-# Aurzola (AUZV)
+# Aurzola Core (AUZV)
 
-Formerly Europa (ERA) | XNUVA Blockchain Project
+Part of the XNUVA Blockchain Project.
 
-**Status — 28 November 2026: preparation only. No Aurzola executable or release exists in this repository. Production Europa remains unchanged.**
+## Development status
 
-Aurzola is the intended modernised identity of the existing pure Proof-of-Work Europa blockchain, inspired by the Roman aureus. The objective is continuity, reliability and independent project-owned development, not a new chain, token sale, re-genesis or coin swap.
+Aurzola Transition Release 1 is the ongoing modernisation
+and rebranding of the historical Europa (ERA) cryptocurrency.
 
-## Release objective — 28 November 2026
+The development objective is a qualified production release.
 
-Transition Release 1 targets a fully qualified production release because legacy Europa reliability issues affect wallets, nodes, treasury and explorer operations. Internal experimental builds are intermediate milestones, not the finishing point. No production cutover or RandomX mainnet activation is authorised until applicable Golden Standard gates pass and separate approval is recorded.
+The current development source is not approved for
+production deployment or public mainnet activation.
 
-## Priorities
+## Project identity
 
-Investigate reported disappearing wallet balances, synchronisation and RPC instability, explorer interruptions and treasury accounting problems before changing consensus or wallet logic. These reports are symptoms, not proof that coins were destroyed or that a particular defect exists.
+- Cryptocurrency: Aurzola
+- Ticker: AUZV
+- Historical cryptocurrency: Europa (ERA)
+- Smallest monetary unit: Princeps
+- Plural monetary unit: Principes
+- Atomic units per AUZV: 100,000,000
 
-Preserve the historical chain, genesis, legitimate balances, UTXOs, keys, signing domains, network identity, issuance schedule and original monetary policy. Any proposed future consensus change requires separate approval, evidence and forward-only activation planning. RandomX must not activate on mainnet during experimental development.
+Princeps is named in memory of Prince,
+a beloved companion of the project founder.
 
-## Development foundations
+## Blockchain continuity
 
-- [Golden Standard Handbook](https://github.com/Xnuva-Blockchain-Project/Golden-Standard-Modernisation): reliability first, release second.
-- [Denzuve experimental reference](https://github.com/Xnuva-Blockchain-Project/Denzuve/releases/tag/v0.9.0-alpha): reusable architecture, not transferable test certification.
-- [Shared RandomX engine](https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine): exact reviewed dependency pins required.
-- [Shared localisation](https://github.com/Xnuva-Blockchain-Project/Localisation): preserve inherited catalogues and attribution.
+Aurzola is the continuation of the Europa blockchain.
 
-## Roadmap and evidence
+Modernisation does not authorise a blockchain reset,
+coin swap or arbitrary balance alteration.
 
-See [initial qualification plan](docs/ROADMAP.md) and [incident investigation protocol](docs/ERA-INVESTIGATION.md). All checkpoints are open until evidence is recorded. Keep the original Europa repository and production infrastructure intact; use isolated disposable test environments. No private keys, wallet backups, RPC credentials or raw sensitive logs belong in this public repository.
+Historical ownership, genesis, transaction history,
+address compatibility and monetary rules must be preserved.
 
-## Licence
+The proposed release includes a specific legacy recovery
+mechanism which requires independent historical and
+monetary qualification before production deployment.
 
-Project-owned code is MIT licensed; inherited and third-party code retains its original notices and terms. The source import must include provenance and applicable licences.
+## Monetary policy
 
-No binaries are offered yet. No claims of monetary value or production readiness.
+- Maximum lifetime issuance: 4,200,000 AUZV.
+- Original base subsidy: 10 AUZV.
+- Mainnet subsidy halving interval: 210,000 blocks.
+- Coinbase maturity: 20 blocks.
 
-**Reliability first. Release second.**
+The existing development recovery policy must be qualified
+against historical chain data and the lifetime issuance cap.
+
+No adaptive lost-coin emission is activated by this release.
+
+## Technology
+
+- Modernised Bitcoin Core 31.1-derived foundation.
+- Historical Scrypt proof-of-work compatibility.
+- Shared modular XNUVA RandomX Engine.
+- Native Qt graphical wallet.
+- Shared modular localisation infrastructure.
+- Independent software development and release lifecycle.
+
+RandomX mainnet activation remains disabled.
+
+Future development follows an independent project roadmap,
+with selectively reviewed upstream security improvements
+and continued upstream attribution.
+
+## Engineering status
+
+The preserved functional development foundation achieved
+156 cumulative regression passes across development builds.
+
+This does not constitute qualification of the final
+branded release candidate.
+
+The final release requires fresh regression testing,
+historical blockchain replay, monetary reconciliation,
+wallet compatibility, independent network acceptance,
+proxy qualification, restart and recovery testing,
+and sustained operation verification.
+
+## Repository structure
+
+The modernised application source is under taox-core/.
+
+The internal directory and target names retain inherited
+development identifiers where necessary for compatibility.
+
+Active development branch:
+
+modernisation/aurzola-transition-release-1
+
+Preserved functional foundation:
+
+20fc7ddd5933ffe6770b54f4815f93e368213f85
+
+## Historical repository
+
+https://github.com/Xnuva-Blockchain-Project/Europa
+
+## Shared project components
+
+https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine
+
+https://github.com/Xnuva-Blockchain-Project/Localisation
+
+## Engineering standards
+
+https://github.com/Xnuva-Blockchain-Project/Golden-Standard-Modernisation
+
+Reliability first. Release second.
+
+## Licence and attribution
+
+Distributed under the applicable MIT software licence.
+
+Existing upstream copyright notices, third-party
+licences and Git development ancestry are preserved.
+
+## Project website
+
+https://europazeus.org
