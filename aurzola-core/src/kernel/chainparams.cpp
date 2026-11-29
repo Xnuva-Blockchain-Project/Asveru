@@ -95,7 +95,9 @@ public:
 
         consensus.powLimit =
             uint256{"00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
-        // Mainnet activation requires a separately approved height.
+        // Agreed RandomX candidate height: 19000, after recovery at 18000.
+        // Keep runtime activation disabled until seed epoch, difficulty and
+        // coordinated deployment are independently qualified.
         consensus.randomx_activation_height = -1;
         consensus.randomx_seed_epoch_length = 0;
         consensus.nPowTargetTimespan = 10 * 60;

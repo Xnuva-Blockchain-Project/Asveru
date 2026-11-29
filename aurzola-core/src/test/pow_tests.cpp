@@ -218,41 +218,46 @@ BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
-    // The production setting remains disabled.
+    // The agreed candidate height is 19000; live activation is not yet armed.
     BOOST_CHECK_EQUAL(params.randomx_activation_height, -1);
 
-    params.randomx_activation_height = 6000;
-    params.randomx_seed_epoch_length = 16;
+    params.randomx_activation_height = 19000;
+    params.randomx_seed_epoch_length = 16; // synthetic test epoch only
 
     using taox::consensus::PoWAlgorithm;
     using taox::consensus::SelectPoWAlgorithm;
     using taox::consensus::RandomXSeedHeight;
 
-    BOOST_REQUIRE(SelectPoWAlgorithm(5999, params));
-    BOOST_CHECK(*SelectPoWAlgorithm(5999, params) == PoWAlgorithm::Scrypt);
+    BOOST_CHECK_EQUAL(params.nRecoveryActivationHeight, 18000);
+    BOOST_REQUIRE(SelectPoWAlgorithm(params.nRecoveryActivationHeight, params));
+    BOOST_CHECK(*SelectPoWAlgorithm(params.nRecoveryActivationHeight, params) == PoWAlgorithm::Scrypt);
+    BOOST_CHECK(!RandomXSeedHeight(params.nRecoveryActivationHeight, params));
 
-    BOOST_REQUIRE(SelectPoWAlgorithm(6000, params));
-    BOOST_CHECK(*SelectPoWAlgorithm(6000, params) == PoWAlgorithm::RandomX);
+    BOOST_REQUIRE(SelectPoWAlgorithm(18999, params));
+    BOOST_CHECK(*SelectPoWAlgorithm(18999, params) == PoWAlgorithm::Scrypt);
 
-    BOOST_CHECK(!RandomXSeedHeight(5999, params));
+    BOOST_REQUIRE(SelectPoWAlgorithm(19000, params));
+    BOOST_CHECK(*SelectPoWAlgorithm(19000, params) == PoWAlgorithm::RandomX);
 
-    for (int height : {6000, 6001, 6015}) {
+    BOOST_CHECK(!RandomXSeedHeight(18999, params));
+
+    for (int height : {19000, 19001, 19015}) {
         BOOST_REQUIRE(RandomXSeedHeight(height, params));
-        BOOST_CHECK_EQUAL(*RandomXSeedHeight(height, params), 5999);
+        BOOST_CHECK_EQUAL(*RandomXSeedHeight(height, params), 18999);
     }
 
-    BOOST_REQUIRE(RandomXSeedHeight(6016, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(6016, params), 6015);
+    BOOST_REQUIRE(RandomXSeedHeight(19016, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(19016, params), 19015);
 
-    BOOST_REQUIRE(RandomXSeedHeight(6032, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(6032, params), 6031);
+    BOOST_REQUIRE(RandomXSeedHeight(19032, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(19032, params), 19031);
 }
 
 BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
-    params.randomx_activation_height = 6000;
+    params.randomx_activation_height = 19000;
     params.randomx_seed_epoch_length = 16;
 
     BOOST_REQUIRE_EQUAL(params.DifficultyAdjustmentInterval(), 2);
@@ -262,7 +267,7 @@ BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
     CBlockIndex blocks[5];
 
     for (int i = 0; i < 5; ++i) {
-        blocks[i].nHeight = 5997 + i;
+        blocks[i].nHeight = 18997 + i;
         blocks[i].nTime = 1800000000 + 300 * i;
         blocks[i].nBits = 0x1e01103e;
         blocks[i].pprev = i ? &blocks[i - 1] : nullptr;
@@ -270,19 +275,19 @@ BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
 
     CBlockHeader candidate;
 
-    // Height 6000: first RandomX block and retarget boundary.
+    // Height 19000: first RandomX block and retarget boundary.
     candidate.nTime = blocks[2].nTime + 300;
     BOOST_CHECK_EQUAL(
         GetNextWorkRequired(&blocks[2], &candidate, params),
         0x1e01103eU);
 
-    // Height 6001: RandomX continues, without retarget.
+    // Height 19001: RandomX continues, without retarget.
     candidate.nTime = blocks[3].nTime + 300;
     BOOST_CHECK_EQUAL(
         GetNextWorkRequired(&blocks[3], &candidate, params),
         0x1e01103eU);
 
-    // Height 6002: next two-block retarget boundary.
+    // Height 19002: next two-block retarget boundary.
     candidate.nTime = blocks[4].nTime + 300;
     BOOST_CHECK_EQUAL(
         GetNextWorkRequired(&blocks[4], &candidate, params),

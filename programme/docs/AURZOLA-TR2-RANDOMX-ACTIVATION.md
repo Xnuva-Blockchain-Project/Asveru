@@ -43,3 +43,20 @@ Test reorganisation and replay across both independent boundaries. If the
 recovery has not qualified, do not proceed with live RandomX activation;
 coordinate any change to a published activation plan before its boundary.
 No runtime consensus values changed.
+
+## TR2-M — agreed candidate height 19000
+
+Operator approved the proposed height 19000 on 29 November 2026. The
+planned sequence is recovery at 18000 under Scrypt, observation through
+18999, first RandomX block 19000. The existing ancestry-based seed rule
+would use block 18999 for the first epoch. The intended 1000-block
+separation is not a guaranteed wall-clock duration or recovery PASS.
+The existing PoW boundary and difficulty continuity unit fixtures now
+exercise 19000 using a synthetic 16-block epoch, explicitly not a
+mainnet epoch selection. Mainnet runtime parameters remain -1 / 0 until
+the epoch, initial target/retarget and chainwork implications, historical
+replay, reorganisation, mining integration and upgrade coordination are
+qualified and the activation configuration separately authorised. Do not
+publish an activation-enabled binary prematurely. If recovery qualification
+or network readiness cannot be achieved before the planned height, review
+and coordinate any rescheduling before activation.
