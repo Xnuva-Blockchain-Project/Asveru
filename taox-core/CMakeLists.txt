@@ -628,9 +628,12 @@ add_subdirectory(src)
 
 # Linux desktop integration; do not register URI handlers until qualified.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_GUI)
-  install(FILES share/applications/aurzola.desktop DESTINATION share/applications)
+  include(GNUInstallDirs)
+  install(FILES share/applications/aurzola.desktop
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT bitcoin-qt)
+  # Size-independent freedesktop fallback; verify icon display during packaging tests.
   install(FILES src/qt/res/icons/aurzola-app.png
-    DESTINATION share/icons/hicolor/256x256/apps RENAME aurzola.png)
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps RENAME aurzola.png COMPONENT bitcoin-qt)
 endif()
 
 include(Maintenance)

@@ -79,3 +79,14 @@ and 24–48h sustained operation. Do not publish a production release until
 all applicable gates pass. Do not change RC1 binaries or existing lab nodes.
 
 No wallet files, keys, RPC cookies or private production evidence in Git.
+
+## Qualification tools added during TR2-C/D
+
+- `programme/qualification/tr2-cli-smoke.py`: probe six staged binaries in disposable homes for version/help and data-directory side effects (R018/R022). Source inspection shows normal early help/version exits precede datadir setup; runtime side effects still require testing.
+- `programme/qualification/tr2-regression.py`: checks fixture hash, registered test count, disabled tests, CTest exit status and JUnit evidence. Run from a clean exact-candidate build; requires CTest with JUnit output support.
+- `programme/qualification/tr2-chain-identity.py`: read-only cross-node candidate-anchor and common-height comparison (R033/R035). Does not activate mining; incompatible legacy RPCs are an incomplete test.
+- `programme/docs/AURZOLA-TR2-MODULE-BOUNDARIES.md`: proposed module contracts, not implementations or release approval.
+
+TR2-C/D also refine GUI progress reporting during IBD and disk loading,
+guard invalid progress/ETA arithmetic, and refine desktop installation
+paths. No GUI responsiveness or install qualification is claimed yet.
