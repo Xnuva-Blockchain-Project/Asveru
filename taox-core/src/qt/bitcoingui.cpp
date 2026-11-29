@@ -1145,6 +1145,13 @@ void BitcoinGUI::setNumBlocks(int count, const QDateTime& blockDate, double nVer
     }
 #endif
 
+    // The node exposes a lock-free cached IBD state. Do not display 100%
+    // while initial validation or disk loading is still active.
+    const bool initial_sync = clientModel &&
+        (clientModel->node().isInitialBlockDownload() || clientModel->node().isLoadingBlocks());
+    if (initial_sync && synctype == SyncType::BLOCK_SYNC) {
+        nVerificationProgress = std::min(nVerificationProgress, 0.9999);
+    }
     if (modalOverlay)
     {
         if (synctype != SyncType::BLOCK_SYNC)
@@ -1195,7 +1202,7 @@ void BitcoinGUI::setNumBlocks(int count, const QDateTime& blockDate, double nVer
     tooltip = tr("Processed %n block(s) of transaction history.", "", count);
 
     // Set icon state: spinning if catching up, tick otherwise
-    if (secs < MAX_BLOCK_TIME_GAP && !clientModel->node().isInitialBlockDownload()) {
+    if (secs < MAX_BLOCK_TIME_GAP && !initial_sync) {
         tooltip = tr("Up to date") + QString(".<br>") + tooltip;
         labelBlocksIcon->setThemedPixmap(QStringLiteral(":/icons/synced"), STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE);
 
@@ -1212,7 +1219,7 @@ void BitcoinGUI::setNumBlocks(int count, const QDateTime& blockDate, double nVer
     }
     else
     {
-        QString timeBehindText = GUIUtil::formatNiceTimeOffset(secs);
+        QString timeBehindText = GUIUtil::formatNiceTimeOffset(std::max<qint64>(0, secs));
 
         progressBarLabel->setVisible(true);
         progressBar->setFormat(tr("%1 behind").arg(timeBehindText));

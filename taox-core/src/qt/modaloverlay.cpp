@@ -10,6 +10,10 @@
 #include <chainparams.h>
 #include <qt/guiutil.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
 #include <QEasingCurve>
 #include <QPropertyAnimation>
 #include <QResizeEvent>
@@ -107,7 +111,7 @@ void ModalOverlay::tipUpdate(int count, const QDateTime& blockDate, double nVeri
         double progressDelta = 0;
         double progressPerHour = 0;
         qint64 timeDelta = 0;
-        qint64 remainingMSecs = 0;
+        double remainingMSecs = -1;
         double remainingProgress = 1.0 - nVerificationProgress;
         for (int i = 1; i < blockProcessTime.size(); i++) {
             QPair<qint64, double> sample = blockProcessTime[i];
@@ -125,7 +129,7 @@ void ModalOverlay::tipUpdate(int count, const QDateTime& blockDate, double nVeri
         ui->progressIncreasePerH->setText(QString::number(progressPerHour * 100, 'f', 2)+"%");
 
         // show expected remaining time
-        if(remainingMSecs >= 0) {
+        if (std::isfinite(remainingMSecs) && remainingMSecs >= 0 && remainingMSecs <= 3650.0 * 24 * 3600 * 1000) {
             ui->expectedTimeLeft->setText(GUIUtil::formatNiceTimeOffset(remainingMSecs / 1000.0));
         } else {
             ui->expectedTimeLeft->setText(QObject::tr("unknown"));
@@ -162,13 +166,21 @@ void ModalOverlay::tipUpdate(int count, const QDateTime& blockDate, double nVeri
 }
 
 void ModalOverlay::UpdateHeaderSyncLabel() {
-    int est_headers_left = bestHeaderDate.secsTo(QDateTime::currentDateTime()) / Params().GetConsensus().nPowTargetSpacing;
-    ui->numberOfBlocksLeft->setText(tr("Unknown. Syncing Headers (%1, %2%)…").arg(bestHeaderHeight).arg(QString::number(100.0 / (bestHeaderHeight + est_headers_left) * bestHeaderHeight, 'f', 1)));
+    const double remaining = std::max<qint64>(0, bestHeaderDate.secsTo(QDateTime::currentDateTime())) /
+        static_cast<double>(std::max<int64_t>(1, Params().GetConsensus().nPowTargetSpacing));
+    const double height = std::max(0, bestHeaderHeight);
+    const double total = height + remaining;
+    const double percentage = total > 0 ? 100.0 * height / total : 0.0;
+    ui->numberOfBlocksLeft->setText(tr("Unknown. Syncing Headers (%1, %2%)…").arg(bestHeaderHeight).arg(QString::number(percentage, 'f', 1)));
 }
 
 void ModalOverlay::UpdateHeaderPresyncLabel(int height, const QDateTime& blockDate) {
-    int est_headers_left = blockDate.secsTo(QDateTime::currentDateTime()) / Params().GetConsensus().nPowTargetSpacing;
-    ui->numberOfBlocksLeft->setText(tr("Unknown. Pre-syncing Headers (%1, %2%)…").arg(height).arg(QString::number(100.0 / (height + est_headers_left) * height, 'f', 1)));
+    const double remaining = std::max<qint64>(0, blockDate.secsTo(QDateTime::currentDateTime())) /
+        static_cast<double>(std::max<int64_t>(1, Params().GetConsensus().nPowTargetSpacing));
+    const double validated = std::max(0, height);
+    const double total = validated + remaining;
+    const double percentage = total > 0 ? 100.0 * validated / total : 0.0;
+    ui->numberOfBlocksLeft->setText(tr("Unknown. Pre-syncing Headers (%1, %2%)…").arg(height).arg(QString::number(percentage, 'f', 1)));
 }
 
 void ModalOverlay::toggleVisibility()
