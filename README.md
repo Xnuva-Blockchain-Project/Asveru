@@ -1,97 +1,114 @@
-# Denzuve Core (DZUV)
+# Aurzola Core (AUZV)
 
 Part of the XNUVA Blockchain Project.
 
-## DEVELOPMENT STATUS — EXPERIMENTAL
+## Development status
 
-This repository contains the ongoing modernisation of
-the historical TAO Revival cryptocurrency.
+Aurzola Transition Release 1 is the ongoing modernisation
+and rebranding of the historical Europa (ERA) cryptocurrency.
 
-The software is not yet approved for production use,
-public mainnet deployment or mining with real funds.
+The development objective is a qualified production release.
 
-RandomX mainnet activation remains disabled.
-
-No public release has been authorised.
+The current development source is not approved for
+production deployment or public mainnet activation.
 
 ## Project identity
 
-- Cryptocurrency: Denzuve
-- Ticker: DZUV
-- Historical network: TAO Revival
-- Roman heritage: Denarius
+- Cryptocurrency: Aurzola
+- Ticker: AUZV
+- Historical cryptocurrency: Europa (ERA)
 - Smallest monetary unit: Princeps
-- Atomic units per DZUV: 100,000,000
+- Plural monetary unit: Principes
+- Atomic units per AUZV: 100,000,000
 
 Princeps is named in memory of Prince,
 a beloved companion of the project founder.
 
 ## Blockchain continuity
 
-Denzuve is the continuation of TAO Revival.
+Aurzola is the continuation of the Europa blockchain.
 
-Modernisation and rebranding do not authorise
-a blockchain reset, coin swap, balance alteration
-or unapproved consensus activation.
+Modernisation does not authorise a blockchain reset,
+coin swap or arbitrary balance alteration.
 
-Historical genesis, ownership and monetary rules
-must be preserved and independently qualified.
+Historical ownership, genesis, transaction history,
+address compatibility and monetary rules must be preserved.
+
+The proposed release includes a specific legacy recovery
+mechanism which requires independent historical and
+monetary qualification before production deployment.
+
+## Monetary policy
+
+- Maximum lifetime issuance: 4,200,000 AUZV.
+- Original base subsidy: 10 AUZV.
+- Mainnet subsidy halving interval: 210,000 blocks.
+- Coinbase maturity: 20 blocks.
+
+The existing development recovery policy must be qualified
+against historical chain data and the lifetime issuance cap.
+
+No adaptive lost-coin emission is activated by this release.
 
 ## Technology
 
-- Modernised Bitcoin Core 31.1-derived foundation
-- Historical Scrypt proof-of-work compatibility
-- Modular XNUVA RandomX Engine
-- Full-memory RandomX mining implementation
-- Graphical Qt wallet
-- Independent Denzuve software release lifecycle
+- Modernised Bitcoin Core 31.1-derived foundation.
+- Historical Scrypt proof-of-work compatibility.
+- Shared modular XNUVA RandomX Engine.
+- Native Qt graphical wallet.
+- Shared modular localisation infrastructure.
+- Independent software development and release lifecycle.
 
-Future software development will follow the project's
-own roadmap, with selective upstream security updates
-and continued respect for upstream attribution.
+RandomX mainnet activation remains disabled.
+
+Future development follows an independent project roadmap,
+with selectively reviewed upstream security improvements
+and continued upstream attribution.
+
+## Engineering status
+
+The preserved functional development foundation achieved
+156 cumulative regression passes across development builds.
+
+This does not constitute qualification of the final
+branded release candidate.
+
+The final release requires fresh regression testing,
+historical blockchain replay, monetary reconciliation,
+wallet compatibility, independent network acceptance,
+proxy qualification, restart and recovery testing,
+and sustained operation verification.
 
 ## Repository structure
 
-The modernised application source is under `taox-core/`.
+The modernised application source is under taox-core/.
 
-Historical source and migration records are retained
-for provenance and compatibility analysis.
+The internal directory and target names retain inherited
+development identifiers where necessary for compatibility.
 
 Active development branch:
 
-`modernisation/denzuve-transition-release-1`
+modernisation/aurzola-transition-release-1
 
-The main branch is an experimental development baseline,
-not a production release.
+Preserved functional foundation:
+
+20fc7ddd5933ffe6770b54f4815f93e368213f85
+
+## Historical repository
+
+https://github.com/Xnuva-Blockchain-Project/Europa
+
+## Shared project components
+
+https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine
+
+https://github.com/Xnuva-Blockchain-Project/Localisation
 
 ## Engineering standards
-
-All releases are subject to the Golden Standard
-Cryptocurrency Modernisation Handbook:
 
 https://github.com/Xnuva-Blockchain-Project/Golden-Standard-Modernisation
 
 Reliability first. Release second.
-
-## Outstanding qualification
-
-- Complete branding and packaging
-- Final graphical artwork and visual qualification
-- Reproducible RandomX dependency pins
-- Full regression and adversarial testing
-- Historical chain and legacy wallet compatibility
-- Independent network and proxy qualification
-- Restart, recovery, sustained operation and rollback
-
-## Historical repository
-
-The original TAO Revival repository remains available:
-
-https://github.com/Xnuva-Blockchain-Project/Tao
-
-Preserved development source before repository transfer:
-
-https://github.com/Xnuva-Blockchain-Project/Tao/commit/df98de7b8d23420d37d358cdd5e7bc3fda200821
 
 ## Licence and attribution
 
