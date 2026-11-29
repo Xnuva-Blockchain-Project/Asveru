@@ -2262,15 +2262,12 @@ OutputType CWallet::TransactionChangeType(const std::optional<OutputType>& chang
         return OutputType::LEGACY;
     }
 
-    bool any_tr{false};
     bool any_wpkh{false};
     bool any_sh{false};
     bool any_pkh{false};
 
     for (const auto& recipient : vecSend) {
-        if (std::get_if<WitnessV1Taproot>(&recipient.dest)) {
-            any_tr = true;
-        } else if (std::get_if<WitnessV0KeyHash>(&recipient.dest)) {
+        if (std::get_if<WitnessV0KeyHash>(&recipient.dest)) {
             any_wpkh = true;
         } else if (std::get_if<ScriptHash>(&recipient.dest)) {
             any_sh = true;
@@ -2279,11 +2276,6 @@ OutputType CWallet::TransactionChangeType(const std::optional<OutputType>& chang
         }
     }
 
-    const bool has_bech32m_spkman(GetScriptPubKeyMan(OutputType::BECH32M, /*internal=*/true));
-    if (has_bech32m_spkman && any_tr) {
-        // Currently tr is the only type supported by the BECH32M spkman
-        return OutputType::BECH32M;
-    }
     const bool has_bech32_spkman(GetScriptPubKeyMan(OutputType::BECH32, /*internal=*/true));
     if (has_bech32_spkman && any_wpkh) {
         // Currently wpkh is the only type supported by the BECH32 spkman
@@ -2301,9 +2293,6 @@ OutputType CWallet::TransactionChangeType(const std::optional<OutputType>& chang
         return OutputType::LEGACY;
     }
 
-    if (has_bech32m_spkman) {
-        return OutputType::BECH32M;
-    }
     if (has_bech32_spkman) {
         return OutputType::BECH32;
     }
@@ -2601,6 +2590,11 @@ bool CWallet::TopUpKeyPool(unsigned int kpSize)
 util::Result<CTxDestination> CWallet::GetNewDestination(const OutputType type, const std::string& label)
 {
     LOCK(cs_wallet);
+
+    if (!IsAurzolaWalletOutputType(type)) {
+        return util::Error{Untranslated("Unsupported Aurzola wallet address type")};
+    }
+
     auto spk_man = GetScriptPubKeyMan(type, /*internal=*/false);
     if (!spk_man) {
         return util::Error{strprintf(_("Error: No %s addresses available."), FormatOutputType(type))};
@@ -2617,6 +2611,11 @@ util::Result<CTxDestination> CWallet::GetNewDestination(const OutputType type, c
 util::Result<CTxDestination> CWallet::GetNewChangeDestination(const OutputType type)
 {
     LOCK(cs_wallet);
+
+    if (!IsAurzolaWalletOutputType(type)) {
+        return util::Error{Untranslated("Unsupported Aurzola wallet address type")};
+    }
+
 
     ReserveDestination reservedest(this, type);
     auto op_dest = reservedest.GetReservedDestination(true);
@@ -2959,6 +2958,10 @@ bool CWallet::LoadWalletArgs(std::shared_ptr<CWallet> wallet, const WalletContex
             error = strprintf(_("Unknown address type '%s'"), args.GetArg("-addresstype", ""));
             return false;
         }
+        if (!IsAurzolaWalletOutputType(parsed.value())) {
+            error = Untranslated("Unsupported Aurzola wallet address type");
+            return false;
+        }
         wallet->m_default_address_type = parsed.value();
     }
 
@@ -2966,6 +2969,10 @@ bool CWallet::LoadWalletArgs(std::shared_ptr<CWallet> wallet, const WalletContex
         std::optional<OutputType> parsed = ParseOutputType(args.GetArg("-changetype", ""));
         if (!parsed) {
             error = strprintf(_("Unknown change type '%s'"), args.GetArg("-changetype", ""));
+            return false;
+        }
+        if (!IsAurzolaWalletOutputType(parsed.value())) {
+            error = Untranslated("Unsupported Aurzola wallet address type");
             return false;
         }
         wallet->m_default_change_type = parsed.value();
@@ -3596,6 +3603,7 @@ void CWallet::SetupDescriptorScriptPubKeyMans(WalletBatch& batch, const CExtKey&
     AssertLockHeld(cs_wallet);
     for (bool internal : {false, true}) {
         for (OutputType t : OUTPUT_TYPES) {
+            if (!IsAurzolaWalletOutputType(t)) continue;
             SetupDescriptorScriptPubKeyMan(batch, master_key, t, internal);
         }
     }

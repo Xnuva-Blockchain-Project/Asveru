@@ -30,6 +30,15 @@ static constexpr auto OUTPUT_TYPES = std::array{
     OutputType::BECH32M,
 };
 
+// Wallet address generation must preserve Europa's
+// historical address families without enabling Taproot.
+constexpr bool IsAurzolaWalletOutputType(OutputType type)
+{
+    return type == OutputType::LEGACY ||
+           type == OutputType::P2SH_SEGWIT ||
+           type == OutputType::BECH32;
+}
+
 std::optional<OutputType> ParseOutputType(std::string_view str);
 const std::string& FormatOutputType(OutputType type);
 std::string FormatAllOutputTypes();

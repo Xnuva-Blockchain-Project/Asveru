@@ -1090,17 +1090,18 @@ static util::Result<CreatedTransactionResult> CreateTransactionInternal(
 
     CAmount recipients_sum = 0;
     const OutputType change_type = wallet.TransactionChangeType(coin_control.m_change_type ? *coin_control.m_change_type : wallet.m_default_change_type, vecSend);
-    // TaoX historical compatibility: transaction change
-    // must not use unsupported witness destinations.
-    if (change_type != OutputType::LEGACY) {
-        return util::Error{Untranslated("TaoX supports only legacy transaction change")};
+    // Restrict wallet change to historical Europa address types.
+    if (!IsAurzolaWalletOutputType(change_type)) {
+        return util::Error{Untranslated("Unsupported Aurzola transaction change type")};
     }
 
-    // Explicit change addresses bypass change-type selection.
-    // Restrict this compatibility mode to legacy P2PKH.
+    // Explicit change destinations must also be historically supported.
     if (!std::holds_alternative<CNoDestination>(coin_control.destChange)
-        && !std::holds_alternative<PKHash>(coin_control.destChange)) {
-        return util::Error{Untranslated("TaoX supports only legacy P2PKH change addresses")};
+        && !std::holds_alternative<PKHash>(coin_control.destChange)
+        && !std::holds_alternative<ScriptHash>(coin_control.destChange)
+        && !std::holds_alternative<WitnessV0KeyHash>(coin_control.destChange)
+        && !std::holds_alternative<WitnessV0ScriptHash>(coin_control.destChange)) {
+        return util::Error{Untranslated("Unsupported Aurzola change destination")};
     }
 
     ReserveDestination reservedest(&wallet, change_type);

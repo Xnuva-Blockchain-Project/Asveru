@@ -27,7 +27,7 @@ RPCHelpMan getnewaddress()
                 "so payments received with the address will be associated with 'label'.\n",
                 {
                     {"label", RPCArg::Type::STR, RPCArg::Default{""}, "The label name for the address to be linked to. It can also be set to the empty string \"\" to represent the default label. The label does not need to exist, it will be created if there is no label by the given name."},
-                    {"address_type", RPCArg::Type::STR, RPCArg::DefaultHint{"set by -addresstype"}, "The address type to use. Options are " + FormatAllOutputTypes() + "."},
+                    {"address_type", RPCArg::Type::STR, RPCArg::DefaultHint{"set by -addresstype"}, "The address type to use. Options are legacy, p2sh-segwit and bech32."},
                 },
                 RPCResult{
                     RPCResult::Type::STR, "address", "The new Aurzola address"
@@ -59,11 +59,10 @@ RPCHelpMan getnewaddress()
         output_type = parsed.value();
     }
 
-    // TaoX historical compatibility: reject unsupported
-    // address types before creating wallet destinations.
-    if (output_type != OutputType::LEGACY) {
+    // Preserve Europa's historical receiving address types.
+    if (!IsAurzolaWalletOutputType(output_type)) {
         throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY,
-                           "Denzuve supports only legacy receiving addresses");
+                           "Unsupported Aurzola receiving address type");
     }
 
     auto op_dest = pwallet->GetNewDestination(output_type, label);
@@ -83,7 +82,7 @@ RPCHelpMan getrawchangeaddress()
         "Returns a new Aurzola address, for receiving change.\n"
                 "This is for use with raw transactions, NOT normal use.\n",
                 {
-                    {"address_type", RPCArg::Type::STR, RPCArg::DefaultHint{"set by -changetype"}, "The address type to use. Options are " + FormatAllOutputTypes() + "."},
+                    {"address_type", RPCArg::Type::STR, RPCArg::DefaultHint{"set by -changetype"}, "The address type to use. Options are legacy, p2sh-segwit and bech32."},
                 },
                 RPCResult{
                     RPCResult::Type::STR, "address", "The address"
@@ -112,10 +111,10 @@ RPCHelpMan getrawchangeaddress()
         output_type = parsed.value();
     }
 
-    // Historical TaoX does not support witness change outputs.
-    if (output_type != OutputType::LEGACY) {
+    // Preserve Europa's historical change address types.
+    if (!IsAurzolaWalletOutputType(output_type)) {
         throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY,
-                           "Denzuve supports only legacy change addresses");
+                           "Unsupported Aurzola change address type");
     }
 
     auto op_dest = pwallet->GetNewChangeDestination(output_type);
