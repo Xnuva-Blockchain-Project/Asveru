@@ -15,13 +15,13 @@ BEGIN
         BLOCK "040904E4" // U.S. English - multilingual (hex)
         BEGIN
             VALUE "CompanyName",        CLIENT_NAME " project"
-            VALUE "FileDescription",    "denzuved (Denzuve node with a JSON-RPC server)"
+            VALUE "FileDescription",    "aurzolad (Aurzola node with a JSON-RPC server)"
             VALUE "FileVersion",        CLIENT_VERSION_STRING
-            VALUE "InternalName",       "denzuved"
+            VALUE "InternalName",       "aurzolad"
             VALUE "LegalCopyright",     COPYRIGHT_STR
             VALUE "LegalTrademarks1",   "Distributed under the MIT software license, see the accompanying file COPYING or http://www.opensource.org/licenses/mit-license.php."
-            VALUE "OriginalFilename",   "denzuved.exe"
-            VALUE "ProductName",        "denzuved"
+            VALUE "OriginalFilename",   "aurzolad.exe"
+            VALUE "ProductName",        "aurzolad"
             VALUE "ProductVersion",     CLIENT_VERSION_STRING
         END
     END

@@ -18,7 +18,7 @@ using node::NodeContext;
 
 namespace init {
 namespace {
-const char* EXE_NAME = "denzuved";
+const char* EXE_NAME = "aurzolad";
 
 class BitcoindInit : public interfaces::Init
 {

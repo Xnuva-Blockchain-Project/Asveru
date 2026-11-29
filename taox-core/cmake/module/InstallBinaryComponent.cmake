@@ -14,15 +14,15 @@ function(install_binary_component component)
   )
   set(target_name ${component})
 
-  # Denzuve executable filenames.
+  # Aurzola executable filenames.
   # Preserve internal target identifiers.
   set(output_name ${target_name})
   if(target_name STREQUAL "bitcoin")
-    set(output_name "denzuve")
+    set(output_name "aurzola")
   elseif(target_name STREQUAL "bitcoind")
-    set(output_name "denzuved")
+    set(output_name "aurzolad")
   elseif(target_name MATCHES "^bitcoin-(cli|qt|wallet|tx|util|node|gui|chainstate)$")
-    string(REGEX REPLACE "^bitcoin-" "denzuve-" output_name "${target_name}")
+    string(REGEX REPLACE "^bitcoin-" "aurzola-" output_name "${target_name}")
   endif()
 
   if(NOT output_name STREQUAL target_name)
