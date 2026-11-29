@@ -33,9 +33,9 @@ const std::string UA_NAME("Aurzola");
 // git will expand the next line to "#define GIT_COMMIT_ID ..." inside archives:
 //$Format:%n#define GIT_COMMIT_ID "%H"$
 
-// The public Denzuve version is independent of the
+// The public Aurzola version is independent of the
 // inherited compatibility version and historical tags.
-#define BUILD_DESC "v" DENZUVE_RELEASE_VERSION
+#define BUILD_DESC "v" AURZOLA_RELEASE_VERSION
 
 #if defined(BUILD_GIT_COMMIT)
     #define BUILD_SUFFIX "+" BUILD_GIT_COMMIT

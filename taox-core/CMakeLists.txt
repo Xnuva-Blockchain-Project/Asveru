@@ -33,10 +33,10 @@ set(CLIENT_VERSION_BUILD 0)
 set(CLIENT_VERSION_RC 0)
 set(CLIENT_VERSION_IS_RELEASE "false")
 
-# Independent Denzuve public release identity.
+# Independent Aurzola public release identity.
 # CLIENT_VERSION_* retains the inherited compatibility
 # numbering until a separately qualified migration.
-set(DENZUVE_RELEASE_VERSION "0.9.0-alpha")
+set(AURZOLA_RELEASE_VERSION "1.0.0-dev")
 set(COPYRIGHT_YEAR "2026")
 
 # During the enabling of the CXX and CXXOBJ languages, we modify
@@ -628,11 +628,11 @@ add_subdirectory(src)
 
 include(Maintenance)
 setup_split_debug_script()
-# Denzuve platform packaging qualification gate.
+# Aurzola platform packaging qualification gate.
 # Do not enable installers or application bundles until
 # installation, coexistence and removal have been qualified.
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-  message(STATUS "Denzuve platform packaging disabled pending qualification.")
+  message(STATUS "Aurzola platform packaging disabled pending qualification.")
 endif()
 
 message("\n")

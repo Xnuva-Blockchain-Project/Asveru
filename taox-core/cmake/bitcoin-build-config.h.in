@@ -103,8 +103,8 @@
 /* Define to the version of this package. */
 #define CLIENT_VERSION_STRING "@CLIENT_VERSION_STRING@"
 
-// Independent public Denzuve software version.
-#define DENZUVE_RELEASE_VERSION "@DENZUVE_RELEASE_VERSION@"
+// Independent public Aurzola software version.
+#define AURZOLA_RELEASE_VERSION "@AURZOLA_RELEASE_VERSION@"
 
 /* Define to 1 if strerror_r returns char *. */
 #cmakedefine STRERROR_R_CHAR_P 1
