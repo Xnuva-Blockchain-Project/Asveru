@@ -1,5 +1,5 @@
 # Copyright (c) 2023-present The Bitcoin Core developers
-# TAO Revival migration draft: UNTESTED / DO NOT RELEASE
+# Aurzola Transition Release 2 development — not for production
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or https://opensource.org/license/mit/.
 
@@ -80,7 +80,7 @@ target_link_libraries(bitcoin_consensus
     secp256k1
 )
 
-# Denzuve hashing adapter: consumes the version-pinned shared
+# Aurzola hashing adapter: consumes the version-pinned shared
 # XNUVA RandomX foundation for consensus validation and mining.
 # Compiling RandomX support does not activate it on mainnet.
 option(TAO_ENABLE_RANDOMX

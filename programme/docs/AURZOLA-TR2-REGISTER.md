@@ -1,0 +1,81 @@
+# Aurzola Transition Release 2 — requirements register
+
+29 November 2026. Branch: modernisation/aurzola-transition-release-2.
+Base: 706f88a5ffe4562f7830ec241b9ee7d2283bdfdf (RC2 corrective work).
+All source corrections require build/test evidence; no row is a production sign-off.
+RC1 remains publicly available as unstable experimental non-mining software.
+
+| ID | Requirement | Initial implementation status |
+|---|---|---|
+| R001 | Remove Denzuve user-facing references | Partial: RC2 + TR2-A/B |
+| R002 | Aurzola PID filename and service compatibility | Source implemented; test restart and -pid override |
+| R003 | RPC examples port 11341 | RC2 source; audit remaining docs |
+| R004 | Wallet utility branding | RC2 source |
+| R005 | Transaction utility branding | RC2 source |
+| R006 | General utility branding | RC2 source |
+| R007 | Independent embedded release version | TR2-A development version; final tag mapping pending |
+| R008 | Universal one-click CPU mining | Open |
+| R009 | GUI mining controls and statistics | Open |
+| R010 | GUI consistency and localisation | Open |
+| R011 | Universal migration module | Open |
+| R012 | Legacy installation detection | Open |
+| R013 | Graphical migration assistant | Open; inspect native engine |
+| R014 | Safe blockchain migration/rebuild | Open |
+| R015 | Migration verification, backup, rollback | Open |
+| R016 | End-user migration documentation | Open |
+| R017 | Integrate and qualify shared migration module | Open |
+| R018 | Investigate version/help datadir side effects | Open; unconfirmed |
+| R019 | Accurate GUI sync progress | TR2-A candidate fix; test IBD/reindex |
+| R020 | Desktop launcher and icon integration | TR2-B candidate install rules |
+| R021 | Simple installation packages | Partial; actual package qualification pending |
+| R022 | Fresh end-user installation | Open |
+| R023 | Legacy migration usability | Open |
+| R024 | GUI freeze during IBD | Open; root cause unproven |
+| R025 | Responsiveness under load | Partial: guard duplicate timing samples; profiling pending |
+| R026 | Transaction column widths | RC2 source |
+| R027 | Inherited TAO mining messages | RC2 source; audit remaining |
+| R028 | Historical Scrypt and production mining gate | Partial: RC2 guard; mining disabled |
+| R029 | Automatic discovery and seeds | Open; independently qualify seeds |
+| R030 | Independent architecture and naming | Partial: TR2-A/B; deeper audit pending |
+| R031 | Standard module interfaces | Open |
+| R032 | Independent module versioning and qualification | Open |
+| R033 | Runtime canonical chain identity | RC2 candidate; independent anchor verification pending |
+| R034 | Historical Scrypt mining/submission | Open |
+| R035 | Legacy and modern live block acceptance | Initial explorer progression observed; independent qualification pending |
+| R036 | Mining rewards and maturity | Open |
+| R037 | Send and receive transactions | Open |
+| R038 | Treasury integration | Open; protect existing mining |
+| R039 | Underlying verification progress estimator | TR2-A candidate fix; regression added |
+| R040 | Persistent discovery and restart reconnection | Open |
+| R041 | Transaction index and explorer compatibility | Initial RC1 recovery; final catch-up and TR2 qualification pending |
+| R042 | Secure explorer migration authentication | RC1 path corrected; TR2 deployment verification pending |
+| R043 | Standard systemd deployment | TR2-B sample service and guide; test pending |
+| R044 | Full 157 registered regression suites on exact candidate | Open; cumulative prior tests not sufficient |
+| R045 | 24–48h sustained operation | Open |
+
+## Immutable project boundaries
+
+Preserve the historical Europa chain, genesis and ownership, hard lifetime cap
+4,200,000 AUZV, base subsidy 10 AUZV, 210000-block halving, maturity 20,
+300-second spacing, P2P 11342 / RPC 11341 and the approved recovery
+activation at height 18000. Preserve Scrypt; no RandomX mainnet activation.
+Any proposed forward consensus change requires separate approval and qualification.
+
+## Release gates
+
+Use an exact candidate commit, clean build and pinned dependencies. The
+full regression suite includes the native Qt suite; retain registered test
+inventory, exit status, failure logs and coverage evidence. External test
+dataset baseline: 2e9ddaf8b12b11485104d9b09eac0540ca6c0914.
+Expected script_assets_test.json SHA-256:
+cd789a58ec45916e1721cdd14e82ca4c93100959f1cef4e229b22e3bf539f095.
+Point DIR_UNIT_TEST_DATA to the verified dataset; do not substitute empty fixtures.
+Prior cumulative regression passes are not full exact-candidate qualification.
+
+Qualify end-user install, isolated migration and rollback, balances and ownership,
+real Scrypt block submission, cross-version acceptance, coinbase credit/maturity,
+send/receive, treasury and explorer accounting, node restart/recovery,
+and 24–48h sustained operation. Do not publish a production release until
+all applicable gates pass. Do not change RC1 binaries or existing lab nodes.
+
+No wallet files, keys, RPC cookies or private production evidence in Git.

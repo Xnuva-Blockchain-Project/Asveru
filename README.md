@@ -4,13 +4,20 @@ Part of the XNUVA Blockchain Project.
 
 ## Development status
 
-Aurzola Transition Release 1 is the ongoing modernisation
-and rebranding of the historical Europa (ERA) cryptocurrency.
+Aurzola Transition Release 2 continues the modernisation
+of the historical Europa (ERA) cryptocurrency.
+
+[Transition Release 1](https://github.com/Xnuva-Blockchain-Project/Aurzola/releases/tag/v1.0.0-rc1)
+is the unstable experimental "Frankenstein" release: non-mining node testing only.
+Retain existing Europa wallets and mining installations until Release 2 is qualified.
+
+See [the Release 2 requirements register](programme/docs/AURZOLA-TR2-REGISTER.md)
+and [installation guide](INSTALL).
 
 The development objective is a qualified production release.
 
-The current development source is not approved for
-production deployment or public mainnet activation.
+The current development source is not approved for production deployment.
+Mainnet block-template creation remains disabled pending qualification.
 
 ## Project identity
 
@@ -88,7 +95,7 @@ development identifiers where necessary for compatibility.
 
 Active development branch:
 
-modernisation/aurzola-transition-release-1
+modernisation/aurzola-transition-release-2
 
 Preserved functional foundation:
 

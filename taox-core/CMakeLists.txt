@@ -626,6 +626,13 @@ add_subdirectory(doc)
 
 add_subdirectory(src)
 
+# Linux desktop integration; do not register URI handlers until qualified.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_GUI)
+  install(FILES share/applications/aurzola.desktop DESTINATION share/applications)
+  install(FILES src/qt/res/icons/aurzola-app.png
+    DESTINATION share/icons/hicolor/256x256/apps RENAME aurzola.png)
+endif()
+
 include(Maintenance)
 setup_split_debug_script()
 # Aurzola platform packaging qualification gate.

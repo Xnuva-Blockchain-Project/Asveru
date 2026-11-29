@@ -1,47 +1,36 @@
-# TAO Revival chain-identity security contract
+# Aurzola chain identity and mainnet production guard
 
-This document is part of the Bitcoin Core 31.1 modernisation branch and is a **release gate**.
+The central local block-template guard is separate from historical block
+validity and must not change the monetary policy or network consensus.
+It protects against mining on a truncated or unintended alternative history.
 
-## Purpose
+Known mainnet genesis:
+3371d05fac15f3aa5ceb494538e736ea3b9fcb5c78613ef57c0abe3205ac44a3
 
-Prevent a repeat of the Europa failure class: a node loses, resets, replaces, or starts with the wrong blockchain state and then mines a valid-looking alternative history from the same genesis.
+Candidate fingerprints observed on the legacy Debian Europa node
+during the 29 November 2026 migration (independent corroboration still required):
 
-TAO Revival is Proof of Work only. The modern TAO block-production path must therefore refuse **all mainnet block-template creation and mining** unless the active chain is proven to be the canonical Revival chain.
+- Block 1: b4bfd0c47191b145e6a74fedc9398cf3b08102418fc23639cca263bb533104e7
+- Height 13000: fec01c387598a2323026285963474e4d14e990e3b5a9d4cacae6f93bea847e07
+- Work at 13000: 000000000000000000000000000000000000000000000000000046e2d6b92b7d
 
-## Known immutable identity
+Do not promote candidate values to active production configuration before
+independently corroborating hashes and chainwork on a modern replay and
+another authoritative legacy node. Genesis alone is not sufficient.
+The runtime policy in taox-core/src/chain_identity_security.h remains
+fail-closed with production_block_creation_enabled=false.
 
-- Authoritative chain: TAO Revival
-- Genesis: `41de2a4b7018115eae4a3e7e82189b551aaf871af66929fa28a49ee852abb67e`
-- Canonical block 1: `717fc5ef97ded9f7d514fcb1ed558bc76596ce85f09890efa6e668d228c4a57f`
+Before local mainnet block-template creation the node must have a configured
+production policy, the correct active genesis, block 1 and buried anchor,
+sufficient chainwork, no IBD, and at least one peer. This is a safety check,
+not an operator permission system, IP restriction or privileged miner list.
+No mainnet activation is authorised here.
 
-The height-1 fingerprint is useful but is **not** sufficient as the permanent production anchor. A well-buried live-chain anchor must be qualified independently before release.
+Qualify positive and negative paths on disposable isolated copies, then
+historical Scrypt template creation and external PoW submission, legacy
+node acceptance, reward credit and maturity, recovery policy and treasury.
+A successful template alone is not mining qualification. Keep RandomX
+mainnet activation separate. Preserve independent currency identity.
 
-## Mandatory mainnet production guard
-
-Before the modern code can create a mainnet block template or begin PoW work, the central block-production path must fail closed unless all of the following are true:
-
-1. the security policy is explicitly configured for production;
-2. the active chain has reached the configured buried anchor height;
-3. the active-chain block at that height exactly matches the configured canonical hash;
-4. the active tip chainwork is at least the configured canonical minimum;
-5. the node is not in initial block download / synchronisation state;
-6. at least one peer connection is present;
-7. the block-1 fingerprint remains the canonical Revival block 1.
-
-The guard belongs in the **central block-building path**, not only in a launcher or one RPC entry point, so every mining surface inherits it.
-
-## Fail-closed configuration rule
-
-`migration/modern-tao-draft/src/chain_identity_security.h` deliberately leaves the buried anchor and minimum-chainwork values unset and `production_block_creation_enabled = false`.
-
-Those values must not be guessed. They are to be populated only after the live Revival chain is interrogated and the chosen anchor is independently verified.
-
-Until then, the modernised branch remains **DO NOT RELEASE / DO NOT MINE MAINNET**.
-
-## Qualification required before release
-
-Negative test: present a disposable wrong/truncated/alternate TAO chain and prove that block production is refused and the tip does not change.
-
-Positive test: present a disposable copy of the genuine TAO chain, prove the anchor and minimum work, and create a valid next-block template without doing PoW or submitting a block.
-
-Only after both paths pass may `production_block_creation_enabled` be set true and the modernised TAO code be considered for release.
+The previous TAO-specific text is retained in Git history and is not an
+Aurzola chain identity reference.
