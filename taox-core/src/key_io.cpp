@@ -37,25 +37,39 @@ public:
 
     std::string operator()(const ScriptHash& id) const
     {
-        std::vector<unsigned char> data = m_params.Base58Prefix(CChainParams::SCRIPT_ADDRESS);
+        // Europa historically generates P2SH addresses
+        // using the secondary script prefix.
+        std::vector<unsigned char> data = m_params.Base58Prefix(CChainParams::SCRIPT_ADDRESS2);
         data.insert(data.end(), id.begin(), id.end());
         return EncodeBase58Check(data);
     }
 
     std::string operator()(const WitnessV0KeyHash& id) const
     {
-        // TAO Revival predates SegWit/Bech32/Taproot. Do not create a new
-        // address family during the mechanical migration.
-        (void)id;
-        return {};
+        std::vector<unsigned char> data{0};
+
+        ConvertBits<8, 5, true>(
+            [&](unsigned char c) { data.push_back(c); },
+            id.begin(), id.end());
+
+        return bech32::Encode(
+            bech32::Encoding::BECH32,
+            m_params.Bech32HRP(),
+            data);
     }
 
     std::string operator()(const WitnessV0ScriptHash& id) const
     {
-        // TAO Revival predates SegWit/Bech32/Taproot. Do not create a new
-        // address family during the mechanical migration.
-        (void)id;
-        return {};
+        std::vector<unsigned char> data{0};
+
+        ConvertBits<8, 5, true>(
+            [&](unsigned char c) { data.push_back(c); },
+            id.begin(), id.end());
+
+        return bech32::Encode(
+            bech32::Encoding::BECH32,
+            m_params.Bech32HRP(),
+            data);
     }
 
     std::string operator()(const WitnessV1Taproot& tap) const
@@ -104,11 +118,26 @@ CTxDestination DecodeDestination(const std::string& str, const CChainParams& par
             return ScriptHash(hash);
         }
 
-        // If the prefix of data matches either the script or pubkey prefix, the length must have been wrong
+        // Europa's secondary historical P2SH encoding.
+        // Both prefixes represent the identical script hash.
+        const auto& script_prefix2 =
+            params.Base58Prefix(CChainParams::SCRIPT_ADDRESS2);
+
+        if (!script_prefix2.empty() &&
+            data.size() == hash.size() + script_prefix2.size() &&
+            std::equal(script_prefix2.begin(), script_prefix2.end(), data.begin())) {
+            std::copy(data.begin() + script_prefix2.size(), data.end(), hash.begin());
+            return ScriptHash(hash);
+        }
+
+        // A recognized prefix with an incorrect payload length is invalid.
         if ((data.size() >= script_prefix.size() &&
                 std::equal(script_prefix.begin(), script_prefix.end(), data.begin())) ||
             (data.size() >= pubkey_prefix.size() &&
-                std::equal(pubkey_prefix.begin(), pubkey_prefix.end(), data.begin()))) {
+                std::equal(pubkey_prefix.begin(), pubkey_prefix.end(), data.begin())) ||
+            (!script_prefix2.empty() &&
+                data.size() >= script_prefix2.size() &&
+                std::equal(script_prefix2.begin(), script_prefix2.end(), data.begin()))) {
             error_str = "Invalid length for Base58 address (P2PKH or P2SH)";
         } else {
             error_str = "Invalid or unsupported Base58-encoded address.";
@@ -121,13 +150,6 @@ CTxDestination DecodeDestination(const std::string& str, const CChainParams& par
         } else {
             error_str = "Invalid checksum or length of Base58 address (P2PKH or P2SH)";
         }
-        return CNoDestination();
-    }
-
-    // TAO Revival supports Base58 destinations only. Do not reinterpret any
-    // Bech32/Bech32m string as a TAO address in this migration.
-    if (is_bech32) {
-        error_str = "TAO Revival does not support Bech32 or Bech32m destinations.";
         return CNoDestination();
     }
 
@@ -144,6 +166,13 @@ CTxDestination DecodeDestination(const std::string& str, const CChainParams& par
             return CNoDestination();
         }
         int version = dec.data[0]; // The first 5 bit symbol is the witness version (0-16)
+
+        // Restore historical witness version 0 first.
+        // Higher witness versions remain separately gated.
+        if (version != 0) {
+            error_str = "Witness version requires separate compatibility qualification";
+            return CNoDestination();
+        }
         if (version == 0 && dec.encoding != bech32::Encoding::BECH32) {
             error_str = "Version 0 witness address must use Bech32 checksum";
             return CNoDestination();

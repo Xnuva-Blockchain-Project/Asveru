@@ -59,7 +59,12 @@ BOOST_AUTO_TEST_CASE(key_io_valid_parse)
         bool try_case_flip = metadata.find_value("tryCaseFlip").isNull() ? false : metadata.find_value("tryCaseFlip").get_bool();
         // Denzuve deliberately retains Base58-only addresses.
         // Inherited witness-address vectors must be rejected.
-        if (try_case_flip) {
+        const bool witness_v0 =
+            try_case_flip &&
+            !exp_payload.empty() &&
+            exp_payload.front() == std::byte{0};
+
+        if (try_case_flip && !witness_v0) {
             BOOST_REQUIRE(!isPrivkey);
 
             BOOST_CHECK_MESSAGE(
@@ -165,7 +170,12 @@ BOOST_AUTO_TEST_CASE(key_io_valid_gen)
             !metadata.find_value("tryCaseFlip").isNull() &&
             metadata.find_value("tryCaseFlip").get_bool();
 
-        if (witness_address) {
+        const bool witness_v0 =
+            witness_address &&
+            !exp_payload.empty() &&
+            exp_payload.front() == 0;
+
+        if (witness_address && !witness_v0) {
             BOOST_REQUIRE(!isPrivkey);
 
             const CScript script(
@@ -293,6 +303,194 @@ BOOST_AUTO_TEST_CASE(denzuve_native_witness_rejection)
     BOOST_CHECK(!IsValidDestination(DecodeDestination("taoxrt1zqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusqfayhly")));
     BOOST_CHECK(!IsValidDestination(DecodeDestination("TAOXRT1ZQYPQXPQ9QCRSSZG2PVXQ6RS0ZQG3YYC5Z5TPWXQERGD3C8G7RUSQFAYHLY")));
     BOOST_CHECK(!DecodeSecret("taoxrt1zqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusqfayhly").IsValid());
+    SelectParams(ChainType::MAIN);
+}
+
+
+BOOST_AUTO_TEST_CASE(aurzola_historical_p2sh_compatibility)
+{
+    SelectParams(ChainType::MAIN);
+
+    const std::string primary{"31nM1WuowNDzocNxPPW9NQWJEtwWpjfcLj"};
+    const std::string secondary{"EHFEaZFspRCXhkHP58q4wv8Ks29vhY28Rp"};
+
+    const auto first = DecodeDestination(primary);
+    const auto second = DecodeDestination(secondary);
+
+    BOOST_REQUIRE(IsValidDestination(first));
+    BOOST_REQUIRE(IsValidDestination(second));
+
+    BOOST_CHECK(std::holds_alternative<ScriptHash>(first));
+    BOOST_CHECK(std::holds_alternative<ScriptHash>(second));
+
+    BOOST_CHECK(first == second);
+
+    BOOST_CHECK_EQUAL(
+        HexStr(GetScriptForDestination(first)),
+        "a9140102030405060708090a0b0c0d0e0f101112131487");
+
+    BOOST_CHECK_EQUAL(
+        HexStr(GetScriptForDestination(second)),
+        "a9140102030405060708090a0b0c0d0e0f101112131487");
+
+    BOOST_CHECK_EQUAL(EncodeDestination(first), secondary);
+    BOOST_CHECK_EQUAL(EncodeDestination(second), secondary);
+
+    BOOST_CHECK(!IsValidDestinationString("M7zVKQKmtV5Rc7erVGVVC3khZbXxsS5HEX"));
+    BOOST_CHECK(!IsValidDestinationString("41WWMk76AqXhwYZFyDedEoUVHmfn9DqdS"));
+    BOOST_CHECK(!IsValidDestinationString("EHFEaZFspRCXhkHP58q4wv8Ks29vhY28R1"));
+
+    BOOST_CHECK(!IsValidDestinationString("2MsLZ5FqqYpjM1Q1W4X81zMVZTF9gdbhVwd"));
+
+    SelectParams(ChainType::REGTEST);
+
+    const auto reg_first = DecodeDestination("2MsLZ5FqqYpjM1Q1W4X81zMVZTF9gdbhVwd");
+    const auto reg_second = DecodeDestination(secondary);
+
+    BOOST_REQUIRE(IsValidDestination(reg_first));
+    BOOST_REQUIRE(IsValidDestination(reg_second));
+
+    BOOST_CHECK(reg_first == reg_second);
+    BOOST_CHECK_EQUAL(
+        HexStr(GetScriptForDestination(reg_first)),
+        "a9140102030405060708090a0b0c0d0e0f101112131487");
+
+    BOOST_CHECK_EQUAL(
+        EncodeDestination(reg_first), secondary);
+
+    BOOST_CHECK(!IsValidDestinationString(primary));
+
+    SelectParams(ChainType::MAIN);
+}
+
+
+BOOST_AUTO_TEST_CASE(aurzola_historical_segwit_v0)
+{
+
+    SelectParams(ChainType::MAIN);
+
+    {
+        const std::string key_address{
+            "era1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5smjajg"
+        };
+
+        const std::string script_address{
+            "era1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusq632dyy"
+        };
+
+        const auto key_dest = DecodeDestination(key_address);
+        const auto script_dest = DecodeDestination(script_address);
+
+        BOOST_REQUIRE(IsValidDestination(key_dest));
+        BOOST_REQUIRE(IsValidDestination(script_dest));
+
+        BOOST_CHECK(
+            std::holds_alternative<WitnessV0KeyHash>(key_dest));
+
+        BOOST_CHECK(
+            std::holds_alternative<WitnessV0ScriptHash>(script_dest));
+
+        BOOST_CHECK_EQUAL(
+            HexStr(GetScriptForDestination(key_dest)),
+            "00140102030405060708090a0b0c0d0e0f1011121314");
+
+        BOOST_CHECK_EQUAL(
+            HexStr(GetScriptForDestination(script_dest)),
+            "00200102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20");
+
+        BOOST_CHECK_EQUAL(
+            EncodeDestination(key_dest), key_address);
+
+        BOOST_CHECK_EQUAL(
+            EncodeDestination(script_dest), script_address);
+
+        BOOST_CHECK(
+            IsValidDestinationString(
+                "ERA1QQYPQXPQ9QCRSSZG2PVXQ6RS0ZQG3YYC5SMJAJG"));
+
+        BOOST_CHECK(!DecodeSecret(key_address).IsValid());
+        BOOST_CHECK(!DecodeSecret(script_address).IsValid());
+    }
+
+    SelectParams(ChainType::REGTEST);
+
+    {
+        const std::string key_address{
+            "rera1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z9sw3u"
+        };
+
+        const std::string script_address{
+            "rera1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusqt8jt7e"
+        };
+
+        const auto key_dest = DecodeDestination(key_address);
+        const auto script_dest = DecodeDestination(script_address);
+
+        BOOST_REQUIRE(IsValidDestination(key_dest));
+        BOOST_REQUIRE(IsValidDestination(script_dest));
+
+        BOOST_CHECK(
+            std::holds_alternative<WitnessV0KeyHash>(key_dest));
+
+        BOOST_CHECK(
+            std::holds_alternative<WitnessV0ScriptHash>(script_dest));
+
+        BOOST_CHECK_EQUAL(
+            HexStr(GetScriptForDestination(key_dest)),
+            "00140102030405060708090a0b0c0d0e0f1011121314");
+
+        BOOST_CHECK_EQUAL(
+            HexStr(GetScriptForDestination(script_dest)),
+            "00200102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20");
+
+        BOOST_CHECK_EQUAL(
+            EncodeDestination(key_dest), key_address);
+
+        BOOST_CHECK_EQUAL(
+            EncodeDestination(script_dest), script_address);
+
+        BOOST_CHECK(
+            IsValidDestinationString(
+                "RERA1QQYPQXPQ9QCRSSZG2PVXQ6RS0ZQG3YYC5Z9SW3U"));
+
+        BOOST_CHECK(!DecodeSecret(key_address).IsValid());
+        BOOST_CHECK(!DecodeSecret(script_address).IsValid());
+    }
+
+    SelectParams(ChainType::MAIN);
+
+    BOOST_CHECK(
+        !IsValidDestinationString("rera1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z9sw3u"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("rera1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusqt8jt7e"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("bc1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5fcj4z3"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("era1qqypqxpq9qcrsszg2pvxq6rs0zqg3yycq2scrf"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("era1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc598z3h2"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("era1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5smjajq"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("Era1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5smjajg"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("era1pqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusq966ge6"));
+
+    BOOST_CHECK(
+        !IsValidDestinationString("era1pqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5z5tpwxqergd3c8g7rusqsx2yuc"));
+
+    SelectParams(ChainType::REGTEST);
+
+    BOOST_CHECK(
+        !IsValidDestinationString("era1qqypqxpq9qcrsszg2pvxq6rs0zqg3yyc5smjajg"));
+
     SelectParams(ChainType::MAIN);
 }
 

@@ -2250,12 +2250,34 @@ DisconnectResult Chainstate::DisconnectBlock(const CBlock& block, const CBlockIn
 
 script_verify_flags GetBlockScriptFlags(const CBlockIndex& block_index, const ChainstateManager& chainman)
 {
-    // TAO Revival mainnet genesis (2017) is later than the historical BIP16
-    // switch time (2012), so P2SH applies to every valid TAO mainnet block.
-    // Revival did not activate DERSIG/BIP66, CLTV/BIP65, CSV, SegWit or Taproot.
-    (void)block_index;
-    (void)chainman;
-    return SCRIPT_VERIFY_P2SH;
+    // Preserve Europa's historical P2SH consensus enforcement.
+    script_verify_flags flags{SCRIPT_VERIFY_P2SH};
+
+    if (DeploymentActiveAt(
+            block_index, chainman, Consensus::DEPLOYMENT_DERSIG)) {
+        flags |= SCRIPT_VERIFY_DERSIG;
+    }
+
+    if (DeploymentActiveAt(
+            block_index, chainman, Consensus::DEPLOYMENT_CLTV)) {
+        flags |= SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY;
+    }
+
+    if (DeploymentActiveAt(
+            block_index, chainman, Consensus::DEPLOYMENT_CSV)) {
+        flags |= SCRIPT_VERIFY_CHECKSEQUENCEVERIFY;
+    }
+
+    if (DeploymentActiveAt(
+            block_index, chainman, Consensus::DEPLOYMENT_SEGWIT)) {
+        flags |= SCRIPT_VERIFY_WITNESS;
+        flags |= SCRIPT_VERIFY_NULLDUMMY;
+    }
+
+    // Europa did not activate Taproot consensus.
+    // No new witness-version rules are activated here.
+
+    return flags;
 }
 
 
@@ -4161,13 +4183,6 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     assert(pindexPrev != nullptr);
     const int nHeight = pindexPrev->nHeight + 1;
 
-    // TAO Revival: reject block version 1 from mainnet height 710000.
-    if (nHeight >= 710000 && block.nVersion < 2) {
-        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER,
-                             "bad-version",
-                             "TAO Revival requires block version >= 2 from height 710000");
-    }
-
     // Check proof of work
     const Consensus::Params& consensusParams = chainman.GetConsensus();
     if (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams))
@@ -4193,15 +4208,25 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
         }
     }
 
-    // TAO Revival default checkpoint at height 1.
-    // The legacy client allowed -checkpoints=0; configurability can be restored
-    // during integration, but the default historical chain is preserved here.
-    if (chainman.GetParams().GetChainType() == ChainType::MAIN &&
-        nHeight == 1 &&
-        block.GetHash() != uint256{"717fc5ef97ded9f7d514fcb1ed558bc76596ce85f09890efa6e668d228c4a57f"}) {
-        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER,
-                             "checkpoint-mismatch",
-                             "TAO Revival height-1 checkpoint mismatch");
+    // Preserve Europa's authoritative historical chain identity.
+    // This development baseline enforces the recorded checkpoint hashes.
+    if (chainman.GetParams().GetChainType() == ChainType::MAIN) {
+
+        if (nHeight == 1 &&
+            block.GetHash() != uint256{"b4bfd0c47191b145e6a74fedc9398cf3b08102418fc23639cca263bb533104e7"}) {
+            return state.Invalid(
+                BlockValidationResult::BLOCK_INVALID_HEADER,
+                "checkpoint-mismatch",
+                "Europa historical height-1 checkpoint mismatch");
+        }
+
+        if (nHeight == 12000 &&
+            block.GetHash() != uint256{"dd212cbd9315c45328e903bfa89e014878b09b2f6f16cff2cb3e9a24612715f1"}) {
+            return state.Invalid(
+                BlockValidationResult::BLOCK_INVALID_HEADER,
+                "checkpoint-mismatch",
+                "Europa historical height-12000 checkpoint mismatch");
+        }
     }
 
     // Check timestamp against prev

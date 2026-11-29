@@ -272,7 +272,7 @@ BOOST_FIXTURE_TEST_CASE(
     BOOST_REQUIRE(stats->total_amount.has_value());
 
     BOOST_REQUIRE_EQUAL(
-        *stats->total_amount, 110 * 50 * COIN);
+        *stats->total_amount, 110 * 10 * COIN);
 
     std::cout
         << "DENZUVE_SNAPSHOT_HEIGHT="

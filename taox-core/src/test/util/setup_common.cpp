@@ -251,7 +251,7 @@ namespace {
 
 // This class is compiled as part of the test framework.
 // The reference was reproduced in two isolated native
-// executions during checkpoint K20C-B3-C3-B-R1.
+// executions during Aurzola Foundation Batch E.
 class DenzuveSnapshotTestParams final : public CChainParams
 {
 public:
@@ -266,9 +266,9 @@ public:
             {
                 .height = 110,
                 .hash_serialized = AssumeutxoHash{
-                    uint256{"b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327"}},
+                    uint256{"c83019854ce2c7f30e8fd3a6e542a109e53229c410b0b8ade7d122c7a4e71a2f"}},
                 .m_chain_tx_count = 111,
-                .blockhash = uint256{"5c97e9cb92ef0fecd33e7d61346af610af69437807f5e7bf0296287231c4e21b"},
+                .blockhash = uint256{"afb46860c883230844ee216ebe80c0a7b1dc7b71e1dae2d323b85934222f406b"},
             },
         };
     }

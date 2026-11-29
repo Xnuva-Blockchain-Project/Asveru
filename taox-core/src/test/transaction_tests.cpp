@@ -210,8 +210,27 @@ BOOST_AUTO_TEST_CASE(tx_valid)
             CTransaction tx(deserialize, TX_WITH_WITNESS, stream);
 
             TxValidationState state;
-            BOOST_CHECK_MESSAGE(CheckTransaction(tx, state), strTest);
-            BOOST_CHECK(state.IsValid());
+            // Preserve the original signed upstream vectors.
+            // These two outputs exceed Aurzola MAX_MONEY.
+            const bool foreign_monetary_vector =
+                transaction == "01000000010001000000000000000000000000000000000000000000000000000000000000000000006e493046022100e1eadba00d9296c743cb6ecc703fd9ddc9b3cd12906176a226ae4c18d6b00796022100a71aef7d2874deff681ba6080f1b278bac7bb99c61b08a85f4311970ffe7f63f012321030c0588dc44d92bdcbf8e72093466766fdc265ead8db64517b0c542275b70fffbacffffffff010040075af0750700015100000000" ||
+                transaction == "01000000010001000000000000000000000000000000000000000000000000000000000000000000006d483045022027deccc14aa6668e78a8c9da3484fbcd4f9dcc9bb7d1b85146314b21b9ae4d86022100d0b43dece8cfb07348de0ca8bc5b86276fa88f7f2138381128b7c36ab2e42264012321029bb13463ddd5d2cc05da6e84e37536cb9525703cfd8f43afdb414988987a92f6acffffffff020040075af075070001510000000000000000015100000000";
+
+            if (foreign_monetary_vector) {
+                BOOST_CHECK_MESSAGE(
+                    !CheckTransaction(tx, state), strTest);
+                BOOST_CHECK(state.IsInvalid());
+                BOOST_CHECK_EQUAL(
+                    state.GetRejectReason(),
+                    "bad-txns-vout-toolarge");
+            } else {
+                BOOST_CHECK_MESSAGE(
+                    CheckTransaction(tx, state), strTest);
+                BOOST_CHECK(state.IsValid());
+            }
+
+            // Continue the original script and signature
+            // verification for every vector.
 
             PrecomputedTransactionData txdata(tx);
             script_verify_flags verify_flags = ParseScriptFlags(test[2].get_str());
@@ -337,6 +356,62 @@ BOOST_AUTO_TEST_CASE(tx_invalid)
             }
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(aurzola_monetary_boundaries)
+{
+    const auto check_amounts = [](
+        const std::vector<CAmount>& amounts,
+        bool expected_valid,
+        const std::string& expected_reason)
+    {
+        CMutableTransaction tx;
+        tx.vin.emplace_back(
+            COutPoint{
+                Txid::FromHex(
+                    "0000000000000000000000000000000000000000000000000000000000000001"
+                ).value(),
+                0
+            });
+
+        for (const auto amount : amounts) {
+            tx.vout.emplace_back(
+                amount, CScript{} << OP_TRUE);
+        }
+
+        TxValidationState state;
+        BOOST_CHECK_EQUAL(
+            CheckTransaction(CTransaction(tx), state),
+            expected_valid);
+
+        BOOST_CHECK_EQUAL(
+            state.IsValid(), expected_valid);
+
+        if (!expected_valid) {
+            BOOST_CHECK_EQUAL(
+                state.GetRejectReason(),
+                expected_reason);
+        }
+    };
+
+    BOOST_CHECK_EQUAL(
+        MAX_MONEY, 4200000LL * COIN);
+
+    check_amounts({MAX_MONEY}, true, "");
+    check_amounts({MAX_MONEY, 0}, true, "");
+    check_amounts({MAX_MONEY - 1, 1}, true, "");
+
+    check_amounts(
+        {MAX_MONEY + 1}, false,
+        "bad-txns-vout-toolarge");
+
+    check_amounts(
+        {MAX_MONEY, 1}, false,
+        "bad-txns-txouttotal-toolarge");
+
+    check_amounts(
+        {-1}, false,
+        "bad-txns-vout-negative");
 }
 
 BOOST_AUTO_TEST_CASE(tx_no_inputs)

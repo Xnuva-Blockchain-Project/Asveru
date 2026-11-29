@@ -66,6 +66,29 @@ constexpr size_t REDOWNLOAD_BUFFER_SIZE{TARGET_BLOCKS - (MAX_HEADERS_RESULTS + 1
 constexpr size_t COMMITMENT_PERIOD{600}; // Somewhat close to mainnet.
 
 struct HeadersGeneratorSetup : public RegTestingSetup {
+
+    // Isolated consensus configuration for this
+    // large-scale header synchronisation fixture.
+    // Ordinary regtest and production parameters
+    // remain unchanged.
+    const Consensus::Params header_test_consensus{
+        [] {
+            Consensus::Params params{
+                Params().GetConsensus()
+            };
+
+            assert(
+                params.randomx_activation_height == 2);
+
+            assert(
+                params.randomx_seed_epoch_length == 16);
+
+            params.randomx_seed_epoch_length = 2048;
+
+            return params;
+        }()
+    };
+
     const CBlock& genesis{Params().GenesisBlock()};
     CBlockIndex& chain_start{WITH_LOCK(::cs_main, return *Assert(m_node.chainman->m_blockman.LookupBlockIndex(genesis.GetHash())))};
 
@@ -121,7 +144,7 @@ struct HeadersGeneratorSetup : public RegTestingSetup {
     HeadersSyncState CreateState()
     {
         return {/*id=*/0,
-                Params().GetConsensus(),
+                header_test_consensus,
                 HeadersSyncParams{
                     .commitment_period = COMMITMENT_PERIOD,
                     .redownload_buffer_size = REDOWNLOAD_BUFFER_SIZE,
@@ -145,7 +168,7 @@ std::vector<CBlockHeader> HeadersGeneratorSetup::GenerateHeaders(
         const size_t count, uint256 prev_hash, const int32_t nVersion,
         uint32_t prev_time, const uint256& merkle_root, const uint32_t nBits)
 {
-    const auto& consensus = Params().GetConsensus();
+    const auto& consensus = header_test_consensus;
 
     if (prev_hash != genesis.GetHash()) {
         throw std::runtime_error(

@@ -24,14 +24,14 @@
 using namespace util::hex_literals;
 using util::ToString;
 
-static const std::string strSecret1 = "7UJuPzqyzMVYJsbGyZehvweAg9FpymuNSDVkRTzZHMgvbJ2dqqE";
-static const std::string strSecret2 = "7VYT7p2J8Zxnna3nJiU3V3z3YnaHL6XaauausWzEd5hS2fGDDVx";
-static const std::string strSecret1C = "VZY2GWKCY9SyBtJHWf7Rf6B3hmSSmbC9cJ9tez93VCKDXzY5eVdJ";
-static const std::string strSecret2C = "VeypH4YicQVF68sGyC2MxpAnFJ9u5HPyEf6gMyMd8FjTU3rzC9X6";
-static const std::string addr1 = "TZE3qQqwDogSCZMrtqYHqMZYgX5mNaDjqo";
-static const std::string addr2 = "TQ4B5HSyWLCW9oNWmRM46dLBx3yGVSXFU3";
-static const std::string addr1C = "TXmWrsFc77JGpNMXto6mojKSmKAYKSaguW";
-static const std::string addr2C = "TMPw2MM59veU9TE9vgYRnVfpbACTjMb5RK";
+static const std::string strSecret1 = "6Q75kaUxijrHzczhy1njQgTPNVYrBEwMFmEJcfysUPUWoNwtn1E";
+static const std::string strSecret2 = "6RLdUPfGrxKYUKTDJAc4xnoGF8sJXZZZQTKU4iyYp7V2EjrYzao";
+static const std::string strSecret1C = "QpyqyLnQwE8a1KshpEUrBX9Tjs1a4CWtQADikT41mtCSXQBtyq8x";
+static const std::string strSecret2C = "QvRdyu1w1VAquaShGmPnVF9CHPj2Mtii2XAWTSGbQwcgTTWsAq3Z";
+static const std::string addr1 = "F5kMK3c1DDKGr83B8qDQoU8AAt6XHJFDg9";
+static const std::string addr2 = "EvaUYvD3VjqLoN3q1R2B4jtoSQz2QTwrDv";
+static const std::string addr1C = "F4HpLW1g6Ww7Tw2r8nmtmqt4FgBJKLV3bq";
+static const std::string addr2C = "EsvEVz799LHJo1uUAgDYkcES5XDDhpvVxD";
 
 static const std::string strAddressBad = "1HV9Lc3sNHZxwj4Zk6fB38tEmBryq2cBiF";
 

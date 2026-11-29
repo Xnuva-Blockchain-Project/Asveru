@@ -203,8 +203,8 @@ BOOST_AUTO_TEST_CASE(rpc_rawsign)
     r = CallRPC(std::string("createrawtransaction ")+prevout+" "+
       "{\"3HqAe9LtNBjnsfM4CyYaWTnvCaUYT7v4oZ\":11}");
     std::string notsigned = r.get_str();
-    std::string privkey1 = "\"VcZX96Ed7WdziiWgTvyXhjYmKYmHR7ckh4JL4TkEzp57og97iBMP\"";
-    std::string privkey2 = "\"VbPcpZmNhSytQKW26uFCwBs8LkntgWgmrfeo7YmZFv1Z2nGvca3z\"";
+    std::string privkey1 = "\"Qt1LqvhqWbKbYA66mWLxEAXBMeLQhiwVUvNA9vfDHVxLo5jZnkP5\"";
+    std::string privkey2 = "\"QrqSXQEb6XfVDm5SQUcdTcqYNrN1y81WeXidD1gXYbtn2BxUatrW\"";
     r = CallRPC(std::string("signrawtransactionwithkey ")+notsigned+" [] "+prevout);
     BOOST_CHECK(r.get_obj().find_value("complete").get_bool() == false);
     r = CallRPC(std::string("signrawtransactionwithkey ")+notsigned+" ["+privkey1+","+privkey2+"] "+prevout);
@@ -289,8 +289,11 @@ BOOST_AUTO_TEST_CASE(rpc_parse_monetary_values)
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("0.50000000")), 50000000LL);
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("0.89898989")), 89898989LL);
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("1.00000000")), 100000000LL);
-    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("20999999.9999999")), 2099999999999990LL);
-    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("20999999.99999999")), 2099999999999999LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("4199999.9999999")), 419999999999990LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("4199999.99999999")), 419999999999999LL);
+    BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("4200000.00000000")), 420000000000000LL);
+    BOOST_CHECK_THROW(AmountFromValue(ValueFromString("4200000.00000001")), UniValue);
+    BOOST_CHECK_THROW(AmountFromValue(ValueFromString("20999999.99999999")), UniValue);
 
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("1e-8")), COIN/100000000);
     BOOST_CHECK_EQUAL(AmountFromValue(ValueFromString("0.1e-7")), COIN/100000000);
