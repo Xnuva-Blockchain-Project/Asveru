@@ -4,7 +4,7 @@ This is a staging guide, not approval for production deployment. The
 experimental RC1 installations can continue to run unchanged. Never stop
 other currencies, replace their binaries or share RPC credentials.
 
-The sample systemd service and configuration in taox-core/contrib/aurzola/
+The sample systemd service and configuration in aurzola-core/contrib/aurzola/
 are for a dedicated Linux service account. Create an aurzola system user
 and group, a mode-0700 /srv/coins/aurzola/data owned by that account,
 and a root-owned /etc/aurzola directory. Install the configuration mode 0640

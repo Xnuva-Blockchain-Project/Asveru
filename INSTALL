@@ -1,15 +1,15 @@
 Aurzola Core — Transition Release 2 DEVELOPMENT ONLY
 
-The active application source is taox-core/, not the inherited root src/.
+The active application source is aurzola-core/, not the inherited root src/.
 Do not build the inherited TaoCoin makefiles for Aurzola deployment.
 
 Linux development build (CMake, compiler and dependency requirements):
     git submodule update --init --recursive
-    cmake -S taox-core -B build-aurzola -DENABLE_IPC=OFF -DTAO_ENABLE_RANDOMX=ON -DBUILD_GUI=ON
+    cmake -S aurzola-core -B build-aurzola -DENABLE_IPC=OFF -DTAO_ENABLE_RANDOMX=ON -DBUILD_GUI=ON
     cmake --build build-aurzola --parallel 2
     ctest --test-dir build-aurzola --output-on-failure
 
-See taox-core/doc/build-unix.md and taox-core/doc/dependencies.md
+See aurzola-core/doc/build-unix.md and aurzola-core/doc/dependencies.md
 for upstream dependency guidance. The full regression qualification also
 requires the pinned external test dataset; see programme/docs/AURZOLA-TR2-REGISTER.md.
 

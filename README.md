@@ -88,10 +88,12 @@ and sustained operation verification.
 
 ## Repository structure
 
-The modernised application source is under taox-core/.
+The modernised application source is under aurzola-core/.
 
-The internal directory and target names retain inherited
-development identifiers where necessary for compatibility.
+The active source directory is independently named for Aurzola. Some internal
+build targets and implementation identifiers retain inherited names pending a
+coordinated compatibility audit. Root src/, upstream snapshots and TAO
+migration research are historical references, not the active application.
 
 Active development branch:
 

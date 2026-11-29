@@ -1,6 +1,8 @@
 # Aurzola Core modernised application source
 
-Development source for Aurzola Transition Release 1.
+Development source for Aurzola Transition Release 2.
+
+Active source path: `aurzola-core/` within the repository.
 
 NOT APPROVED FOR PRODUCTION DEPLOYMENT.
 

@@ -17,7 +17,7 @@ during the 29 November 2026 migration (independent corroboration still required)
 Do not promote candidate values to active production configuration before
 independently corroborating hashes and chainwork on a modern replay and
 another authoritative legacy node. Genesis alone is not sufficient.
-The runtime policy in taox-core/src/chain_identity_security.h remains
+The runtime policy in aurzola-core/src/chain_identity_security.h remains
 fail-closed with production_block_creation_enabled=false.
 
 Before local mainnet block-template creation the node must have a configured
