@@ -95,11 +95,11 @@ public:
 
         consensus.powLimit =
             uint256{"00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
-        // Agreed RandomX candidate height: 19000, after recovery at 18000.
-        // Keep runtime activation disabled until seed epoch, difficulty and
-        // coordinated deployment are independently qualified.
-        consensus.randomx_activation_height = -1;
-        consensus.randomx_seed_epoch_length = 0;
+        // TR2-N: automatic forward activation in the DEVELOPMENT candidate.
+        // Recovery at 18000 remains Scrypt. Epoch 2048 is a candidate
+        // parameter, not release-qualified. Do not deploy before GSH approval.
+        consensus.randomx_activation_height = 19000;
+        consensus.randomx_seed_epoch_length = 2048;
         consensus.nPowTargetTimespan = 10 * 60;
         consensus.nPowTargetSpacing = 5 * 60;
         consensus.fPowAllowMinDifficultyBlocks = false;

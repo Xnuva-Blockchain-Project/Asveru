@@ -37,3 +37,8 @@ RandomX mainnet activation is a target of this release programme, not deferred r
 TR2-M fixes the agreed candidate RandomX height at 19000, following recovery
 at 18000. Runtime activation remains disabled until the remaining consensus
 parameters and coordinated transition are qualified. See activation gates.
+
+TR2-N supersedes TR2-M's disabled-runtime status: the development candidate
+now selects RandomX automatically from 19000 with provisional epoch 2048.
+Production remains HOLD; no live deployment, mining guard bypass or approval
+of remaining consensus parameters is implied.

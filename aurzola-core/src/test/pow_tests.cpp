@@ -218,11 +218,9 @@ BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
-    // The agreed candidate height is 19000; live activation is not yet armed.
-    BOOST_CHECK_EQUAL(params.randomx_activation_height, -1);
-
-    params.randomx_activation_height = 19000;
-    params.randomx_seed_epoch_length = 16; // synthetic test epoch only
+    // Exercise actual mainnet candidate configuration, not an override.
+    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 19000);
+    BOOST_REQUIRE_EQUAL(params.randomx_seed_epoch_length, 2048);
 
     using taox::consensus::PoWAlgorithm;
     using taox::consensus::SelectPoWAlgorithm;
@@ -241,24 +239,24 @@ BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
 
     BOOST_CHECK(!RandomXSeedHeight(18999, params));
 
-    for (int height : {19000, 19001, 19015}) {
+    for (int height : {19000, 19001, 21047}) {
         BOOST_REQUIRE(RandomXSeedHeight(height, params));
         BOOST_CHECK_EQUAL(*RandomXSeedHeight(height, params), 18999);
     }
 
-    BOOST_REQUIRE(RandomXSeedHeight(19016, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(19016, params), 19015);
+    BOOST_REQUIRE(RandomXSeedHeight(21048, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(21048, params), 21047);
 
-    BOOST_REQUIRE(RandomXSeedHeight(19032, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(19032, params), 19031);
+    BOOST_REQUIRE(RandomXSeedHeight(23096, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(23096, params), 23095);
 }
 
 BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
-    params.randomx_activation_height = 19000;
-    params.randomx_seed_epoch_length = 16;
+    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 19000);
+    BOOST_REQUIRE_EQUAL(params.randomx_seed_epoch_length, 2048);
 
     BOOST_REQUIRE_EQUAL(params.DifficultyAdjustmentInterval(), 2);
     BOOST_CHECK(!params.fPowNoRetargeting);

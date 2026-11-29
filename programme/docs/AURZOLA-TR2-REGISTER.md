@@ -52,7 +52,7 @@ RC1 remains publicly available as unstable experimental non-mining software.
 | R043 | Standard systemd deployment | TR2-B sample service and guide; test pending |
 | R044 | Full 157 registered regression suites on exact candidate | Open; cumulative prior tests not sufficient |
 | R045 | 24–48h sustained operation | Open |
-| R046 | Forward-only RandomX mainnet transition | Agreed target TR2-K/L; TR2-M agreed candidate height 19000 after recovery height 18000; runtime switch disabled; epoch, difficulty, integration and qualification open |
+| R046 | Forward-only RandomX mainnet transition | Agreed target TR2-K/L; TR2-M agreed candidate height 19000 after recovery height 18000; TR2-N automatic candidate switch configured at 19000; provisional epoch 2048; difficulty, integration and qualification open |
 
 ## Immutable project boundaries
 

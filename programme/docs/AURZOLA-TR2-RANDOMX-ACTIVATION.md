@@ -60,3 +60,23 @@ qualified and the activation configuration separately authorised. Do not
 publish an activation-enabled binary prematurely. If recovery qualification
 or network readiness cannot be achieved before the planned height, review
 and coordinate any rescheduling before activation.
+
+## TR2-N — automatic activation configured in development source
+
+Operator approved enabling the scheduled switch in the development branch.
+This supersedes the previous disabled-runtime status in TR2-M, but not
+any release or live-network gate. Actual mainnet candidate parameters are
+activation height 19000 and provisional epoch length 2048 blocks. The
+2048-block epoch is an engineering choice for testing, not independently
+approved production policy. The existing ancestry rule selects block 18999
+as first seed, block 21047 for the epoch starting at 21048, and block 23095
+for the epoch starting at 23096. This rule has no seed lag beyond the
+previous block at epoch boundaries; assess grinding, precomputation,
+reorg and cache-switch costs before approval. Regtest remains 2 / 16.
+The existing difficulty and chainwork code is unchanged; initial target,
+retarget and cross-algorithm fork-choice economics remain open gates.
+Tests now use actual mainnet candidate parameters. They have not run.
+No manual operator toggle is required at height 19000 in this candidate.
+Do not deploy or publish this development build: the production mining
+guard remains disabled, and a coordinated network transition and all
+Golden Standard release gates are required. No live node changed.

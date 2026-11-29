@@ -47,3 +47,7 @@ injection and recovery tests before Aurzola adopts a pinned version.
 Prove isolated regtest behaviour and then real historical-chain operation.
 Do not enable mainnet production or change consensus in an adapter merely
 because a generic module passes tests.
+
+TR2-N: mainnet development parameters now encode automatic activation at
+19000 and provisional epoch 2048. The actual live network has not been
+upgraded. Preserve all separate mining and production qualification gates.
