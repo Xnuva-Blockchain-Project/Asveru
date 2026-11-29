@@ -165,7 +165,7 @@ public:
         consensus.BIP65Height = std::numeric_limits<int>::max();
         consensus.BIP66Height = std::numeric_limits<int>::max();
         consensus.CSVHeight = std::numeric_limits<int>::max();
-        consensus.SegwitHeight = std::numeric_limits<int>::max();
+        consensus.SegwitHeight = 0;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
         DisableAllVersionBits(consensus);
 
