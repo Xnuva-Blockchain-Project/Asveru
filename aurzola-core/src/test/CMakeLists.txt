@@ -170,6 +170,10 @@ target_link_libraries(test_bitcoin
   $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
 
+if(AURZOLA_NATIVE_CPU_MINING)
+  target_sources(test_bitcoin PRIVATE native_cpu_mining_tests.cpp)
+endif()
+
 if(ENABLE_WALLET)
   add_subdirectory(${PROJECT_SOURCE_DIR}/src/wallet/test wallet)
 endif()
