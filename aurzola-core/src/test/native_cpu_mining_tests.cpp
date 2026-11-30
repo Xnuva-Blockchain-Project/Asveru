@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+#include <node/cpu_mining.h>
+#include <chain.h>
+#include <script/script.h>
+#include <test/util/setup_common.h>
+#include <validation.h>
+#include <boost/test/unit_test.hpp>
+#include <chrono>
+#include <thread>
+using namespace std::chrono_literals;
+
+BOOST_FIXTURE_TEST_SUITE(native_cpu_mining_tests, RegTestingSetup)
+
+BOOST_AUTO_TEST_CASE(opt_in_and_continuous_transition)
+{
+    const CScript script=CScript()<<OP_TRUE;
+    BOOST_CHECK_THROW(node::CpuMiningSession(m_node,CScript{},1),std::runtime_error);
+    BOOST_CHECK_THROW(node::CpuMiningSession(m_node,script,0),std::runtime_error);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE_EQUAL(m_node.chainman->ActiveChain().Height(),0);
+    }
+    node::CpuMiningSession miner(m_node,script,2);
+    const auto deadline=std::chrono::steady_clock::now()+300s;
+    while(miner.status().accepted<3 && std::chrono::steady_clock::now()<deadline) {
+        BOOST_REQUIRE(miner.status().state!="Mining error");
+        std::this_thread::sleep_for(100ms);
+    }
+    BOOST_REQUIRE_GE(miner.status().accepted,3U);
+    miner.requestStop();
+    const auto stop_deadline=std::chrono::steady_clock::now()+180s;
+    while(!miner.status().finished && std::chrono::steady_clock::now()<stop_deadline)
+        std::this_thread::sleep_for(100ms);
+    BOOST_REQUIRE(miner.status().finished);
+    BOOST_CHECK(miner.status().state=="Stopped");
+    int height;
+    {
+        LOCK(cs_main);
+        height=m_node.chainman->ActiveChain().Height();
+        BOOST_CHECK_GE(height,3);
+    }
+    std::this_thread::sleep_for(500ms);
+    {
+        LOCK(cs_main);
+        BOOST_CHECK_EQUAL(m_node.chainman->ActiveChain().Height(),height);
+    }
+    BOOST_CHECK_EQUAL(miner.status().accepted,static_cast<std::uint64_t>(height));
+}
+
+BOOST_AUTO_TEST_SUITE_END()
