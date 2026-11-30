@@ -45,7 +45,11 @@ CpuMiningDialog::CpuMiningDialog(interfaces::Node& node,std::function<WalletMode
     layout->addWidget(m_start);
     layout->addWidget(m_stop);
     connect(m_start,&QPushButton::clicked,this,&CpuMiningDialog::startMining);
-    connect(m_stop,&QPushButton::clicked,this,&CpuMiningDialog::requestStop);
+    connect(m_stop,&QPushButton::clicked,this,[this]{
+        if (!m_session) return;
+        m_close_on_stop=true;
+        requestStop();
+    });
     connect(this,&QDialog::finished,this,[this]{requestStop();});
     auto* timer=new QTimer(this);
     connect(timer,&QTimer::timeout,this,&CpuMiningDialog::refresh);
@@ -57,6 +61,7 @@ CpuMiningDialog::~CpuMiningDialog()=default;
 void CpuMiningDialog::startMining()
 {
     if(m_session) return;
+    m_close_on_stop=false;
     try {
         auto* model=m_wallet();
         if(!model || !m_node.context() || m_node.shutdownRequested() ||
@@ -105,12 +110,20 @@ void CpuMiningDialog::refresh()
             .arg(QString::fromStdString(status.algorithm))
             .arg(status.hashes_per_second,0,'f',1)
             .arg(static_cast<qulonglong>(status.accepted)));
-        if(status.finished) m_session.reset();
+        if(status.finished) {
+            // Keep an unexpected mining error visible instead of dismissing it.
+            if(status.state=="Mining error") m_close_on_stop=false;
+            m_session.reset();
+        }
     }
     const bool active=bool(m_session);
     const bool ready=!active && m_node.context() && !m_node.shutdownRequested() &&
         Params().GetChainType()==ChainType::REGTEST && m_wallet();
     m_start->setEnabled(ready);
     m_threads->setEnabled(!active);
-    m_stop->setEnabled(active);
+    m_stop->setEnabled(active && !m_close_on_stop);
+    if (!active && m_close_on_stop) {
+        m_close_on_stop=false;
+        close();
+    }
 }
