@@ -3,6 +3,11 @@
 #include <chain.h>
 #include <common/args.h>
 #include <script/script.h>
+#include <pow.h>
+#include <primitives/block.h>
+#include <tao/crypto/randomx.h>
+#include <array>
+#include <stop_token>
 #include <test/util/setup_common.h>
 #include <validation.h>
 #include <boost/test/unit_test.hpp>
@@ -60,6 +65,40 @@ BOOST_AUTO_TEST_CASE(immediate_stop_and_restart)
         BOOST_REQUIRE(miner.status().finished);
         BOOST_CHECK_EQUAL(miner.status().state,"Stopped");
         BOOST_CHECK_EQUAL(miner.status().hashes_per_second,0);
+    }
+}
+
+// Isolated harder-target proof search, not a change to regtest or mainnet rules.
+BOOST_AUTO_TEST_CASE(accelerated_harder_target_reference_parity)
+{
+    const std::array<std::byte,32> seed{};
+    tao::experimental::RandomXFullHasher full(seed,1,std::stop_token{});
+    tao::experimental::RandomXLightHasher light(seed);
+    const auto& consensus=m_node.chainman->GetConsensus();
+    CBlockHeader header;
+    header.nVersion=1;
+    header.nTime=1800000000;
+    header.nBits=0x1f0fffffU; // approximately one qualifying digest in 4096
+    constexpr uint32_t limit=65536;
+    for (unsigned round=0;round<2;++round) {
+        ++header.nTime;
+        bool found=false;
+        unsigned misses=0;
+        for (uint32_t nonce=0;nonce<limit;++nonce) {
+            header.nNonce=nonce;
+            const auto digest=full.HashHeader(header);
+            if (!CheckProofOfWork(digest,header.nBits,consensus)) {
+                ++misses;
+                continue;
+            }
+            const auto reference=light.HashHeader(header);
+            BOOST_REQUIRE(reference==digest);
+            BOOST_REQUIRE(CheckProofOfWork(reference,header.nBits,consensus));
+            found=true;
+            break;
+        }
+        BOOST_TEST_MESSAGE("Harder target round " << round << ": " << misses << " non-qualifying hashes");
+        BOOST_REQUIRE(found);
     }
 }
 
