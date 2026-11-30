@@ -24,6 +24,7 @@ private:
     interfaces::Node& m_node;
     std::function<WalletModel*()> m_wallet;
     std::unique_ptr<node::CpuMiningSession> m_session;
+    bool m_close_on_stop{false};
     QLabel* m_status;
     QLabel* m_stats;
     QPushButton* m_start;
