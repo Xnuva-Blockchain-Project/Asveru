@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-#ifndef AURZOLA_QT_CPU_MINING_DIALOG_H
-#define AURZOLA_QT_CPU_MINING_DIALOG_H
-#include <QDialog>
+#ifndef AURZOLA_QT_CPU_MINING_PAGE_H
+#define AURZOLA_QT_CPU_MINING_PAGE_H
+#include <QWidget>
+#include <QString>
 #include <functional>
 #include <memory>
 class WalletModel;
@@ -11,22 +12,27 @@ class QSpinBox;
 namespace node { class CpuMiningSession; }
 namespace interfaces { class Node; }
 
-class CpuMiningDialog final : public QDialog
+class CpuMiningPage final : public QWidget
 {
     Q_OBJECT
 public:
-    CpuMiningDialog(interfaces::Node& node, std::function<WalletModel*()> wallet, QWidget* parent);
-    ~CpuMiningDialog() override;
+    CpuMiningPage(interfaces::Node& node, std::function<WalletModel*()> wallet, QWidget* parent);
+    ~CpuMiningPage() override;
     void requestStop();
+Q_SIGNALS:
+    void activityChanged(bool active, bool stopping);
 private:
     void startMining();
     void refresh();
     interfaces::Node& m_node;
     std::function<WalletModel*()> m_wallet;
     std::unique_ptr<node::CpuMiningSession> m_session;
-    bool m_close_on_stop{false};
+    QString m_reward_wallet_name;
+    QLabel* m_reward_wallet;
+    QLabel* m_algorithm;
+    QLabel* m_hashrate;
+    QLabel* m_blocks;
     QLabel* m_status;
-    QLabel* m_stats;
     QPushButton* m_start;
     QPushButton* m_stop;
     QSpinBox* m_threads;
