@@ -11,6 +11,7 @@
 #include <tao/consensus/pow_algorithm.h>
 #include <tao/crypto/randomx.h>
 #include <util/chaintype.h>
+#include <util/signalinterrupt.h>
 #include <validation.h>
 #include <xnuva/mining/engine.h>
 #include <atomic>
