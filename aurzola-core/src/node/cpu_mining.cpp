@@ -3,7 +3,7 @@
 #include <chain.h>
 #include <chainparams.h>
 #include <consensus/merkle.h>
-#include <interfaces/mining.h>
+#include <node/miner.h>
 #include <node/context.h>
 #include <pow.h>
 #include <random.h>
@@ -35,7 +35,7 @@ struct Candidate final : Work {
 
 class NativeAdapter final : public Adapter {
     ChainstateManager& chain;
-    std::unique_ptr<interfaces::Mining> mining;
+    NodeContext& context;
     CScript reward;
     unsigned threads;
     std::shared_ptr<const Candidate> current;
@@ -43,7 +43,7 @@ class NativeAdapter final : public Adapter {
     std::unique_ptr<tao::experimental::RandomXFullHasher> dataset;
 public:
     NativeAdapter(NodeContext& node, const CScript& script, unsigned count)
-        : chain(*node.chainman), mining(interfaces::MakeMining(node,false)),
+        : chain(*node.chainman), context(node),
           reward(script), threads(count) {}
 
     std::shared_ptr<const Work> acquire(std::optional<std::string> exhausted, std::stop_token stop) override
@@ -58,10 +58,14 @@ public:
                 return current;
         }
         current.reset();
-        auto t=mining->createNewBlock({.coinbase_output_script=reward,.include_dummy_extranonce=true},false);
+        BlockAssembler::Options options;
+        options.coinbase_output_script=reward;
+        options.include_dummy_extranonce=true;
+        ApplyArgsManOptions(*context.args,options);
+        auto t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
         if (!t || stop.stop_requested() || chain.m_interrupt) return {};
         auto next=std::make_shared<Candidate>();
-        next->block=t->getBlock();
+        next->block=t->block;
         {
             LOCK(cs_main);
             auto* tip=chain.ActiveChain().Tip();
@@ -84,6 +88,9 @@ public:
         next->block.vtx[0]=MakeTransactionRef(std::move(coinbase));
         next->block.hashMerkleRoot=BlockMerkleRoot(next->block);
         next->block.nNonce=0;
+        next->block.fChecked=false;
+        next->block.m_checked_merkle_root=false;
+        next->block.m_checked_witness_commitment=false;
         next->id=next->block.GetHash().GetHex();
         if (next->seed!=dataset_seed) {
             dataset.reset();
@@ -104,7 +111,7 @@ public:
     {
         if (stop.stop_requested() || chain.m_interrupt) return false;
         const auto& job=static_cast<const Candidate&>(work);
-        CBlockHeader header=job.block.GetBlockHeader();
+        CBlockHeader header=static_cast<const CBlockHeader&>(job.block);
         header.nNonce=nonce;
         auto proof=job.seed?dataset->HashHeaderForWorker(worker,header):header.GetPoWHash();
         return CheckProofOfWork(proof,header.nBits,chain.GetConsensus());
@@ -145,7 +152,7 @@ struct CpuMiningSession::Impl {
 CpuMiningSession::CpuMiningSession(NodeContext& node,const CScript& reward,unsigned threads)
     : m_impl(std::make_unique<Impl>())
 {
-    if (!node.chainman || node.chainman->GetParams().GetChainType()!=ChainType::REGTEST ||
+    if (!node.chainman || !node.args || node.chainman->GetParams().GetChainType()!=ChainType::REGTEST ||
         node.chainman->GetConsensus().hashGenesisBlock!=REGTEST_GENESIS ||
         reward.empty() || threads<1 || threads>16)
         throw std::runtime_error("CPU mining candidate requires isolated Aurzola regtest");
