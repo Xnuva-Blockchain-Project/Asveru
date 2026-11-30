@@ -119,14 +119,10 @@ static bool ParseArgs(NodeContext& node, int argc, char* argv[])
         return InitError(Untranslated(strprintf("Error parsing command line arguments: %s", error)));
     }
 
-    if (auto error = common::InitConfig(args)) {
-        return InitError(error->message, error->details);
-    }
-
     // Error out when loose non-argument tokens are encountered on command line
     for (int i = 1; i < argc; i++) {
         if (!IsSwitchChar(argv[i][0])) {
-            return InitError(Untranslated(strprintf("Command line contains unexpected token '%s', see bitcoind -h for a list of options.", argv[i])));
+            return InitError(Untranslated(strprintf("Command line contains unexpected token '%s', see aurzolad -h for a list of options.", argv[i])));
         }
     }
     return true;
@@ -147,12 +143,12 @@ static bool ProcessInitCommands(interfaces::Init& init, ArgsManager& args)
             strUsage += FormatParagraph(LicenseInfo());
         } else {
             strUsage += "\n"
-                "The " CLIENT_NAME " daemon (bitcoind) is a headless program that connects to the Bitcoin network to validate and relay transactions and blocks, as well as relaying addresses.\n\n"
-                "It provides the backbone of the Bitcoin network and its RPC, REST and ZMQ services can provide various transaction, block and address-related services.\n\n"
+                "The " CLIENT_NAME " daemon (aurzolad) is a headless program that connects to the Aurzola network to validate and relay transactions and blocks, as well as relaying addresses.\n\n"
+                "It provides the backbone of the Aurzola network and its RPC, REST and ZMQ services can provide various transaction, block and address-related services.\n\n"
                 "There is an optional wallet component which provides transaction services.\n\n"
                 "It can be used in a headless environment or as part of a server setup.\n"
                 "\n"
-                "Usage: bitcoind [options]\n"
+                "Usage: aurzolad [options]\n"
                 "\n";
             strUsage += args.GetHelpMessage();
         }
@@ -276,7 +272,14 @@ MAIN_FUNCTION
     // Interpret command line arguments
     ArgsManager& args = *Assert(node.args);
     if (!ParseArgs(node, argc, argv)) return EXIT_FAILURE;
-    // Process early info return commands such as -help or -version
+    // Explicit informational commands must not read or initialise user data.
+    if (ProcessInitCommands(*init, args)) return EXIT_SUCCESS;
+
+    if (auto error = common::InitConfig(args)) {
+        InitError(error->message, error->details);
+        return EXIT_FAILURE;
+    }
+    // Preserve handling of informational options supplied by configuration.
     if (ProcessInitCommands(*init, args)) return EXIT_SUCCESS;
 
     // Start application
