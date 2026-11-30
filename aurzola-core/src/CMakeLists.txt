@@ -92,7 +92,7 @@ if(TAO_ENABLE_RANDOMX)
   # Keep this exact audited commit until tests justify a controlled update.
   FetchContent_Declare(taox_shared_randomx_foundation
     GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine.git
-    GIT_TAG 546a21488dc3a03588094b4e9bdff6535534bcef
+    GIT_TAG 908a466710c252cc7f19563018d0924f24658d5c
     GIT_SHALLOW FALSE
   )
   FetchContent_MakeAvailable(taox_shared_randomx_foundation)
@@ -363,7 +363,7 @@ if(AURZOLA_NATIVE_CPU_MINING)
   set(XNUVA_MINING_RANDOMX_WORKER OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(aurzola_shared_mining
     GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Mining-Module.git
-    GIT_TAG f01fe7c265cd34fde031dbc3e967c8e6b7b18552
+    GIT_TAG 57fbf4ad24149f08f6ff51f7052c195653aabc1f
     GIT_SHALLOW FALSE)
   FetchContent_MakeAvailable(aurzola_shared_mining)
   target_sources(bitcoin_node PRIVATE node/cpu_mining.cpp)

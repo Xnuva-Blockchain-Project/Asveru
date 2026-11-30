@@ -102,7 +102,12 @@ public:
             dataset_seed.reset();
             if (next->seed) {
                 const std::span<const unsigned char> bytes{next->seed->data(),next->seed->size()};
-                dataset=std::make_unique<tao::experimental::RandomXFullHasher>(std::as_bytes(bytes),threads);
+                try {
+                    dataset=std::make_unique<tao::experimental::RandomXFullHasher>(std::as_bytes(bytes),threads,stop);
+                } catch (const tao::experimental::MiningPreparationCancelled&) {
+                    if (stop.stop_requested()) return {};
+                    throw;
+                }
                 dataset_seed=next->seed;
             }
         }

@@ -123,8 +123,8 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     form->addRow(tr("CPU workers:"),m_threads);
     m_reward_wallet=value(form,tr("Reward wallet:"),tr("No wallet loaded"));
     m_duration=value(form,tr("Session time:"),QStringLiteral("00:00:00"));
-    m_hashrate=value(form,tr("Reported hash rate:"),tr("0.0 H/s"));
-    m_hashrate->setToolTip(tr("Last engine-reported session-average rate; updated after each hash batch. Zero when stopped."));
+    m_hashrate=value(form,tr("Current hash rate:"),tr("0.0 H/s"));
+    m_hashrate->setToolTip(tr("Approximate rolling five-second hash rate. Zero when stopped or waiting."));
     m_average=value(form,tr("Average hash rate:"),tr("0.0 H/s"));
     m_height=value(network,tr("Block height:"),tr("Unavailable"));
     m_difficulty=value(network,tr("Tip difficulty:"),tr("Unavailable"));
@@ -133,8 +133,8 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     m_rejected=value(network,tr("Rejected blocks:"),QStringLiteral("0"));
     m_rewards=value(network,tr("Session rewards:"),BitcoinUnits::formatWithUnit(BitcoinUnit::BTC,0));
     m_rewards->setToolTip(tr("Gross coinbase value of locally accepted blocks, including fees. Not a spendable balance; may change on chain reorganisation."));
-    auto* chart_box=new QGroupBox(tr("Reported hash rate history"),this);
-    chart_box->setToolTip(tr("Engine-reported cumulative rates sampled during the session; not instantaneous throughput."));
+    auto* chart_box=new QGroupBox(tr("Hash rate history"),this);
+    chart_box->setToolTip(tr("Rolling hash rates sampled during the mining session."));
     auto* chart_layout=new QVBoxLayout(chart_box);
     chart_layout->setContentsMargins(4,4,4,4);
     m_chart=new MiningHashrateChart(chart_box);
@@ -244,7 +244,7 @@ void CpuMiningPage::refresh()
         const double average=elapsed>0?1000.0*double(status.hashes)/double(elapsed):0.0;
         m_average->setText(tr("%1 H/s").arg(average,0,'f',1));
         m_peak=std::max(m_peak,status.hashes_per_second);
-        m_details->setText(tr("Total hashes: %1\nPeak reported rate: %2 H/s\nStale submissions: %3\nNetwork hash rate: Unavailable\nStop elapsed: %4")
+        m_details->setText(tr("Total hashes: %1\nPeak rolling rate: %2 H/s\nStale submissions: %3\nNetwork hash rate: Unavailable\nStop elapsed: %4")
             .arg(static_cast<qulonglong>(status.hashes)).arg(m_peak,0,'f',1)
             .arg(static_cast<qulonglong>(status.stale))
             .arg(m_stop_elapsed.isValid()?tr("%1 s").arg(m_stop_elapsed.elapsed()/1000.0,0,'f',1):tr("Not requested")));

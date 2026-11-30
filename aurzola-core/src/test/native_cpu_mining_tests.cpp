@@ -47,4 +47,19 @@ BOOST_AUTO_TEST_CASE(opt_in_and_continuous_transition)
     BOOST_CHECK_EQUAL(miner.status().accepted,static_cast<std::uint64_t>(height));
 }
 
+BOOST_AUTO_TEST_CASE(immediate_stop_and_restart)
+{
+    const CScript script=CScript()<<OP_TRUE;
+    for (unsigned i=0;i<3;++i) {
+        node::CpuMiningSession miner(m_node,script,2);
+        miner.requestStop();
+        const auto deadline=std::chrono::steady_clock::now()+30s;
+        while(!miner.status().finished && std::chrono::steady_clock::now()<deadline)
+            std::this_thread::sleep_for(20ms);
+        BOOST_REQUIRE(miner.status().finished);
+        BOOST_CHECK_EQUAL(miner.status().state,"Stopped");
+        BOOST_CHECK_EQUAL(miner.status().hashes_per_second,0);
+    }
+}
+
 BOOST_AUTO_TEST_SUITE_END()

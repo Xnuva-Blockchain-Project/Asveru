@@ -108,6 +108,8 @@ struct RandomXFullHasher::Impl {
         : engine(seed_key, worker_count)
     {
     }
+    Impl(std::span<const std::byte> seed_key,std::size_t worker_count,std::stop_token stop)
+        : engine(seed_key,worker_count,xnuva::randomx_foundation::MiningMode::accelerated,stop) {}
 };
 
 RandomXFullHasher::RandomXFullHasher(
@@ -115,6 +117,14 @@ RandomXFullHasher::RandomXFullHasher(
     std::size_t worker_count)
     : m_impl(std::make_unique<Impl>(seed_key, worker_count))
 {
+}
+
+RandomXFullHasher::RandomXFullHasher(std::span<const std::byte> seed_key,
+    std::size_t worker_count,std::stop_token stop)
+try : m_impl(std::make_unique<Impl>(seed_key,worker_count,stop))
+{
+} catch (const xnuva::randomx_foundation::PreparationCancelled&) {
+    throw MiningPreparationCancelled{};
 }
 
 RandomXFullHasher::~RandomXFullHasher() = default;
