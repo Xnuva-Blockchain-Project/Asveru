@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: MIT
 #include <qt/cpuminingdialog.h>
 #include <qt/walletmodel.h>
+#include <qt/bitcoinunits.h>
 #include <addresstype.h>
 #include <chainparams.h>
 #include <interfaces/node.h>
 #include <node/cpu_mining.h>
 #include <util/chaintype.h>
 #include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QPainter>
+#include <QPainterPath>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QSizePolicy>
+#include <deque>
+#include <cmath>
 #include <QLabel>
 #include <QPushButton>
 #include <QSpinBox>
@@ -16,6 +26,54 @@
 #include <exception>
 #include <thread>
 #include <utility>
+
+// Lightweight native Qt chart; bounded history, no Qt Charts dependency.
+class MiningHashrateChart final : public QWidget
+{
+    std::deque<double> m_samples;
+public:
+    explicit MiningHashrateChart(QWidget* parent): QWidget(parent)
+    {
+        setMinimumHeight(65);
+        setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+        setAccessibleName(tr("Hash rate history"));
+    }
+    void clear() { m_samples.clear(); update(); }
+    void append(double value)
+    {
+        m_samples.push_back(std::isfinite(value)?std::max(0.0,value):0.0);
+        if (m_samples.size()>1800) m_samples.pop_front();
+        update();
+    }
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QRectF plot=QRectF(rect()).adjusted(65,5,-8,-20);
+        if (plot.width()<=0 || plot.height()<=0) return;
+        double ceiling=1.0;
+        for (auto sample:m_samples) ceiling=std::max(ceiling,sample);
+        painter.setPen(palette().color(QPalette::Mid));
+        painter.drawLine(plot.bottomLeft(),plot.bottomRight());
+        painter.drawLine(plot.topLeft(),plot.bottomLeft());
+        painter.setPen(palette().color(QPalette::Text));
+        painter.drawText(QRectF(0,0,62,18),Qt::AlignRight,tr("%1 H/s").arg(ceiling,0,'g',4));
+        painter.drawText(QRectF(0,plot.bottom()-9,62,18),Qt::AlignRight,QStringLiteral("0"));
+        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignLeft,tr("30 min ago"));
+        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignRight,tr("Now"));
+        QPainterPath line;
+        const auto count=m_samples.size();
+        for (size_t i=0;i<count;++i) {
+            const QPointF point(plot.right()-plot.width()*double(count-1-i)/1799.0,
+                plot.bottom()-plot.height()*m_samples[i]/ceiling);
+            if (i==0) line.moveTo(point); else line.lineTo(point);
+        }
+        painter.setPen(QPen(palette().color(QPalette::Highlight),2));
+        painter.drawPath(line);
+        if (count==1) painter.drawPoint(line.currentPosition());
+    }
+};
 
 CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()> wallet,QWidget* parent)
     : QWidget(parent),m_node(node),m_wallet(std::move(wallet))
@@ -30,34 +88,72 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     auto* note=new QLabel(tr("Experimental regtest mining only. Mining uses electricity and generates heat. Rewards are not guaranteed. Mining is off until you choose Start."),this);
     note->setWordWrap(true);
     layout->addWidget(note);
-    auto* form=new QFormLayout;
+    auto* columns=new QHBoxLayout;
+    auto* session_box=new QGroupBox(tr("Mining session"),this);
+    auto* form=new QFormLayout(session_box);
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    auto* network_box=new QGroupBox(tr("Network and rewards"),this);
+    auto* network=new QFormLayout(network_box);
+    columns->addWidget(session_box,1);
+    columns->addWidget(network_box,1);
+    layout->addLayout(columns);
+    auto value=[this](QFormLayout* owner,const QString& name,const QString& initial) {
+        auto* label=new QLabel(initial,this);
+        label->setTextFormat(Qt::PlainText);
+        owner->addRow(name,label);
+        return label;
+    };
+    m_status=value(form,tr("Status:"),tr("Stopped"));
+    m_status->setObjectName("cpuMiningStatus");
+    m_status->setWordWrap(true);
+    m_algorithm=value(form,tr("Algorithm:"),tr("Automatic"));
     m_threads=new QSpinBox(this);
     const auto cpus=std::max(1u,std::thread::hardware_concurrency());
     m_threads->setRange(1,static_cast<int>(std::min(16u,cpus)));
     m_threads->setValue(static_cast<int>(std::max(1u,std::min(4u,cpus/4))));
+    m_threads->setSuffix(tr(" / %1").arg(cpus));
     form->addRow(tr("CPU workers:"),m_threads);
-    m_status=new QLabel(tr("Stopped"),this);
-    m_status->setObjectName("cpuMiningStatus");
-    form->addRow(tr("Status:"),m_status);
-    m_reward_wallet=new QLabel(this);
-    m_reward_wallet->setTextFormat(Qt::PlainText);
-    form->addRow(tr("Reward wallet:"),m_reward_wallet);
-    m_algorithm=new QLabel(tr("Automatic"),this);
-    form->addRow(tr("Algorithm:"),m_algorithm);
-    m_hashrate=new QLabel(tr("0.0 H/s"),this);
-    form->addRow(tr("Hash rate:"),m_hashrate);
-    m_blocks=new QLabel(QStringLiteral("0"),this);
-    form->addRow(tr("Accepted blocks:"),m_blocks);
-    layout->addLayout(form);
+    m_reward_wallet=value(form,tr("Reward wallet:"),tr("No wallet loaded"));
+    m_duration=value(form,tr("Session time:"),QStringLiteral("00:00:00"));
+    m_hashrate=value(form,tr("Current hash rate:"),tr("0.0 H/s"));
+    m_average=value(form,tr("Average hash rate:"),tr("0.0 H/s"));
+    m_height=value(network,tr("Block height:"),tr("Unavailable"));
+    m_difficulty=value(network,tr("Tip difficulty:"),tr("Unavailable"));
+    m_subsidy=value(network,tr("Next subsidy:"),tr("Unavailable"));
+    m_blocks=value(network,tr("Accepted blocks:"),QStringLiteral("0"));
+    m_rejected=value(network,tr("Rejected blocks:"),QStringLiteral("0"));
+    m_rewards=value(network,tr("Session rewards:"),BitcoinUnits::formatWithUnit(BitcoinUnit::BTC,0));
+    m_rewards->setToolTip(tr("Gross coinbase value of locally accepted blocks, including fees. Not a spendable balance; may change on chain reorganisation."));
+    auto* chart_box=new QGroupBox(tr("Hash rate history"),this);
+    auto* chart_layout=new QVBoxLayout(chart_box);
+    chart_layout->setContentsMargins(4,4,4,4);
+    m_chart=new MiningHashrateChart(chart_box);
+    chart_layout->addWidget(m_chart);
+    layout->addWidget(chart_box,1);
     m_start=new QPushButton(tr("Start Mining"),this);
     m_stop=new QPushButton(tr("Stop Mining"),this);
     m_start->setObjectName("cpuMiningStart");
     m_stop->setObjectName("cpuMiningStop");
-    layout->addWidget(m_start);
-    layout->addWidget(m_stop);
+    auto* advanced=new QPushButton(tr("Advanced"),this);
+    auto* actions=new QHBoxLayout;
+    actions->addWidget(m_start,1);
+    actions->addWidget(m_stop,1);
+    actions->addWidget(advanced);
+    layout->addLayout(actions);
+    auto* details=new QDialog(this);
+    details->setWindowTitle(tr("Mining diagnostics"));
+    auto* details_layout=new QVBoxLayout(details);
+    m_details=new QLabel(tr("No mining session yet."),details);
+    m_details->setTextFormat(Qt::PlainText);
+    m_details->setWordWrap(true);
+    details_layout->addWidget(m_details);
+    auto* close=new QDialogButtonBox(QDialogButtonBox::Close,details);
+    details_layout->addWidget(close);
+    connect(close,&QDialogButtonBox::rejected,details,&QDialog::hide);
+    connect(advanced,&QPushButton::clicked,details,&QDialog::show);
     connect(m_start,&QPushButton::clicked,this,&CpuMiningPage::startMining);
     connect(m_stop,&QPushButton::clicked,this,&CpuMiningPage::requestStop);
-    layout->addStretch();
+    m_sample_clock.start();
     auto* timer=new QTimer(this);
     connect(timer,&QTimer::timeout,this,&CpuMiningPage::refresh);
     timer->start(250);
@@ -84,6 +180,10 @@ void CpuMiningPage::startMining()
         m_reward_wallet_name=model->getDisplayName();
         m_session=std::make_unique<node::CpuMiningSession>(*m_node.context(),
             GetScriptForDestination(*destination),static_cast<unsigned>(m_threads->value()));
+        m_elapsed.start();
+        m_sample_clock.restart();
+        m_peak=0;
+        m_chart->clear();
         m_status->setText(tr("Preparing mining dataset..."));
     } catch(const std::exception&) {
         m_status->setText(tr("Unable to start mining safely."));
@@ -107,6 +207,8 @@ void CpuMiningPage::requestStop()
 void CpuMiningPage::refresh()
 {
     bool stopping=false;
+    const bool sample=m_sample_clock.elapsed()>=1000;
+    if (sample) m_sample_clock.restart();
     if(m_session) {
         auto status=m_session->status();
         stopping=status.stopping;
@@ -119,10 +221,35 @@ void CpuMiningPage::refresh()
         m_algorithm->setText(status.algorithm.empty()?tr("Automatic"):QString::fromStdString(status.algorithm));
         m_hashrate->setText(tr("%1 H/s").arg(status.finished?0.0:status.hashes_per_second,0,'f',1));
         m_blocks->setText(QString::number(static_cast<qulonglong>(status.accepted)));
+        m_rejected->setText(QString::number(static_cast<qulonglong>(status.rejected)));
+        m_rewards->setText(BitcoinUnits::formatWithUnit(BitcoinUnit::BTC,status.accepted_rewards));
+        const qint64 elapsed=m_elapsed.isValid()?m_elapsed.elapsed():0;
+        const qint64 seconds=elapsed/1000;
+        m_duration->setText(QStringLiteral("%1:%2:%3").arg(seconds/3600,2,10,QLatin1Char('0'))
+            .arg(seconds/60%60,2,10,QLatin1Char('0')).arg(seconds%60,2,10,QLatin1Char('0')));
+        const double average=elapsed>0?1000.0*double(status.hashes)/double(elapsed):0.0;
+        m_average->setText(tr("%1 H/s").arg(average,0,'f',1));
+        m_peak=std::max(m_peak,status.hashes_per_second);
+        m_details->setText(tr("Total hashes: %1\nPeak hash rate: %2 H/s\nStale submissions: %3\nNetwork hash rate: Unavailable")
+            .arg(static_cast<qulonglong>(status.hashes)).arg(m_peak,0,'f',1)
+            .arg(static_cast<qulonglong>(status.stale)));
+        if(sample) m_chart->append(status.finished?0.0:status.hashes_per_second);
         if(status.finished) m_session.reset();
     }
     const bool active=bool(m_session);
     const bool node_ready=m_node.context() && !m_node.shutdownRequested();
+    if (sample && node_ready) {
+        const auto network=node::GetCpuMiningNetworkStatus(*m_node.context());
+        if (network) {
+            m_height->setText(QString::number(network->height));
+            m_difficulty->setText(QString::number(network->difficulty,'g',6));
+            m_subsidy->setText(BitcoinUnits::formatWithUnit(BitcoinUnit::BTC,network->next_subsidy));
+        } else {
+            m_height->setText(tr("Unavailable"));
+            m_difficulty->setText(tr("Unavailable"));
+            m_subsidy->setText(tr("Unavailable"));
+        }
+    }
     auto* wallet=node_ready?m_wallet():nullptr;
     m_reward_wallet->setText(active?m_reward_wallet_name:(wallet?wallet->getDisplayName():tr("No wallet loaded")));
     const bool ready=!active && wallet && Params().GetChainType()==ChainType::REGTEST;

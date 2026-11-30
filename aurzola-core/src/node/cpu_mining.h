@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 #ifndef AURZOLA_NODE_CPU_MINING_H
 #define AURZOLA_NODE_CPU_MINING_H
+#include <consensus/amount.h>
 #include <cstdint>
+#include <optional>
 #include <memory>
 #include <string>
 class CScript;
@@ -12,10 +14,19 @@ struct CpuMiningStatus {
     std::string algorithm;
     std::uint64_t hashes{};
     std::uint64_t accepted{};
+    std::uint64_t rejected{};
+    std::uint64_t stale{};
+    CAmount accepted_rewards{};
     double hashes_per_second{};
     bool stopping{};
     bool finished{};
 };
+struct CpuMiningNetworkStatus {
+    int height{};
+    double difficulty{};
+    CAmount next_subsidy{};
+};
+std::optional<CpuMiningNetworkStatus> GetCpuMiningNetworkStatus(NodeContext& node);
 // Local in-process regtest candidate. The owner must destroy it before
 // node shutdown tears down chainstate. No wallet or RPC credentials retained.
 class CpuMiningSession final {

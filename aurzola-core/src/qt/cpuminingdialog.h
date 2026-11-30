@@ -3,12 +3,14 @@
 #define AURZOLA_QT_CPU_MINING_PAGE_H
 #include <QWidget>
 #include <QString>
+#include <QElapsedTimer>
 #include <functional>
 #include <memory>
 class WalletModel;
 class QLabel;
 class QPushButton;
 class QSpinBox;
+class MiningHashrateChart;
 namespace node { class CpuMiningSession; }
 namespace interfaces { class Node; }
 
@@ -33,6 +35,18 @@ private:
     QLabel* m_hashrate;
     QLabel* m_blocks;
     QLabel* m_status;
+    QLabel* m_average;
+    QLabel* m_duration;
+    QLabel* m_height;
+    QLabel* m_difficulty;
+    QLabel* m_subsidy;
+    QLabel* m_rejected;
+    QLabel* m_rewards;
+    QLabel* m_details;
+    MiningHashrateChart* m_chart;
+    QElapsedTimer m_elapsed;
+    QElapsedTimer m_sample_clock;
+    double m_peak{0};
     QPushButton* m_start;
     QPushButton* m_stop;
     QSpinBox* m_threads;

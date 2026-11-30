@@ -7,6 +7,7 @@
 #include <node/context.h>
 #include <pow.h>
 #include <random.h>
+#include <rpc/blockchain.h>
 #include <script/script.h>
 #include <tao/consensus/pow_algorithm.h>
 #include <tao/crypto/randomx.h>
@@ -42,10 +43,13 @@ class NativeAdapter final : public Adapter {
     std::shared_ptr<const Candidate> current;
     std::optional<uint256> dataset_seed;
     std::unique_ptr<tao::experimental::RandomXFullHasher> dataset;
+    std::atomic<CAmount> accepted_rewards{0};
 public:
     NativeAdapter(NodeContext& node, const CScript& script, unsigned count)
         : chain(*node.chainman), context(node),
           reward(script), threads(count) {}
+
+    CAmount rewards() const { return accepted_rewards.load(); }
 
     std::shared_ptr<const Work> acquire(std::optional<std::string> exhausted, std::stop_token stop) override
     {
@@ -134,16 +138,31 @@ public:
             throw std::runtime_error("local proof mismatch");
         if (stop.stop_requested() || chain.m_interrupt) return Submission::stale;
         const auto id=block.GetHash();
+        const CAmount coinbase_value=block.vtx.at(0)->GetValueOut();
         if (!chain.ProcessNewBlock(std::make_shared<const CBlock>(std::move(block)),true,true,nullptr))
             return Submission::rejected;
         LOCK(cs_main);
         auto* tip=chain.ActiveChain().Tip();
-        return tip && tip->GetBlockHash()==id?Submission::accepted:Submission::stale;
+        if (!tip || tip->GetBlockHash()!=id) return Submission::stale;
+        accepted_rewards.fetch_add(coinbase_value);
+        return Submission::accepted;
     }
 };
 }
 
+std::optional<CpuMiningNetworkStatus> GetCpuMiningNetworkStatus(NodeContext& node)
+{
+    if (!node.chainman) return std::nullopt;
+    TRY_LOCK(cs_main, lock);
+    if (!lock) return std::nullopt;
+    const auto* tip=node.chainman->ActiveChain().Tip();
+    if (!tip) return std::nullopt;
+    return CpuMiningNetworkStatus{tip->nHeight, GetDifficulty(*tip),
+        GetBlockSubsidy(tip->nHeight+1,node.chainman->GetConsensus())};
+}
+
 struct CpuMiningSession::Impl {
+    std::shared_ptr<NativeAdapter> adapter;
     Engine engine;
     std::jthread stopper;
     std::atomic<bool> stopping{false};
@@ -157,7 +176,8 @@ CpuMiningSession::CpuMiningSession(NodeContext& node,const CScript& reward,unsig
         node.chainman->GetConsensus().hashGenesisBlock!=REGTEST_GENESIS ||
         reward.empty() || threads<1 || threads>16)
         throw std::runtime_error("CPU mining candidate requires isolated Aurzola regtest");
-    m_impl->engine.start(std::make_shared<NativeAdapter>(node,reward,threads),{threads,32,250ms});
+    m_impl->adapter=std::make_shared<NativeAdapter>(node,reward,threads);
+    m_impl->engine.start(m_impl->adapter,{threads,32,250ms});
 }
 CpuMiningSession::~CpuMiningSession()
 {
@@ -192,6 +212,9 @@ CpuMiningStatus CpuMiningSession::status() const
     result.algorithm=s.algorithm;
     result.hashes=s.hashes;
     result.accepted=s.accepted;
+    result.rejected=s.rejected;
+    result.stale=s.stale;
+    result.accepted_rewards=m_impl->adapter->rewards();
     result.hashes_per_second=s.hashes_per_second;
     result.stopping=m_impl->stopping.load();
     result.finished=m_impl->finished.load() || s.state==State::faulted;
