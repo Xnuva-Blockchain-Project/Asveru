@@ -30,7 +30,8 @@
 // Lightweight native Qt chart; bounded history, no Qt Charts dependency.
 class MiningHashrateChart final : public QWidget
 {
-    std::deque<double> m_samples;
+    std::deque<std::pair<qint64,double>> m_samples;
+    bool m_finished{false};
 public:
     explicit MiningHashrateChart(QWidget* parent): QWidget(parent)
     {
@@ -38,11 +39,13 @@ public:
         setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
         setAccessibleName(tr("Hash rate history"));
     }
-    void clear() { m_samples.clear(); update(); }
-    void append(double value)
+    void clear() { m_samples.clear(); m_finished=false; update(); }
+    void append(qint64 elapsed, double value, bool finished=false)
     {
-        m_samples.push_back(std::isfinite(value)?std::max(0.0,value):0.0);
-        if (m_samples.size()>1800) m_samples.pop_front();
+        m_samples.emplace_back(elapsed,std::isfinite(value)?std::max(0.0,value):0.0);
+        while (m_samples.size()>1 && (elapsed-m_samples.front().first>1800000 || m_samples.size()>1801))
+            m_samples.pop_front();
+        m_finished=finished;
         update();
     }
 protected:
@@ -53,20 +56,25 @@ protected:
         const QRectF plot=QRectF(rect()).adjusted(65,5,-8,-20);
         if (plot.width()<=0 || plot.height()<=0) return;
         double ceiling=1.0;
-        for (auto sample:m_samples) ceiling=std::max(ceiling,sample);
+        for (const auto& sample:m_samples) ceiling=std::max(ceiling,sample.second);
         painter.setPen(palette().color(QPalette::Mid));
         painter.drawLine(plot.bottomLeft(),plot.bottomRight());
         painter.drawLine(plot.topLeft(),plot.bottomLeft());
         painter.setPen(palette().color(QPalette::Text));
         painter.drawText(QRectF(0,0,62,18),Qt::AlignRight,tr("%1 H/s").arg(ceiling,0,'g',4));
         painter.drawText(QRectF(0,plot.bottom()-9,62,18),Qt::AlignRight,QStringLiteral("0"));
-        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignLeft,tr("30 min ago"));
-        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignRight,tr("Now"));
+        const qint64 end=m_samples.empty()?0:m_samples.back().first;
+        const qint64 begin=std::max<qint64>(0,end-1800000);
+        const qint64 span=std::max<qint64>(1,end-begin);
+        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignLeft,
+            begin==0?tr("Session start"):tr("30 min earlier"));
+        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignRight,
+            m_finished?tr("Session end"):tr("Now"));
         QPainterPath line;
         const auto count=m_samples.size();
         for (size_t i=0;i<count;++i) {
-            const QPointF point(plot.right()-plot.width()*double(count-1-i)/1799.0,
-                plot.bottom()-plot.height()*m_samples[i]/ceiling);
+            const QPointF point(plot.left()+plot.width()*double(m_samples[i].first-begin)/double(span),
+                plot.bottom()-plot.height()*m_samples[i].second/ceiling);
             if (i==0) line.moveTo(point); else line.lineTo(point);
         }
         painter.setPen(QPen(palette().color(QPalette::Highlight),2));
@@ -115,7 +123,8 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     form->addRow(tr("CPU workers:"),m_threads);
     m_reward_wallet=value(form,tr("Reward wallet:"),tr("No wallet loaded"));
     m_duration=value(form,tr("Session time:"),QStringLiteral("00:00:00"));
-    m_hashrate=value(form,tr("Current hash rate:"),tr("0.0 H/s"));
+    m_hashrate=value(form,tr("Reported hash rate:"),tr("0.0 H/s"));
+    m_hashrate->setToolTip(tr("Last engine-reported session-average rate; updated after each hash batch. Zero when stopped."));
     m_average=value(form,tr("Average hash rate:"),tr("0.0 H/s"));
     m_height=value(network,tr("Block height:"),tr("Unavailable"));
     m_difficulty=value(network,tr("Tip difficulty:"),tr("Unavailable"));
@@ -124,7 +133,8 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     m_rejected=value(network,tr("Rejected blocks:"),QStringLiteral("0"));
     m_rewards=value(network,tr("Session rewards:"),BitcoinUnits::formatWithUnit(BitcoinUnit::BTC,0));
     m_rewards->setToolTip(tr("Gross coinbase value of locally accepted blocks, including fees. Not a spendable balance; may change on chain reorganisation."));
-    auto* chart_box=new QGroupBox(tr("Hash rate history"),this);
+    auto* chart_box=new QGroupBox(tr("Reported hash rate history"),this);
+    chart_box->setToolTip(tr("Engine-reported cumulative rates sampled during the session; not instantaneous throughput."));
     auto* chart_layout=new QVBoxLayout(chart_box);
     chart_layout->setContentsMargins(4,4,4,4);
     m_chart=new MiningHashrateChart(chart_box);
@@ -146,6 +156,7 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     m_details=new QLabel(tr("No mining session yet."),details);
     m_details->setTextFormat(Qt::PlainText);
     m_details->setWordWrap(true);
+    m_details->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
     details_layout->addWidget(m_details);
     auto* close=new QDialogButtonBox(QDialogButtonBox::Close,details);
     details_layout->addWidget(close);
@@ -181,9 +192,11 @@ void CpuMiningPage::startMining()
         m_session=std::make_unique<node::CpuMiningSession>(*m_node.context(),
             GetScriptForDestination(*destination),static_cast<unsigned>(m_threads->value()));
         m_elapsed.start();
+        m_stop_elapsed.invalidate();
         m_sample_clock.restart();
         m_peak=0;
         m_chart->clear();
+        m_chart->append(0,0.0);
         m_status->setText(tr("Preparing mining dataset..."));
     } catch(const std::exception&) {
         m_status->setText(tr("Unable to start mining safely."));
@@ -194,6 +207,7 @@ void CpuMiningPage::requestStop()
 {
     if(!m_session) return;
     try {
+        if (!m_stop_elapsed.isValid()) m_stop_elapsed.start();
         m_session->requestStop();
         m_status->setText(tr("Stopping safely..."));
     } catch(const std::exception&) {
@@ -230,10 +244,11 @@ void CpuMiningPage::refresh()
         const double average=elapsed>0?1000.0*double(status.hashes)/double(elapsed):0.0;
         m_average->setText(tr("%1 H/s").arg(average,0,'f',1));
         m_peak=std::max(m_peak,status.hashes_per_second);
-        m_details->setText(tr("Total hashes: %1\nPeak hash rate: %2 H/s\nStale submissions: %3\nNetwork hash rate: Unavailable")
+        m_details->setText(tr("Total hashes: %1\nPeak reported rate: %2 H/s\nStale submissions: %3\nNetwork hash rate: Unavailable\nStop elapsed: %4")
             .arg(static_cast<qulonglong>(status.hashes)).arg(m_peak,0,'f',1)
-            .arg(static_cast<qulonglong>(status.stale)));
-        if(sample) m_chart->append(status.finished?0.0:status.hashes_per_second);
+            .arg(static_cast<qulonglong>(status.stale))
+            .arg(m_stop_elapsed.isValid()?tr("%1 s").arg(m_stop_elapsed.elapsed()/1000.0,0,'f',1):tr("Not requested")));
+        if(sample || status.finished) m_chart->append(elapsed,status.finished?0.0:status.hashes_per_second,status.finished);
         if(status.finished) m_session.reset();
     }
     const bool active=bool(m_session);

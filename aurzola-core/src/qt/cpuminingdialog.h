@@ -45,6 +45,7 @@ private:
     QLabel* m_details;
     MiningHashrateChart* m_chart;
     QElapsedTimer m_elapsed;
+    QElapsedTimer m_stop_elapsed;
     QElapsedTimer m_sample_clock;
     double m_peak{0};
     QPushButton* m_start;
