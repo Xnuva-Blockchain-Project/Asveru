@@ -238,6 +238,11 @@ if(ENABLE_WALLET)
   )
 endif()
 
+if(AURZOLA_NATIVE_CPU_MINING AND ENABLE_WALLET)
+  target_sources(bitcoinqt PRIVATE cpuminingdialog.cpp cpuminingdialog.h)
+  target_compile_definitions(bitcoinqt PUBLIC AURZOLA_NATIVE_CPU_MINING=1)
+endif()
+
 if(WITH_DBUS)
   target_link_libraries(bitcoinqt PRIVATE Qt6::DBus)
 endif()
