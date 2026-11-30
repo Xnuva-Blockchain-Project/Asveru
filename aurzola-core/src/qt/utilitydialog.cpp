@@ -41,8 +41,8 @@ HelpMessageDialog::HelpMessageDialog(QWidget *parent, bool about) :
         // Keep the GUI concise; the complete upstream and licence URLs
         // remain available in the core LicenseInfo() output.
         const QString project = tr("Part of the XNUVA Blockchain Project.");
-        const QString copyright = QString::fromStdString(CopyrightHolders(
-            (tr("Copyright (C) %1-%2").arg(2009).arg(COPYRIGHT_YEAR) + " ").toStdString()));
+        const QString copyright_prefix = tr("Copyright (C) %1-%2").arg(2009).arg(COPYRIGHT_YEAR) + QStringLiteral(" ");
+        const QString copyright = QString::fromStdString(CopyrightHolders(copyright_prefix.toStdString()));
         const QString upstream = tr("Derived from Bitcoin Core.");
         const QString experimental = tr("This is experimental software.");
         const QString licence = tr("Distributed under the MIT software licence. See the accompanying COPYING file.");
