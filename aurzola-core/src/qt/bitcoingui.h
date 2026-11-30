@@ -38,7 +38,7 @@ class WalletController;
 class WalletFrame;
 class WalletModel;
 #ifdef AURZOLA_NATIVE_CPU_MINING
-class CpuMiningDialog;
+class CpuMiningPage;
 #endif
 class HelpMessageDialog;
 class ModalOverlay;
@@ -56,6 +56,7 @@ class QComboBox;
 class QDateTime;
 class QProgressBar;
 class QProgressDialog;
+class QStackedWidget;
 QT_END_NAMESPACE
 
 namespace GUIUtil {
@@ -123,7 +124,10 @@ private:
     ClientModel* clientModel = nullptr;
     WalletFrame* walletFrame = nullptr;
 #ifdef AURZOLA_NATIVE_CPU_MINING
-    std::unique_ptr<CpuMiningDialog> m_cpu_mining;
+    std::unique_ptr<CpuMiningPage> m_cpu_mining;
+    QStackedWidget* m_wallet_pages{nullptr};
+    QAction* m_mining_action{nullptr};
+    void gotoMiningPage();
 #endif
 
     UnitDisplayStatusBarControl* unitDisplayControl = nullptr;
