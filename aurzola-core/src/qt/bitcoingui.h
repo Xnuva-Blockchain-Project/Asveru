@@ -37,6 +37,9 @@ class UnitDisplayStatusBarControl;
 class WalletController;
 class WalletFrame;
 class WalletModel;
+#ifdef AURZOLA_NATIVE_CPU_MINING
+class CpuMiningDialog;
+#endif
 class HelpMessageDialog;
 class ModalOverlay;
 enum class SynchronizationState;
@@ -119,6 +122,9 @@ private:
     std::unique_ptr<interfaces::Handler> m_handler_question;
     ClientModel* clientModel = nullptr;
     WalletFrame* walletFrame = nullptr;
+#ifdef AURZOLA_NATIVE_CPU_MINING
+    std::unique_ptr<CpuMiningDialog> m_cpu_mining;
+#endif
 
     UnitDisplayStatusBarControl* unitDisplayControl = nullptr;
     GUIUtil::ThemedLabel* labelWalletEncryptionIcon = nullptr;
