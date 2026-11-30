@@ -20,7 +20,6 @@
 #include <QCloseEvent>
 #include <QLabel>
 #include <QMainWindow>
-#include <QRegularExpression>
 #include <QString>
 #include <QTextCursor>
 #include <QTextTable>
@@ -39,19 +38,30 @@ HelpMessageDialog::HelpMessageDialog(QWidget *parent, bool about) :
     {
         setWindowTitle(tr("About %1").arg(CLIENT_NAME));
 
-        std::string licenseInfo = LicenseInfo();
-        /// HTML-format the license message from the core
-        QString licenseInfoHTML = QString::fromStdString(LicenseInfo());
-        // Make URLs clickable
-        QRegularExpression uri(QStringLiteral("<(.*)>"), QRegularExpression::InvertedGreedinessOption);
-        licenseInfoHTML.replace(uri, QStringLiteral("<a href=\"\\1\">\\1</a>"));
-        // Replace newlines with HTML breaks
-        licenseInfoHTML.replace("\n", "<br>");
+        // Keep the GUI concise; the complete upstream and licence URLs
+        // remain available in the core LicenseInfo() output.
+        const QString project = tr("Part of the XNUVA Blockchain Project.");
+        const QString copyright = QString::fromStdString(CopyrightHolders(
+            (tr("Copyright (C) %1-%2").arg(2009).arg(COPYRIGHT_YEAR) + " ").toStdString()));
+        const QString upstream = tr("Derived from Bitcoin Core.");
+        const QString experimental = tr("This is experimental software.");
+        const QString licence = tr("Distributed under the MIT software licence. See the accompanying COPYING file.");
+        const QString source_url = QStringLiteral("https://github.com/Xnuva-Blockchain-Project/Aurzola");
+        const QString source_label = tr("Project information and source code");
+
+        QString copyright_html = copyright.toHtmlEscaped();
+        copyright_html.replace("\n", "<br>");
+        const QString source_link = QStringLiteral("<a href=\"%1\">%2</a>")
+            .arg(source_url, source_label.toHtmlEscaped());
 
         ui->aboutMessage->setTextFormat(Qt::RichText);
         ui->scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        text = version + "\n" + QString::fromStdString(FormatParagraph(licenseInfo));
-        ui->aboutMessage->setText(version + "<br><br>" + licenseInfoHTML);
+        text = version + "\n\n" + project + "\n\n" + copyright + "\n" +
+            upstream + "\n\n" + experimental + "\n" + licence + "\n\n" + source_url;
+        ui->aboutMessage->setText(version.toHtmlEscaped() + "<br><br><b>" +
+            project.toHtmlEscaped() + "</b><br><br>" + copyright_html + "<br>" +
+            upstream.toHtmlEscaped() + "<br><br>" + experimental.toHtmlEscaped() +
+            "<br>" + licence.toHtmlEscaped() + "<br><br>" + source_link);
         ui->aboutMessage->setWordWrap(true);
         ui->helpMessage->setVisible(false);
     } else {
