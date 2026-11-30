@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <node/cpu_mining.h>
 #include <chain.h>
+#include <common/args.h>
 #include <script/script.h>
 #include <test/util/setup_common.h>
 #include <validation.h>
@@ -62,4 +63,16 @@ BOOST_AUTO_TEST_CASE(immediate_stop_and_restart)
     }
 }
 
+BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_FIXTURE_TEST_SUITE(native_mainnet_mining_gate_tests, TestingSetup)
+BOOST_AUTO_TEST_CASE(default_disabled_and_unsynchronised_rejected)
+{
+    const CScript script=CScript()<<OP_TRUE;
+    BOOST_CHECK(!node::CpuMiningReady(m_node));
+    BOOST_CHECK_THROW(node::CpuMiningSession(m_node,script,2),std::runtime_error);
+    m_node.args->ForceSetArg("-enablemainnetmining","1");
+    BOOST_CHECK(!node::CpuMiningReady(m_node));
+    BOOST_CHECK_THROW(node::CpuMiningSession(m_node,script,2),std::runtime_error);
+}
 BOOST_AUTO_TEST_SUITE_END()

@@ -93,7 +93,9 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     if (font.pointSize()>0) font.setPointSize(font.pointSize()+3);
     title->setFont(font);
     layout->addWidget(title);
-    auto* note=new QLabel(tr("Experimental regtest mining only. Mining uses electricity and generates heat. Rewards are not guaranteed. Mining is off until you choose Start."),this);
+    auto* note=new QLabel(Params().GetChainType()==ChainType::MAIN
+        ?tr("Mainnet mining requires explicit startup permission, a synchronised node and connected peers. Mining uses electricity and generates heat. Rewards are not guaranteed.")
+        :tr("Regtest mining only. Test rewards have no monetary value. Mining is off until you choose Start."),this);
     note->setWordWrap(true);
     layout->addWidget(note);
     auto* columns=new QHBoxLayout;
@@ -132,7 +134,7 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     m_blocks=value(network,tr("Accepted blocks:"),QStringLiteral("0"));
     m_rejected=value(network,tr("Rejected blocks:"),QStringLiteral("0"));
     m_rewards=value(network,tr("Session rewards:"),BitcoinUnits::formatWithUnit(BitcoinUnit::BTC,0));
-    m_rewards->setToolTip(tr("Gross coinbase value of locally accepted blocks, including fees. Not a spendable balance; may change on chain reorganisation."));
+    m_rewards->setToolTip(tr("Gross coinbase value at local acceptance, including fees. Historical session total; not adjusted for reorganisations or a spendable balance."));
     auto* chart_box=new QGroupBox(tr("Hash rate history"),this);
     chart_box->setToolTip(tr("Rolling hash rates sampled during the mining session."));
     auto* chart_layout=new QVBoxLayout(chart_box);
@@ -178,7 +180,7 @@ void CpuMiningPage::startMining()
     try {
         auto* model=m_wallet();
         if(!model || !m_node.context() || m_node.shutdownRequested() ||
-            Params().GetChainType()!=ChainType::REGTEST ||
+            !node::CpuMiningReady(*m_node.context()) ||
             model->wallet().privateKeysDisabled() || model->wallet().hasExternalSigner()) {
             m_status->setText(tr("Mining unavailable for this network or wallet."));
             return;
@@ -267,7 +269,8 @@ void CpuMiningPage::refresh()
     }
     auto* wallet=node_ready?m_wallet():nullptr;
     m_reward_wallet->setText(active?m_reward_wallet_name:(wallet?wallet->getDisplayName():tr("No wallet loaded")));
-    const bool ready=!active && wallet && Params().GetChainType()==ChainType::REGTEST;
+    const bool ready=!active && wallet && !wallet->wallet().privateKeysDisabled() &&
+        !wallet->wallet().hasExternalSigner() && node::CpuMiningReady(*m_node.context());
     m_start->setEnabled(ready);
     m_threads->setEnabled(!active);
     m_stop->setEnabled(active && !stopping);

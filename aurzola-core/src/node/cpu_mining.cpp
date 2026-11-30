@@ -5,6 +5,9 @@
 #include <consensus/merkle.h>
 #include <node/miner.h>
 #include <node/context.h>
+#include <net.h>
+#include <common/args.h>
+#include <util/time.h>
 #include <pow.h>
 #include <random.h>
 #include <rpc/blockchain.h>
@@ -28,6 +31,29 @@ using namespace std::chrono_literals;
 using taox::consensus::PoWAlgorithm;
 using Clock = std::chrono::steady_clock;
 const uint256 REGTEST_GENESIS{"ea1e2b682394b7d10fc4efcf1dc01d78abd886bd93f6809db52119e4c5af6000"};
+
+const uint256 MAIN_GENESIS{"3371d05fac15f3aa5ceb494538e736ea3b9fcb5c78613ef57c0abe3205ac44a3"};
+
+// No policy change to consensus; this is a local safety interlock.
+// Never hold cs_main while checking the connection manager.
+bool MiningReady(NodeContext& node)
+{
+    if (!node.chainman || !node.args || node.chainman->m_interrupt) return false;
+    auto& chain=*node.chainman;
+    const auto type=chain.GetParams().GetChainType();
+    if (type==ChainType::REGTEST)
+        return chain.GetConsensus().hashGenesisBlock==REGTEST_GENESIS;
+    if (type!=ChainType::MAIN || chain.GetConsensus().hashGenesisBlock!=MAIN_GENESIS ||
+        !node.args->GetBoolArg("-enablemainnetmining",false) ||
+        chain.IsInitialBlockDownload() || !node.connman ||
+        !node.connman->GetNetworkActive() ||
+        node.connman->GetNodeCount(ConnectionDirection::Both)==0) return false;
+    LOCK(cs_main);
+    const auto* tip=chain.ActiveChain().Tip();
+    return tip && chain.m_best_header &&
+        tip==chain.m_best_header &&
+        tip->GetBlockTime()>=GetTime()-2*60*60;
+}
 
 struct Candidate final : Work {
     CBlock block;
@@ -53,7 +79,7 @@ public:
 
     std::shared_ptr<const Work> acquire(std::optional<std::string> exhausted, std::stop_token stop) override
     {
-        if (stop.stop_requested() || chain.m_interrupt) return {};
+        if (stop.stop_requested() || !MiningReady(context)) return {};
         {
             LOCK(cs_main);
             auto* tip=chain.ActiveChain().Tip();
@@ -111,7 +137,7 @@ public:
                 dataset_seed=next->seed;
             }
         }
-        if (stop.stop_requested() || chain.m_interrupt) return {};
+        if (stop.stop_requested() || !MiningReady(context)) return {};
         next->created=Clock::now();
         current=next;
         return next;
@@ -132,7 +158,7 @@ public:
         const auto& job=static_cast<const Candidate&>(work);
         CBlock block=job.block;
         block.nNonce=nonce;
-        if (stop.stop_requested() || chain.m_interrupt) return Submission::stale;
+        if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;
         {
             LOCK(cs_main);
             auto* tip=chain.ActiveChain().Tip();
@@ -141,7 +167,7 @@ public:
         auto proof=job.seed?tao::experimental::RandomXHeaderHashV2(block,*job.seed):block.GetPoWHash();
         if (!CheckProofOfWork(proof,block.nBits,chain.GetConsensus()))
             throw std::runtime_error("local proof mismatch");
-        if (stop.stop_requested() || chain.m_interrupt) return Submission::stale;
+        if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;
         const auto id=block.GetHash();
         const CAmount coinbase_value=block.vtx.at(0)->GetValueOut();
         if (!chain.ProcessNewBlock(std::make_shared<const CBlock>(std::move(block)),true,true,nullptr))
@@ -154,6 +180,8 @@ public:
     }
 };
 }
+
+bool CpuMiningReady(NodeContext& node) { return MiningReady(node); }
 
 std::optional<CpuMiningNetworkStatus> GetCpuMiningNetworkStatus(NodeContext& node)
 {
@@ -177,10 +205,8 @@ struct CpuMiningSession::Impl {
 CpuMiningSession::CpuMiningSession(NodeContext& node,const CScript& reward,unsigned threads)
     : m_impl(std::make_unique<Impl>())
 {
-    if (!node.chainman || !node.args || node.chainman->GetParams().GetChainType()!=ChainType::REGTEST ||
-        node.chainman->GetConsensus().hashGenesisBlock!=REGTEST_GENESIS ||
-        reward.empty() || threads<1 || threads>16)
-        throw std::runtime_error("CPU mining candidate requires isolated Aurzola regtest");
+    if (!MiningReady(node) || reward.empty() || threads<1 || threads>16)
+        throw std::runtime_error("CPU mining requires a qualified network, ready node and reward destination");
     m_impl->adapter=std::make_shared<NativeAdapter>(node,reward,threads);
     m_impl->engine.start(m_impl->adapter,{threads,32,250ms});
 }

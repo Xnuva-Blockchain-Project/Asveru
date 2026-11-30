@@ -27,7 +27,10 @@ struct CpuMiningNetworkStatus {
     CAmount next_subsidy{};
 };
 std::optional<CpuMiningNetworkStatus> GetCpuMiningNetworkStatus(NodeContext& node);
-// Local in-process regtest candidate. The owner must destroy it before
+// Mainnet requires explicit startup opt-in, a synced chain and connected peers.
+// Regtest remains available for isolated qualification.
+bool CpuMiningReady(NodeContext& node);
+// Local in-process CPU mining candidate. The owner must destroy it before
 // node shutdown tears down chainstate. No wallet or RPC credentials retained.
 class CpuMiningSession final {
 public:

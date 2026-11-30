@@ -12,6 +12,8 @@
 #include <util/chaintype.h>
 
 #include <stdexcept>
+#include <utility>
+#include <vector>
 
 #include <boost/test/unit_test.hpp>
 
@@ -290,6 +292,37 @@ BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
     BOOST_CHECK_EQUAL(
         GetNextWorkRequired(&blocks[4], &candidate, params),
         0x1e01103eU);
+}
+
+BOOST_AUTO_TEST_CASE(aurzola_retarget_fast_slow_and_clamped)
+{
+    const auto params=CreateChainParams(*m_node.args,ChainType::MAIN)->GetConsensus();
+    BOOST_REQUIRE_EQUAL(params.DifficultyAdjustmentInterval(),2);
+    BOOST_REQUIRE_EQUAL(params.nPowTargetSpacing,300);
+    BOOST_REQUIRE_EQUAL(params.nPowTargetTimespan,600);
+    BOOST_CHECK(!params.fPowAllowMinDifficultyBlocks);
+    const unsigned base=0x1d010000U;
+    CBlockIndex blocks[3];
+    for (int j=0;j<3;++j) {
+        blocks[j].nHeight=18997+j;
+        blocks[j].pprev=j?&blocks[j-1]:nullptr;
+        blocks[j].nBits=base;
+    }
+    CBlockHeader candidate;
+    for (const auto& entry : std::vector<std::pair<unsigned,unsigned>>{
+        {1,0x1c400000U},{150,0x1c400000U},{300,0x1d008000U},
+        {600,base},{1200,0x1d020000U},{2400,0x1d040000U},{3600,0x1d040000U}}) {
+        blocks[0].nTime=1800000000;
+        blocks[1].nTime=1800000000+entry.first/2;
+        blocks[2].nTime=1800000000+entry.first;
+        candidate.nTime=blocks[2].nTime+300;
+        BOOST_CHECK_EQUAL(GetNextWorkRequired(&blocks[2],&candidate,params),entry.second);
+        BOOST_CHECK(PermittedDifficultyTransition(params,19000,base,entry.second));
+    }
+    BOOST_CHECK(!PermittedDifficultyTransition(params,19000,base,0x1c3fffffU));
+    BOOST_CHECK(!PermittedDifficultyTransition(params,19000,base,0x1d040001U));
+    BOOST_CHECK(!PermittedDifficultyTransition(params,19001,base,0x1d020000U));
+    BOOST_CHECK(PermittedDifficultyTransition(params,19001,base,base));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
