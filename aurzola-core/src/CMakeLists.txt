@@ -351,6 +351,25 @@ if(TAO_ENABLE_RANDOMX)
   )
 endif()
 
+# Native CPU mining is opt-in at build time and regtest-only at runtime.
+option(AURZOLA_NATIVE_CPU_MINING "Build experimental in-process CPU mining" OFF)
+if(AURZOLA_NATIVE_CPU_MINING)
+  if(NOT TAO_ENABLE_RANDOMX)
+    message(FATAL_ERROR "Native CPU mining requires pinned RandomX support")
+  endif()
+  include(FetchContent)
+  set(XNUVA_MINING_TESTS OFF CACHE BOOL "" FORCE)
+  set(XNUVA_MINING_STANDALONE OFF CACHE BOOL "" FORCE)
+  set(XNUVA_MINING_RANDOMX_WORKER OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(aurzola_shared_mining
+    GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Mining-Module.git
+    GIT_TAG f01fe7c265cd34fde031dbc3e967c8e6b7b18552
+    GIT_SHALLOW FALSE)
+  FetchContent_MakeAvailable(aurzola_shared_mining)
+  target_sources(bitcoin_node PRIVATE node/cpu_mining.cpp)
+  target_link_libraries(bitcoin_node PRIVATE xnuva::mining)
+endif()
+
 if(WITH_EMBEDDED_ASMAP)
   target_compile_definitions(bitcoin_node PRIVATE ENABLE_EMBEDDED_ASMAP=1)
   include(TargetDataSources)
