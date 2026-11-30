@@ -5,6 +5,9 @@
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
 #include <qt/bitcoingui.h>
+#ifdef AURZOLA_NATIVE_CPU_MINING
+#include <qt/cpuminingdialog.h>
+#endif
 
 #include <qt/bitcoinunits.h>
 #include <qt/clientmodel.h>
@@ -237,6 +240,9 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
 
 BitcoinGUI::~BitcoinGUI()
 {
+#ifdef AURZOLA_NATIVE_CPU_MINING
+    m_cpu_mining.reset();
+#endif
     // Unsubscribe from notifications from core
     unsubscribeFromCoreSignals();
 
@@ -570,6 +576,26 @@ void BitcoinGUI::createMenuBar()
     }
     settings->addAction(optionsAction);
 
+#ifdef AURZOLA_NATIVE_CPU_MINING
+    if (walletFrame) {
+        auto* mining_menu = appMenuBar->addMenu(tr("&Mining"));
+        auto* mining_action = mining_menu->addAction(tr("CPU Mining"));
+        connect(mining_action, &QAction::triggered, this, [this] {
+            if (!clientModel || !walletFrame->currentWalletModel()) {
+                QMessageBox::information(this, tr("CPU Mining"), tr("Open a wallet before mining."));
+                return;
+            }
+            if (!m_cpu_mining) {
+                m_cpu_mining = std::make_unique<CpuMiningDialog>(m_node,
+                    [this]{ return walletFrame->currentWalletModel(); }, this);
+            }
+            m_cpu_mining->show();
+            m_cpu_mining->raise();
+            m_cpu_mining->activateWindow();
+        });
+    }
+#endif
+
     QMenu* window_menu = appMenuBar->addMenu(tr("&Window"));
 
     QAction* minimize_action = window_menu->addAction(tr("&Minimize"));
@@ -665,6 +691,9 @@ void BitcoinGUI::createToolBars()
 
 void BitcoinGUI::setClientModel(ClientModel *_clientModel, interfaces::BlockAndHeaderTipInfo* tip_info)
 {
+#ifdef AURZOLA_NATIVE_CPU_MINING
+    if (!_clientModel) m_cpu_mining.reset();
+#endif
     this->clientModel = _clientModel;
     if(_clientModel)
     {
@@ -805,6 +834,9 @@ void BitcoinGUI::addWallet(WalletModel* walletModel)
 
 void BitcoinGUI::removeWallet(WalletModel* walletModel)
 {
+#ifdef AURZOLA_NATIVE_CPU_MINING
+    if (m_cpu_mining) m_cpu_mining->requestStop();
+#endif
     if (!walletFrame) return;
 
     labelWalletHDStatusIcon->hide();
@@ -827,6 +859,9 @@ void BitcoinGUI::removeWallet(WalletModel* walletModel)
 void BitcoinGUI::setCurrentWallet(WalletModel* wallet_model)
 {
     if (!walletFrame || !m_wallet_controller) return;
+#ifdef AURZOLA_NATIVE_CPU_MINING
+    if (m_cpu_mining && walletFrame->currentWalletModel() != wallet_model) m_cpu_mining->requestStop();
+#endif
     walletFrame->setCurrentWallet(wallet_model);
     for (int index = 0; index < m_wallet_selector->count(); ++index) {
         if (m_wallet_selector->itemData(index).value<WalletModel*>() == wallet_model) {
@@ -845,6 +880,9 @@ void BitcoinGUI::setCurrentWalletBySelectorIndex(int index)
 
 void BitcoinGUI::removeAllWallets()
 {
+#ifdef AURZOLA_NATIVE_CPU_MINING
+    if (m_cpu_mining) m_cpu_mining->requestStop();
+#endif
     if(!walletFrame)
         return;
     setWalletActionsEnabled(false);
