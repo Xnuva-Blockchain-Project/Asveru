@@ -170,6 +170,11 @@ target_link_libraries(test_bitcoin
   $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
 
+if(AURZOLA_ENABLE_QUANTUMSHIELD AND ENABLE_WALLET)
+  target_sources(test_bitcoin PRIVATE profundus_adapter_tests.cpp)
+  target_link_libraries(test_bitcoin profundus_validation profundus_wallet_keys OpenSSL::Crypto)
+endif()
+
 if(AURZOLA_NATIVE_CPU_MINING)
   target_sources(test_bitcoin PRIVATE native_cpu_mining_tests.cpp)
 endif()

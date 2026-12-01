@@ -348,6 +348,10 @@ target_link_libraries(bitcoin_node
     $<TARGET_NAME_IF_EXISTS:libevent::pthreads>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
+# Profundus candidate integration. No new consensus flag or activation.
+if(AURZOLA_ENABLE_QUANTUMSHIELD)
+  include(../cmake/profundus.cmake)
+endif()
 # Phoenix R01: pinned header-only operational resilience policy.
 # No research Python, consensus alternatives or circuit breaker execution.
 include(FetchContent)

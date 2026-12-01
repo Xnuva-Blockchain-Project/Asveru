@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MIT
+#include <node/profundus_adapter.h>
+#include <coins.h>
+#include <consensus/amount.h>
+#include <primitives/transaction.h>
+#include <algorithm>
+#include <set>
+
+namespace profundus::core_adapter {
+namespace {
+tx::Digest RawHash(const uint256& hash) {
+    tx::Digest result{};
+    std::copy(hash.begin(),hash.end(),result.begin());
+    return result;
+}
+bool IsFixture(const CScript& script) {
+    return script.size()==34 && script[0]==validation::FIXTURE_MARKER && script[1]==32;
+}
+}
+validation::Outcome CheckCandidate(const CTransaction& transaction,
+    const CCoinsView& coins,const uint256& genesis,bool lab_active,
+    validation::WorkBudget budget,const secp256k1_context* classical,
+    const pq::Provider* provider) noexcept {
+    using validation::Result;
+    auto fail=[&](Result result){return validation::Outcome{result,budget.used};};
+    if(transaction.IsCoinBase() || transaction.vin.empty() || transaction.vout.empty() ||
+       transaction.vin.size()>tx::MAX_RECORDS || transaction.vout.size()>tx::MAX_RECORDS)
+        return fail(Result::malformed);
+    try {
+        std::set<COutPoint> seen;
+        std::vector<CTxOut> prevouts;
+        prevouts.reserve(transaction.vin.size());
+        std::uint64_t count=0;
+        for(const auto& input:transaction.vin){
+            if(input.prevout.IsNull() || !seen.insert(input.prevout).second)
+                return fail(Result::malformed);
+            const auto coin=coins.GetCoin(input.prevout);
+            if(!coin || coin->IsSpent() || !MoneyRange(coin->out.nValue))
+                return fail(Result::malformed);
+            prevouts.push_back(coin->out);
+            if(IsFixture(coin->out.scriptPubKey)) ++count;
+        }
+        if(!count) return fail(Result::no_protected_inputs);
+        if(!lab_active) return fail(Result::inactive);
+        if(!budget.cost_per_protected_input || budget.used>budget.limit)
+            return fail(Result::local_error);
+        if(!tx::charge(budget.used,count,budget.cost_per_protected_input,budget.limit))
+            return fail(Result::over_budget);
+        std::vector<tx::Prevout> inputs;
+        std::vector<tx::Output> outputs;
+        std::vector<std::vector<std::uint8_t>> owned_witnesses(transaction.vin.size());
+        std::vector<validation::InputAuthorization> authorizations;
+        inputs.reserve(transaction.vin.size());
+        outputs.reserve(transaction.vout.size());
+        authorizations.reserve(transaction.vin.size());
+        for(std::size_t i=0;i<transaction.vin.size();++i){
+            const auto& input=transaction.vin[i];
+            const auto& previous=prevouts[i];
+            inputs.push_back({RawHash(input.prevout.hash.ToUint256()),input.prevout.n,
+                static_cast<std::uint64_t>(previous.nValue),
+                tx::Bytes(previous.scriptPubKey.data(),previous.scriptPubKey.size()),input.nSequence});
+            if(IsFixture(previous.scriptPubKey)){
+                const auto& stack=input.scriptWitness.stack;
+                if(stack.size()!=4 || !input.scriptSig.empty()) return fail(Result::malformed);
+                auto encoded=tx::encode_witness({stack[0],stack[1],stack[2],stack[3]});
+                if(!encoded) return fail(Result::malformed);
+                owned_witnesses[i]=std::move(*encoded);
+            }
+            authorizations.push_back({owned_witnesses[i],input.scriptSig.empty()});
+        }
+        for(const auto& output:transaction.vout){
+            if(!MoneyRange(output.nValue)) return fail(Result::malformed);
+            outputs.push_back({static_cast<std::uint64_t>(output.nValue),
+                tx::Bytes(output.scriptPubKey.data(),output.scriptPubKey.size())});
+        }
+        return validation::check_protected_inputs(lab_active,RawHash(genesis),
+            transaction.version,inputs,outputs,transaction.nLockTime,authorizations,
+            budget,classical,provider);
+    } catch(...) {
+        return fail(Result::local_error);
+    }
+}
+}

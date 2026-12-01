@@ -91,7 +91,14 @@ class BlockchainTest(BitcoinTestFramework):
 
         self._test_getblockchaininfo()
         self.log.info("Verify Quantum Shield development build status")
-        assert_equal(self.nodes[0].getquantumshieldinfo(), {
+        qs_info = self.nodes[0].getquantumshieldinfo()
+        modules_built = qs_info.pop("candidate_modules_built")
+        provider_available = qs_info.pop("provider_available")
+        assert_equal(type(modules_built), bool)
+        assert_equal(type(provider_available), bool)
+        if not modules_built:
+            assert_equal(provider_available, False)
+        assert_equal(qs_info, {
             "status": "not_integrated",
             "consensus_integrated": False,
             "protected_receiving_enabled": False,

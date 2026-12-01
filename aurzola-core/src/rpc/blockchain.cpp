@@ -5,6 +5,10 @@
 
 #include <rpc/blockchain.h>
 
+#ifdef AURZOLA_ENABLE_QUANTUMSHIELD
+#include <provider.hpp>
+#endif
+
 #include <blockfilter.h>
 #include <chain.h>
 #include <chainparams.h>
@@ -3503,6 +3507,8 @@ static RPCHelpMan getquantumshieldinfo()
         {},
         RPCResult{RPCResult::Type::OBJ, "", "", {
             {RPCResult::Type::STR, "status", "Integration status of this build"},
+            {RPCResult::Type::BOOL, "candidate_modules_built", "Whether the candidate modules are included in this build"},
+            {RPCResult::Type::BOOL, "provider_available", "Whether the candidate ML-DSA provider is available locally (not a self-test or approval)"},
             {RPCResult::Type::BOOL, "consensus_integrated", "Whether the build enforces Quantum Shield consensus"},
             {RPCResult::Type::BOOL, "protected_receiving_enabled", "Whether this build supports protected receiving"},
             {RPCResult::Type::BOOL, "protected_spending_enabled", "Whether this build supports protected spending"},
@@ -3512,6 +3518,20 @@ static RPCHelpMan getquantumshieldinfo()
         [](const RPCHelpMan&, const JSONRPCRequest&) -> UniValue {
             UniValue result{UniValue::VOBJ};
             result.pushKV("status", "not_integrated");
+#ifdef AURZOLA_ENABLE_QUANTUMSHIELD
+            result.pushKV("candidate_modules_built", true);
+            bool provider_available{false};
+            try {
+                const profundus::pq::Provider provider;
+                provider_available = provider.ready();
+            } catch (...) {
+                // Availability probe only; do not misreport an exception as readiness.
+            }
+            result.pushKV("provider_available", provider_available);
+#else
+            result.pushKV("candidate_modules_built", false);
+            result.pushKV("provider_available", false);
+#endif
             result.pushKV("consensus_integrated", false);
             result.pushKV("protected_receiving_enabled", false);
             result.pushKV("protected_spending_enabled", false);

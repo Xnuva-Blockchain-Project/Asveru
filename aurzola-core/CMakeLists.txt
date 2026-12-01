@@ -117,6 +117,7 @@ option(BUILD_UTIL_CHAINSTATE "Build experimental aurzola-chainstate executable."
 option(BUILD_KERNEL_LIB "Build experimental bitcoinkernel library." ${BUILD_UTIL_CHAINSTATE})
 cmake_dependent_option(BUILD_KERNEL_TEST "Build tests for the experimental bitcoinkernel library." ON "BUILD_KERNEL_LIB" OFF)
 
+option(AURZOLA_ENABLE_QUANTUMSHIELD "Build Profundus candidate modules (no consensus activation)" OFF)
 option(ENABLE_WALLET "Enable wallet." ON)
 if(ENABLE_WALLET)
   if(VCPKG_TARGET_TRIPLET)
