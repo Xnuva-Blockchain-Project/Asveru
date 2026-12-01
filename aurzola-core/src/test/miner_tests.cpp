@@ -881,6 +881,33 @@ BOOST_AUTO_TEST_CASE(aurzola_production_chain_identity)
     BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
     bad.minimum_chainwork = "";
     BOOST_CHECK(!CanCreateProductionBlock(bad, &anchor, false, true));
+
+    // Recovery accepts only a fully validated, exact parent with identical
+    // work, a best-header match, a peer, local consent and bounded age.
+    LOCK(cs_main);
+    const int64_t now = 1800000000;
+    anchor.nTime = now - 38 * 60 * 60;
+    anchor.nStatus = BLOCK_VALID_SCRIPTS;
+    const std::string exact_work = w.substr(0, 63) + "3";
+    const aurzola::security::StaleTipRecoveryPolicy recovery{2, a, exact_work};
+    using aurzola::security::CanRecoverStaleTip;
+    BOOST_CHECK(CanRecoverStaleTip(policy, recovery, &anchor, &anchor, false, true, true, now));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &anchor, &anchor, false, true, false, now));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &anchor, &anchor, true, true, true, now));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &anchor, &anchor, false, false, true, now));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &anchor, &block1, false, true, true, now));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &block1, &block1, false, true, true, now));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, nullptr, nullptr, false, true, true, now));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &anchor, &anchor, false, true, true, now + 7 * 24 * 60 * 60));
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &anchor, &anchor, false, true, true, anchor.nTime + 60));
+    auto wrong = recovery;
+    wrong.hash = b;
+    BOOST_CHECK(!CanRecoverStaleTip(policy, wrong, &anchor, &anchor, false, true, true, now));
+    wrong = recovery;
+    wrong.chainwork = work;
+    BOOST_CHECK(!CanRecoverStaleTip(policy, wrong, &anchor, &anchor, false, true, true, now));
+    anchor.nStatus = BLOCK_VALID_TREE;
+    BOOST_CHECK(!CanRecoverStaleTip(policy, recovery, &anchor, &anchor, false, true, true, now));
 }
 
 BOOST_AUTO_TEST_CASE(CreateNewBlock_validity)
