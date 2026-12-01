@@ -1,0 +1,64 @@
+name: Profundus integrated core smoke
+on:
+  push:
+    branches: [development/aurzola-profundus]
+    paths:
+      - 'aurzola-core/**'
+      - 'programme/modules/profundus-*/**'
+      - '.github/workflows/profundus-core.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: profundus-core-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    if: github.ref == 'refs/heads/development/aurzola-profundus'
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install candidate build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev
+          dpkg-query -W
+          cmake --version
+          c++ --version
+          pkgconf --modversion openssl
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure actual Aurzola core
+        run: |
+          git rev-parse HEAD
+          cmake -S aurzola-core -B /tmp/prf-build -DCMAKE_BUILD_TYPE=Release -DAURZOLA_ENABLE_QUANTUMSHIELD=ON -DTAO_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+      - name: Build integrated candidate and core test
+        run: |
+          cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin profundus_pq_provider_tests profundus_protected_tx_tests profundus_validation_tests profundus_wallet_keys_tests
+      - name: Execute exact new test inventory
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, xml.etree.ElementTree as ET
+          build = '/tmp/prf-build'
+          expected = {'profundus.pq_provider_smoke', 'profundus.protected_tx',
+                      'profundus.validation_candidate', 'profundus.wallet_keys_candidate',
+                      'profundus_adapter_tests'}
+          pattern = r'^(profundus\.|profundus_adapter_tests$)'
+          base = ['ctest', '--test-dir', build, '-R', pattern]
+          inventory = json.loads(subprocess.check_output(base + ['--show-only=json-v1']))
+          names = [x['name'] for x in inventory['tests']]
+          if len(names) != len(expected) or set(names) != expected:
+              raise SystemExit(f'Unexpected inventory: {names}')
+          report = '/tmp/prf-results.xml'
+          subprocess.run(base + ['--output-on-failure', '--no-tests=error',
+                                 '--output-junit', report], check=True)
+          cases = list(ET.parse(report).getroot().iter('testcase'))
+          passed = [c.get('name') for c in cases
+                    if c.get('status', 'run') == 'run'
+                    and not any(c.find(t) is not None for t in ('failure','error','skipped'))]
+          if len(cases) != len(expected) or len(passed) != len(expected) or set(passed) != expected:
+              raise SystemExit(f'Not every required test passed: {passed}')
+          print('Candidate core smoke only; no production QS gate closed.')
+          PY

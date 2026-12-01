@@ -37,3 +37,16 @@ including block/mempool/miner rules and typed errors. Implement actual wallet
 database, ownership, key wrapping and backup restore-to-spend. Static library
 linkage is not proof all objects are included in shipped binaries or invoked in
 production. No real addresses, keys, funds, activation or release authorized.
+
+## Integrated release requirement
+
+Profundus must deliver a coherent working node, consensus, wallet, RPC/GUI,
+mining, treasury and explorer path rather than a set of dormant modules.
+The production gate in PROFUNDUS-QUANTUMSHIELD-PRODUCTION-GATE.md remains
+mandatory. The branch-specific GitHub smoke workflow builds the actual core
+and runs only the five new candidate test entries. Its Debian 13 image and
+packages are mutable smoke-test dependencies, not approved release pins.
+It deliberately does not build the GUI, run the full historical suite, start
+nodes, or publish/deploy binaries. A successful smoke is not F2 completion,
+QS approval or production release authorization. No workflow result is
+claimed at publication.
