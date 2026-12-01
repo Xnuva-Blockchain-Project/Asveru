@@ -19,6 +19,7 @@
 #include <util/signalinterrupt.h>
 #include <validation.h>
 #include <xnuva/mining/engine.h>
+#include <xnuva/resilience/controller.h>
 #include <atomic>
 #include <chrono>
 #include <stdexcept>
@@ -52,11 +53,25 @@ bool MiningReady(NodeContext& node)
     LOCK(cs_main);
     const auto* tip=chain.ActiveChain().Tip();
     const bool loading=chain.m_blockman.LoadingBlocks();
-    const bool normal_ready=!loading && tip && tip==chain.m_best_header &&
-        tip->GetBlockTime()>=GetTime()-2*60*60 &&
-        aurzola::security::CanCreateProductionBlock(
-            aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
-            chain.IsInitialBlockDownload(), /*has_peer=*/true);
+    // Normal mining readiness uses the reusable local policy.
+    // No telemetry signal participates in this permission.
+    namespace resilience = xnuva::resilience;
+    resilience::Snapshot snapshot;
+    snapshot.connected = true; // existing connectivity interlock passed
+    snapshot.loading = loading;
+    snapshot.scripts_valid = tip && tip->IsValid(BLOCK_VALID_SCRIPTS);
+    snapshot.active_tip_is_best_header = tip && tip == chain.m_best_header;
+    snapshot.initial_download = chain.IsInitialBlockDownload();
+    snapshot.fresh_tip = tip && tip->GetBlockTime() >= GetTime()-2*60*60;
+    snapshot.chain_identity_valid = aurzola::security::CanCreateProductionBlock(
+        aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
+        snapshot.initial_download, /*has_peer=*/true);
+    // Readiness query only; actual parent is checked by acquire/submit.
+    snapshot.template_matches_current_parent = true;
+    const bool normal_ready = resilience::may_hash(
+        resilience::decide(resilience::Intent::mine, snapshot));
+    // Retain the existing explicit exact-parent emergency policy; never
+    // manufacture shared live corroboration from a connected peer count.
     return normal_ready || aurzola::security::CanRecoverStaleTip(
         aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY,
         aurzola::security::MAINNET_STALE_TIP_RECOVERY, tip, chain.m_best_header,
@@ -154,6 +169,12 @@ public:
             }
         }
         if (stop.stop_requested() || !MiningReady(context)) return {};
+        {
+            LOCK(cs_main);
+            const auto* tip=chain.ActiveChain().Tip();
+            // Preparation can take time. Never publish a known stale job.
+            if (!tip || tip->GetBlockHash()!=next->block.hashPrevBlock) return {};
+        }
         next->created=Clock::now();
         current=next;
         return next;
