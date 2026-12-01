@@ -197,17 +197,19 @@ void TestAddAddressesToSendBook(interfaces::Node& node)
     search_line->setText(s_label);
     QCOMPARE(table_view->model()->rowCount(), 1);
 
-    search_line->setText("io");
+    // The proxy searches both addresses and labels. Include a literal space
+    // so a randomly generated Base58 address cannot match the label probe.
+    search_line->setText("io ");
     QCOMPARE(table_view->model()->rowCount(), 2);
 
     // Check wildcard "?".
-    search_line->setText("io?new");
+    search_line->setText("io ?new");
     QCOMPARE(table_view->model()->rowCount(), 0);
-    search_line->setText("io???new");
+    search_line->setText("io ??new");
     QCOMPARE(table_view->model()->rowCount(), 2);
 
     // Check wildcard "*".
-    search_line->setText("io*new");
+    search_line->setText("io *new");
     QCOMPARE(table_view->model()->rowCount(), 2);
     search_line->setText("*");
     QCOMPARE(table_view->model()->rowCount(), 3);
