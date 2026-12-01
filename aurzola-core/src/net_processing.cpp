@@ -7,6 +7,9 @@
 #include <xnuva/resilience/network_policy.h>
 #include <xnuva/resilience/tip_observation.h>
 #include <xnuva/resilience/adaptive_profile.h>
+#include <xnuva/resilience/statistical_profile.h>
+#include <xnuva/resilience/evidence.h>
+#include <tao/consensus/pow_algorithm.h>
 
 #include <addrman.h>
 #include <arith_uint256.h>
@@ -450,6 +453,9 @@ using PeerRef = std::shared_ptr<Peer>;
 struct CNodeState {
     //! The best known block we know this peer has announced.
     const CBlockIndex* pindexBestKnownBlock{nullptr};
+    // Latest accepted connecting header, not a peer's asserted height.
+    const CBlockIndex* resilience_announced_header{nullptr};
+    xnuva::resilience::EvidenceClock::time_point resilience_announced_at{};
     //! The hash of the last unknown block this peer has announced.
     uint256 hashLastUnknownBlock{};
     //! The last full block we both have.
@@ -813,6 +819,12 @@ private:
     // Advisory-only observations, serialized with the existing peer mutex.
     xnuva::resilience::TipObservation m_resilience_observation GUARDED_BY(m_peer_mutex);
     xnuva::resilience::AdaptiveProfile m_resilience_profile GUARDED_BY(m_peer_mutex);
+    // Only the existing scheduler accesses these sampling members.
+    xnuva::resilience::StatisticalProfile m_resilience_statistics;
+    const CBlockIndex* m_resilience_stat_tip{nullptr};
+    std::chrono::steady_clock::time_point m_resilience_stat_time{};
+    void SampleResilienceStatistics();
+    void ReportResilienceEvidence();
     const CBlockIndex* m_resilience_previous_tip GUARDED_BY(m_peer_mutex){nullptr};
     /**
      * Map of all Peer objects, keyed by peer id. This map is protected
@@ -2041,8 +2053,94 @@ PeerManagerImpl::PeerManagerImpl(CConnman& connman, AddrMan& addrman,
     }
 }
 
+// Periodic observations include empty windows. No work is requested and
+// no validation or mining decision depends on the result.
+void PeerManagerImpl::SampleResilienceStatistics()
+{
+    TRY_LOCK(cs_main, lock);
+    if (!lock) {
+        m_resilience_statistics.reset();
+        m_resilience_stat_tip = nullptr;
+        return;
+    }
+    const auto& params = m_chainparams.GetConsensus();
+    const auto* tip = m_chainman.ActiveChain().Tip();
+    const auto now = std::chrono::steady_clock::now();
+    const bool ready = tip && tip == m_chainman.m_best_header &&
+        tip->IsValid(BLOCK_VALID_SCRIPTS) && !m_chainman.m_blockman.LoadingBlocks() &&
+        !m_chainman.IsInitialBlockDownload() && m_connman.GetNetworkActive() &&
+        !params.fPowAllowMinDifficultyBlocks;
+    const auto* previous = m_resilience_stat_tip;
+    const double seconds = std::chrono::duration<double>(now-m_resilience_stat_time).count();
+    m_resilience_stat_time = now;
+    m_resilience_stat_tip = ready ? tip : nullptr;
+    if (!ready || !previous || tip->nHeight < previous->nHeight ||
+        tip->nHeight-previous->nHeight > 64 ||
+        tip->GetAncestor(previous->nHeight) != previous ||
+        taox::consensus::SelectPoWAlgorithm(previous->nHeight+1, params) !=
+            taox::consensus::SelectPoWAlgorithm(tip->nHeight+1, params)) {
+        m_resilience_statistics.reset();
+        return;
+    }
+    // For timestamp-independent targets, bound expected exposure from above
+    // using the smallest proof work of all targets in the observed interval.
+    // Local poll timing is approximate, not a measured hashing process.
+    CBlockHeader candidate{};
+    double min_work = GetBitsProof(GetNextWorkRequired(tip, &candidate, params)).getdouble();
+    for (auto* p = tip; p != previous; p = p->pprev) {
+        min_work = std::min(min_work, GetBlockProof(*p).getdouble());
+    }
+    const auto signal = m_resilience_statistics.observe({
+        seconds, static_cast<unsigned>(tip->nHeight-previous->nHeight),
+        (tip->nChainWork-previous->nChainWork).getdouble(), min_work});
+    if (signal == xnuva::resilience::StatisticalSignal::deviation ||
+        signal == xnuva::resilience::StatisticalSignal::coverage_gap) {
+        LogDebug(BCLog::NET, "Phoenix statistical advisory: signal=%d height=%d (estimated baseline, no action)\n",
+                 static_cast<int>(signal), tip->nHeight);
+    }
+}
+
+void PeerManagerImpl::ReportResilienceEvidence()
+{
+    // Collect connection facts without nesting the connection-manager lock
+    // with cs_main. This is diagnostic, not authorization-grade evidence.
+    std::vector<std::pair<NodeId,uint64_t>> connected;
+    m_connman.ForEachNode([&](CNode* node) {
+        connected.emplace_back(node->GetId(), node->nKeyedNetGroup);
+    });
+    TRY_LOCK(cs_main, lock);
+    if (!lock || !m_connman.GetNetworkActive()) return;
+    const auto* tip = m_chainman.ActiveChain().Tip();
+    if (!tip || !tip->IsValid(BLOCK_VALID_SCRIPTS) ||
+        m_chainman.m_blockman.LoadingBlocks() ||
+        tip->GetBlockTime() >= GetTime()-2*60*60) return;
+    namespace res = xnuva::resilience;
+    const res::Parent current{tip->GetBlockHash().GetHex(),tip->nChainWork.GetHex()};
+    std::vector<res::Observation> observations;
+    const auto now = res::EvidenceClock::now();
+    for (const auto& [id, group] : connected) {
+        const auto* state = State(id);
+        if (!state || !state->resilience_announced_header) continue;
+        const auto* header = state->resilience_announced_header;
+        if (!header->IsValid(BLOCK_VALID_TREE)) continue;
+        auto relation = res::Relation::unverified;
+        if (header == tip) relation = res::Relation::exact_parent;
+        else if (header->nChainWork >= tip->nChainWork)
+            relation = res::Relation::verified_conflict;
+        observations.push_back({std::to_string(id),std::to_string(group),
+            {header->GetBlockHash().GetHex(),header->nChainWork.GetHex()},
+            relation,state->resilience_announced_at,true});
+    }
+    const auto result = tip != m_chainman.m_best_header ? res::Evidence::conflicting :
+        res::assess(current,observations,now,std::chrono::minutes{10});
+    LogDebug(BCLog::NET, "Phoenix recovery evidence: status=%d peers=%d (diagnostic only)\n",
+             static_cast<int>(result),observations.size());
+}
+
 void PeerManagerImpl::StartScheduledTasks(CScheduler& scheduler)
 {
+    scheduler.scheduleEvery([this] { SampleResilienceStatistics(); }, 10s);
+    scheduler.scheduleEvery([this] { ReportResilienceEvidence(); }, 60s);
     // Stale tip checking and peer eviction are on two different timers, but we
     // don't want them to get out of sync due to drift in the scheduler, so we
     // combine them in one function and schedule at the quicker (peer-eviction)
@@ -3102,6 +3200,10 @@ void PeerManagerImpl::UpdatePeerStateForReceivedHeaders(CNode& pfrom, Peer& peer
     CNodeState *nodestate = State(pfrom.GetId());
 
     UpdateBlockAvailability(pfrom.GetId(), last_header.GetBlockHash());
+    if (last_header.IsValid(BLOCK_VALID_TREE) && pfrom.fSuccessfullyConnected && !pfrom.fDisconnect) {
+        nodestate->resilience_announced_header = &last_header;
+        nodestate->resilience_announced_at = xnuva::resilience::EvidenceClock::now();
+    }
 
     // From here, pindexBestKnownBlock should be guaranteed to be non-null,
     // because it is set in UpdateBlockAvailability. Some nullptr checks
