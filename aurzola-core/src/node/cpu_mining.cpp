@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <node/cpu_mining.h>
 #include <chain.h>
+#include <chain_identity_security.h>
 #include <chainparams.h>
 #include <consensus/merkle.h>
 #include <node/miner.h>
@@ -52,7 +53,10 @@ bool MiningReady(NodeContext& node)
     const auto* tip=chain.ActiveChain().Tip();
     return tip && chain.m_best_header &&
         tip==chain.m_best_header &&
-        tip->GetBlockTime()>=GetTime()-2*60*60;
+        tip->GetBlockTime()>=GetTime()-2*60*60 &&
+        aurzola::security::CanCreateProductionBlock(
+            aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
+            chain.IsInitialBlockDownload(), /*has_peer=*/true);
 }
 
 struct Candidate final : Work {
@@ -92,6 +96,12 @@ public:
         BlockAssembler::Options options;
         options.coinbase_output_script=reward;
         options.include_dummy_extranonce=true;
+        // MiningReady checked the live connection manager outside cs_main.
+        // Supply the same peer interlock required by the block assembler.
+        options.has_mining_peer=[node=&context] {
+            return node->connman && node->connman->GetNetworkActive() &&
+                node->connman->GetNodeCount(ConnectionDirection::Both)>0;
+        };
         ApplyArgsManOptions(*context.args,options);
         auto t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
         if (!t || stop.stop_requested() || chain.m_interrupt) return {};
