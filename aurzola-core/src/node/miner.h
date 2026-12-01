@@ -88,6 +88,8 @@ public:
         bool print_modified_fee{DEFAULT_PRINT_MODIFIED_FEE};
         // Supplied by the live node mining interface; checked for every template.
         std::function<bool()> has_mining_peer{};
+        // Native recovery is opt-in; generic template callers retain normal IBD checks.
+        bool allow_stale_tip_recovery{false};
     };
 
     explicit BlockAssembler(Chainstate& chainstate, const CTxMemPool* mempool, const Options& options);
