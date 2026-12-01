@@ -1,0 +1,34 @@
+name: Profundus GUI qualification
+on:
+  push:
+    branches: [development/aurzola-profundus]
+    paths: ['aurzola-core/**', 'modules/localisation', '.github/workflows/profundus-gui.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: profundus-gui-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gui:
+    if: github.ref == 'refs/heads/development/aurzola-profundus'
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure GUI with inherited catalogue compatibility
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cmake -S aurzola-core -B /tmp/prf-gui -DCMAKE_BUILD_TYPE=Release -DAURZOLA_ENABLE_QUANTUMSHIELD=ON -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DWITH_QRENCODE=OFF -DWITH_DBUS=OFF -DXNUVA_SHARED_LOCALISATION=OFF -DWITH_CCACHE=OFF
+      - name: Build GUI and GUI tests
+        run: cmake --build /tmp/prf-gui --parallel 2 --target bitcoin-qt test_bitcoin-qt
+      - name: Run GUI test suite
+        env:
+          QT_QPA_PLATFORM: minimal
+        run: ctest --test-dir /tmp/prf-gui -R '^test_bitcoin-qt$' --output-on-failure --no-tests=error
