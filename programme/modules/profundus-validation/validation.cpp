@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: MIT
+#include "validation.hpp"
+#include <secp256k1_extrakeys.h>
+#include <secp256k1_schnorrsig.h>
+#include <stdexcept>
+#include <string_view>
+
+namespace profundus::validation {
+namespace {
+bool is_fixture(Bytes script) noexcept {
+    return script.size() == 34 && script[0] == FIXTURE_MARKER && script[1] == 32;
+}
+Result map_tx(tx::Result result) noexcept {
+    switch (result) {
+    case tx::Result::ok: return Result::protected_inputs_valid;
+    case tx::Result::malformed: return Result::malformed;
+    case tx::Result::mismatch: return Result::invalid_signature_or_key;
+    case tx::Result::operational_error: return Result::local_error;
+    }
+    return Result::local_error;
+}
+}
+std::vector<std::uint8_t> transcript(const Digest& chain,
+    const Digest& spending, Bytes classical_key, Bytes pq_key) {
+    if (classical_key.size() != 32 || pq_key.size() != pq::PUBLIC_KEY_BYTES)
+        throw std::invalid_argument("key length");
+    constexpr std::string_view domain = "XNUVA-PRF-LAB-SCHNORR-MLDSA65-V1";
+    std::vector<std::uint8_t> out;
+    out.reserve(domain.size()+64+32+pq::PUBLIC_KEY_BYTES);
+    out.insert(out.end(), domain.begin(), domain.end());
+    out.insert(out.end(), chain.begin(), chain.end());
+    out.insert(out.end(), spending.begin(), spending.end());
+    out.insert(out.end(), classical_key.begin(), classical_key.end());
+    out.insert(out.end(), pq_key.begin(), pq_key.end());
+    return out;
+}
+Outcome check_protected_inputs(bool active, const Digest& chain,
+    std::uint32_t version, std::span<const tx::Prevout> inputs,
+    std::span<const tx::Output> outputs, std::uint32_t locktime,
+    std::span<const InputAuthorization> authorizations, WorkBudget budget,
+    const secp256k1_context* classical, const pq::Provider* provider) noexcept {
+    auto used = budget.used;
+    auto fail = [&](Result r) { return Outcome{r, used}; };
+    if (inputs.empty() || inputs.size() > tx::MAX_RECORDS ||
+        outputs.empty() || outputs.size() > tx::MAX_RECORDS ||
+        inputs.size() != authorizations.size())
+        return fail(Result::malformed);
+    if (!budget.cost_per_protected_input || budget.used > budget.limit)
+        return fail(Result::local_error);
+    std::uint64_t count = 0;
+    for (const auto& input : inputs) if (is_fixture(input.script)) ++count;
+    if (!count) return fail(Result::no_protected_inputs);
+    if (!active) return fail(Result::inactive);
+    const auto charged = tx::charge(used, count, budget.cost_per_protected_input, budget.limit);
+    if (!charged) return fail(Result::over_budget);
+    used = *charged;
+    try {
+        // Authenticate all protected key commitments and structural bounds
+        // before expensive signature verification. No caller-supplied program.
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            if (!is_fixture(inputs[i].script)) continue;
+            if (!authorizations[i].empty_script_sig) return fail(Result::malformed);
+            const auto match = tx::matches_output(inputs[i].script.subspan(2),
+                                                  authorizations[i].witness);
+            if (match != tx::Result::ok) return fail(map_tx(match));
+        }
+        if (!classical || !provider || !provider->ready()) return fail(Result::local_error);
+        Digest digest{};
+        const auto hashed = tx::transaction_commitment(chain, version, inputs, outputs,
+                                                       locktime, digest);
+        if (hashed != tx::Result::ok) return fail(map_tx(hashed));
+        // Precompute once; no O(n^2) transaction rehash per input.
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            if (!is_fixture(inputs[i].script)) continue;
+            const auto w = tx::parse_witness(authorizations[i].witness);
+            if (!w) return fail(Result::malformed);
+            Digest spending{};
+            const auto bound = tx::spending_commitment(digest,
+                static_cast<std::uint32_t>(i), static_cast<std::uint32_t>(inputs.size()), spending);
+            if (bound != tx::Result::ok) return fail(map_tx(bound));
+            const auto msg = transcript(chain, spending, w->classical_key, w->pq_key);
+            secp256k1_xonly_pubkey key;
+            if (!secp256k1_xonly_pubkey_parse(classical, &key, w->classical_key.data()) ||
+                !secp256k1_schnorrsig_verify(classical, w->classical_signature.data(),
+                    msg.data(), msg.size(), &key))
+                return fail(Result::invalid_signature_or_key);
+            switch (provider->verify(w->pq_key, msg, w->pq_signature)) {
+            case pq::Result::valid: break;
+            case pq::Result::invalid: return fail(Result::invalid_signature_or_key);
+            case pq::Result::malformed: return fail(Result::malformed);
+            case pq::Result::operational_error: return fail(Result::local_error);
+            default: return fail(Result::local_error);
+            }
+        }
+        return fail(Result::protected_inputs_valid);
+    } catch (...) {
+        return fail(Result::local_error);
+    }
+}
+} // namespace profundus::validation
