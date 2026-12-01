@@ -61,11 +61,14 @@ bool MiningReady(NodeContext& node)
     snapshot.loading = loading;
     snapshot.scripts_valid = tip && tip->IsValid(BLOCK_VALID_SCRIPTS);
     snapshot.active_tip_is_best_header = tip && tip == chain.m_best_header;
-    snapshot.initial_download = chain.IsInitialBlockDownload();
     snapshot.fresh_tip = tip && tip->GetBlockTime() >= GetTime()-2*60*60;
-    snapshot.chain_identity_valid = aurzola::security::CanCreateProductionBlock(
-        aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
-        snapshot.initial_download, /*has_peer=*/true);
+    // Preserve the original IBD query short-circuit.
+    if (!loading && snapshot.active_tip_is_best_header && snapshot.fresh_tip) {
+        snapshot.initial_download = chain.IsInitialBlockDownload();
+        snapshot.chain_identity_valid = aurzola::security::CanCreateProductionBlock(
+            aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
+            snapshot.initial_download, /*has_peer=*/true);
+    }
     // Readiness query only; actual parent is checked by acquire/submit.
     snapshot.template_matches_current_parent = true;
     const bool normal_ready = resilience::may_hash(
