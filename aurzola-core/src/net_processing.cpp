@@ -2180,11 +2180,17 @@ void PeerManagerImpl::UpdatedBlockTip(const CBlockIndex *pindexNew, const CBlock
     // Initial download, reorgs and coalesced updates invalidate the window.
     // Do not use header timestamps, alter relay, or authorize any action.
     std::optional<xnuva::resilience::TipSample> resilience_sample;
+    const auto* parent = pindexNew->pprev;
+    bool eligible{false};
+    if (!fInitialDownload && parent) {
+        // Do not wait for chain validation or read mutable validity state
+        // without its lock. A delayed notification is not fresh evidence.
+        TRY_LOCK(cs_main, chain_lock);
+        eligible = chain_lock && m_chainman.ActiveChain().Tip() == pindexNew &&
+            pindexNew->IsValid(BLOCK_VALID_SCRIPTS);
+    }
     {
         LOCK(m_peer_mutex);
-        const auto* parent = pindexNew->pprev;
-        const bool eligible = !fInitialDownload && parent &&
-            pindexNew->IsValid(BLOCK_VALID_SCRIPTS);
         const bool contiguous = eligible && parent == pindexFork &&
             parent == m_resilience_previous_tip &&
             pindexNew->nChainWork > parent->nChainWork;
