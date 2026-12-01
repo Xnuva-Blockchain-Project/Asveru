@@ -4,6 +4,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <net_processing.h>
+#include <xnuva/resilience/network_policy.h>
 
 #include <addrman.h>
 #include <arith_uint256.h>
@@ -1339,7 +1340,13 @@ bool PeerManagerImpl::TipMayBeStale()
     if (m_last_tip_update.load() == 0s) {
         m_last_tip_update = GetTime<std::chrono::seconds>();
     }
-    return m_last_tip_update.load() < GetTime<std::chrono::seconds>() - std::chrono::seconds{consensusParams.nPowTargetSpacing * 3} && mapBlocksInFlight.empty();
+    const auto elapsed = GetTime<std::chrono::seconds>() - m_last_tip_update.load();
+    xnuva::resilience::NetworkPolicyInput policy;
+    policy.have_tip_update = true;
+    policy.blocks_in_flight = !mapBlocksInFlight.empty();
+    policy.elapsed_seconds = elapsed.count();
+    policy.target_spacing_seconds = consensusParams.nPowTargetSpacing;
+    return xnuva::resilience::tip_may_be_stale(policy);
 }
 
 int64_t PeerManagerImpl::ApproximateBestBlockDepth() const
