@@ -138,15 +138,24 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     CBlockIndex* pindexPrev = m_chainstate.m_chain.Tip();
     // Mainnet templates require the independently qualified canonical history.
     // Regtest is deliberately isolated; unresolved networks remain fail-closed.
-    if (chainparams.GetChainType() != ChainType::REGTEST &&
-        (chainparams.GetChainType() != ChainType::MAIN ||
-         !pindexPrev || pindexPrev != m_chainstate.m_chainman.m_best_header ||
-         m_chainstate.m_chainman.m_blockman.LoadingBlocks() ||
-         !aurzola::security::CanCreateProductionBlock(
-             aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, pindexPrev,
-             m_chainstate.m_chainman.IsInitialBlockDownload(),
-             m_options.has_mining_peer && m_options.has_mining_peer()))) {
-        throw std::runtime_error("Aurzola: block production disabled pending canonical chain verification");
+    if (chainparams.GetChainType() != ChainType::REGTEST) {
+        auto& chainman = m_chainstate.m_chainman;
+        const bool has_peer = m_options.has_mining_peer && m_options.has_mining_peer();
+        const bool loading = chainman.m_blockman.LoadingBlocks();
+        const bool normal_ready = !loading && pindexPrev &&
+            pindexPrev == chainman.m_best_header &&
+            aurzola::security::CanCreateProductionBlock(
+                aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, pindexPrev,
+                chainman.IsInitialBlockDownload(), has_peer);
+        const bool recovery_ready = aurzola::security::CanRecoverStaleTip(
+            aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY,
+            aurzola::security::MAINNET_STALE_TIP_RECOVERY, pindexPrev,
+            chainman.m_best_header, loading, has_peer,
+            m_options.allow_stale_tip_recovery, GetTime());
+        if (chainparams.GetChainType() != ChainType::MAIN ||
+            (!normal_ready && !recovery_ready)) {
+            throw std::runtime_error("Aurzola: block production disabled pending canonical chain verification");
+        }
     }
     assert(pindexPrev != nullptr);
     nHeight = pindexPrev->nHeight + 1;
