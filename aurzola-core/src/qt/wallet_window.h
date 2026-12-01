@@ -363,4 +363,7 @@ private Q_SLOTS:
     void onMenuSelection(QAction* action);
 };
 
+// Neutral source interface; retain Qt metaobject and translation identity.
+using WalletWindow = BitcoinGUI;
+
 #endif // BITCOIN_QT_BITCOINGUI_H

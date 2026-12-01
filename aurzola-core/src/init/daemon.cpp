@@ -20,10 +20,10 @@ namespace init {
 namespace {
 const char* EXE_NAME = "aurzolad";
 
-class BitcoindInit : public interfaces::Init
+class DaemonInit : public interfaces::Init
 {
 public:
-    BitcoindInit(NodeContext& node) : m_node(node)
+    DaemonInit(NodeContext& node) : m_node(node)
     {
         InitContext(m_node);
         m_node.init = this;
@@ -45,6 +45,6 @@ public:
 namespace interfaces {
 std::unique_ptr<Init> MakeNodeInit(NodeContext& node, int argc, char* argv[], int& exit_status)
 {
-    return std::make_unique<init::BitcoindInit>(node);
+    return std::make_unique<init::DaemonInit>(node);
 }
 } // namespace interfaces

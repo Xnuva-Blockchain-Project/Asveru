@@ -109,4 +109,7 @@ private:
 
 int GuiMain(int argc, char* argv[]);
 
+// Neutral source interface; retain Qt metaobject and translation identity.
+using WalletApplication = BitcoinApplication;
+
 #endif // BITCOIN_QT_BITCOIN_H
