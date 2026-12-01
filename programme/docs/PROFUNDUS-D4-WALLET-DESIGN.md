@@ -1,0 +1,90 @@
+# PRF-D4 — protected wallet lifecycle and treasury design
+
+Status: source audit and synthetic policy model, not production implementation.
+Aurzola source pin: 155e2ec2861f59a90f98f5fdb5437b63272d5981.
+
+## Verified wallet surfaces
+
+- aurzola-core/src/outputtype.h IsAurzolaWalletOutputType allows only LEGACY,
+  P2SH_SEGWIT, BECH32. wallet/rpc/addresses.cpp uses it for receive and change.
+  Preserve existing defaults/restrictions; no alias of BECH32M to Quantum Shield.
+- wallet/scriptpubkeyman.h offers IsMine, GetNewDestination, Encrypt,
+  SignTransaction and FillPSBT; evaluate a dedicated protected manager with
+  separate versioned key records. No change to legacy descriptor semantics.
+- wallet/walletdb.h has existing CPubKey-based crypted/descriptor records,
+  transaction begin/commit/abort and RunWithinTxn. New records and feature
+  compatibility must be reviewed; atomic persistence is necessary but alone
+  does not prove crash durability. Old clients must refuse unsupported wallet
+  formats rather than silently omit protected holdings.
+- wallet/crypter.h documents existing AES-256-CBC and EncryptSecret/DecryptSecret.
+  Do not assume these formats support authenticated PQ secret records. Review
+  audited authenticated encryption, key separation, nonce management, secure
+  memory and KDF policy before any new persistence implementation. No new
+  cryptographic primitive or secret schema is selected here.
+- wallet/spend.h CalculateMaximumSignedInputSize, coin selection and
+  wallet/rpc/spend.cpp CreateTransaction/CommitTransaction/FillPSBT require
+  actual witness size and independently calibrated resource/fee rules.
+- qt/walletmodel.h prepareTransaction, sendCoins and requestUnlock are GUI
+  integration points. Keep address/receive/change defaults and existing RPC
+  behavior unchanged pending activation.
+
+## Proposed lifecycle
+
+1. Before enabling protected receiving, require a qualified release and
+   activation on the current validated chain, synchronization, approved
+   provider self-tests, and a separately reviewed confirmation policy.
+   Re-evaluate after every tip/reorg. Do not generate a fundable protected
+   address before this. A research preview must not offer real addresses.
+2. Generate both keys with approved CSPRNG/provider. Bind both public keys
+   to the reviewed output commitment. Validate pair consistency. Require
+   encrypted wallet for initial candidate; persist both secrets, suite,
+   chain identity, ownership metadata and record version atomically, using
+   audited encryption with authenticated metadata and no secret logging.
+   Do not invent deterministic PQ derivation from existing BIP32 seeds.
+3. Prove durable storage, create a consistent encrypted backup, independently
+   restore into an isolated wallet and demonstrate both signatures on a
+   synthetic challenge before exposing a newly funded key pair. Backup
+   integrity alone is not proof of key recovery. No plaintext exports.
+   Version backup manifests without secrets; test wrong password, tampering,
+   interrupted write, power loss, restored key ownership, rescan and pruning.
+   Protect preexisting wallet.dat backups and legacy secrets throughout.
+4. Separate confirmed/unconfirmed/immature/watch-only/spendable accounting;
+   protected holdings are a classification of existing wallet balances, not
+   extra issuance. Both keys are needed for protected spendability. Missing
+   keys must be explicitly surfaced; do not make balances disappear.
+5. Migration is voluntary and per-transaction. Preview exact selected
+   spendable inputs, destination, protected value, legacy change, fees and
+   network. Initially no automatic change to protected output unless recovery
+   verified for that destination. Bind approval to the complete unsigned
+   transaction and fee limit, revalidate current activation, current coins
+   and wallet lock before signing/broadcast. Do not reuse approval after
+   change, tip change or conflict without a fresh preview. Do not delete
+   original keys or auto-sweep; only a normal confirmed on-chain transaction
+   moves ownership. Verify both signatures for protected spends and never
+   downgrade. If unsupported PSBT/hardware wallets, fail closed and disclose.
+6. On restart, reconcile pending migrations against chain/mempool and wallet
+   records. On conflict/reorg or activation rollback pause protected operations,
+   retain all keys, reconcile actual UTXOs and notify users. No synthetic
+   credits, compensating issuance, automatic rebroadcast or fallback spend.
+7. Treasury uses the same qualified primitives but separate operator approval,
+   verified reserve and recovery, dedicated accounting and coinbase maturity
+   checks. Preserve destination rotation, original addresses and scanner
+   continuity. No automatic transfer from existing treasury. Explorer and
+   payout adapters require independent protected-output classification and
+   accounting tests; historical outputs continue to be displayed.
+
+## Qualification matrix
+
+Require isolated test wallet and disposable funds; no real wallet copies.
+Cover crash before/after DB commit and backup, wrong password and partial key
+restore, old-client rejection, mixed legacy/protected watch/spend accounting,
+fee and dust boundaries, stale preview, concurrent spending, locked wallet,
+provider faults, unsupported PSBT, rescan, reorg across activation, restart,
+and actual backup-to-spend proof. Treasury must reconcile independently.
+D2 provider/independent vectors and D3 wire/activation design remain blockers;
+do not reserve output type, change production wallet records, activate mainnet
+or claim QS-006 passed from this checkpoint.
+
+Initial reusable adoption targets remain all six XNUVA currencies, each with
+its own chain-specific activation, wallet, monetary and (where applicable)
+staking/revival qualification.
