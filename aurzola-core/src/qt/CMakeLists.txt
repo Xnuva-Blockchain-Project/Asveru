@@ -75,21 +75,21 @@ if("-Wtrailing-whitespace=any" IN_LIST warn_flags)
 endif()
 unset(warn_flags)
 
-# The bitcoinqt sources have to include headers in
+# The xnuva_core_gui sources have to include headers in
 # order to parse them to collect translatable strings.
-add_library(bitcoinqt STATIC EXCLUDE_FROM_ALL
+add_library(xnuva_core_gui STATIC EXCLUDE_FROM_ALL
   bantablemodel.cpp
   bantablemodel.h
-  bitcoin.cpp
-  bitcoin.h
-  bitcoinaddressvalidator.cpp
-  bitcoinaddressvalidator.h
-  bitcoinamountfield.cpp
-  bitcoinamountfield.h
-  bitcoingui.cpp
-  bitcoingui.h
-  bitcoinunits.cpp
-  bitcoinunits.h
+  wallet_application.cpp
+  wallet_application.h
+  address_validator.cpp
+  address_validator.h
+  amount_field.cpp
+  amount_field.h
+  wallet_window.cpp
+  wallet_window.h
+  currency_units.cpp
+  currency_units.h
   clientmodel.cpp
   clientmodel.h
   csvmodelwriter.cpp
@@ -141,12 +141,15 @@ add_library(bitcoinqt STATIC EXCLUDE_FROM_ALL
   ${BITCOIN_QRC}
   ${BITCOIN_LOCALE_QRC}
 )
-target_compile_definitions(bitcoinqt
+add_library(xnuva::core_gui ALIAS xnuva_core_gui)
+add_library(bitcoinqt ALIAS xnuva_core_gui)
+set_target_properties(xnuva_core_gui PROPERTIES OUTPUT_NAME bitcoinqt)
+target_compile_definitions(xnuva_core_gui
   PUBLIC
     QT_NO_KEYWORDS
     QT_USE_QSTRINGBUILDER
 )
-target_include_directories(bitcoinqt
+target_include_directories(xnuva_core_gui
   PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
 )
@@ -154,7 +157,7 @@ set_property(SOURCE macnotificationhandler.mm
   # Ignore warnings "'NSUserNotificationCenter' is deprecated: first deprecated in macOS 11.0".
   APPEND PROPERTY COMPILE_OPTIONS -Wno-deprecated-declarations
 )
-target_link_libraries(bitcoinqt
+target_link_libraries(xnuva_core_gui
   PUBLIC
     Qt6::Widgets
   PRIVATE
@@ -168,7 +171,7 @@ target_link_libraries(bitcoinqt
 )
 
 if(ENABLE_WALLET)
-  target_sources(bitcoinqt
+  target_sources(xnuva_core_gui
     PRIVATE
       addressbookpage.cpp
       addressbookpage.h
@@ -231,7 +234,7 @@ if(ENABLE_WALLET)
       walletview.cpp
       walletview.h
   )
-  target_link_libraries(bitcoinqt
+  target_link_libraries(xnuva_core_gui
     PRIVATE
       xnuva_core_wallet
       Qt6::Network
@@ -239,18 +242,18 @@ if(ENABLE_WALLET)
 endif()
 
 if(AURZOLA_NATIVE_CPU_MINING AND ENABLE_WALLET)
-  target_sources(bitcoinqt PRIVATE cpuminingdialog.cpp cpuminingdialog.h)
-  target_compile_definitions(bitcoinqt PUBLIC AURZOLA_NATIVE_CPU_MINING=1)
+  target_sources(xnuva_core_gui PRIVATE cpuminingdialog.cpp cpuminingdialog.h)
+  target_compile_definitions(xnuva_core_gui PUBLIC AURZOLA_NATIVE_CPU_MINING=1)
 endif()
 
 if(WITH_DBUS)
-  target_link_libraries(bitcoinqt PRIVATE Qt6::DBus)
+  target_link_libraries(xnuva_core_gui PRIVATE Qt6::DBus)
 endif()
 
 if(qt_lib_type STREQUAL "STATIC_LIBRARY")
   # We want to define static plugins to link ourselves, thus preventing
   # automatic linking against a "sane" set of default static plugins.
-  qt6_import_plugins(bitcoinqt
+  qt6_import_plugins(xnuva_core_gui
     EXCLUDE_BY_TYPE
       accessiblebridge
       platforms
@@ -288,7 +291,7 @@ if(XNUVA_SHARED_LOCALISATION)
   )
 
   xnuva_add_localisation(
-    bitcoinqt
+    xnuva_core_gui
     IDENTITY
       "${PROJECT_SOURCE_DIR}/localisation/identity/aurzola.json"
     SOURCE_INVENTORY
@@ -296,7 +299,7 @@ if(XNUVA_SHARED_LOCALISATION)
   )
 
   target_compile_definitions(
-    bitcoinqt PRIVATE XNUVA_SHARED_LOCALISATION=1
+    xnuva_core_gui PRIVATE XNUVA_SHARED_LOCALISATION=1
   )
 
 else()
@@ -315,7 +318,7 @@ add_windows_application_manifest(bitcoin-qt)
 
 target_link_libraries(bitcoin-qt
   core_interface
-  bitcoinqt
+  xnuva_core_gui
   xnuva_core_node
 )
 
@@ -332,7 +335,7 @@ if(ENABLE_IPC)
   )
   target_link_libraries(bitcoin-gui
     core_interface
-    bitcoinqt
+    xnuva_core_gui
     xnuva_core_node
     bitcoin_ipc
   )
