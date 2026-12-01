@@ -2079,6 +2079,9 @@ void PeerManagerImpl::SampleResilienceStatistics()
         tip->GetAncestor(previous->nHeight) != previous ||
         taox::consensus::SelectPoWAlgorithm(previous->nHeight+1, params) !=
             taox::consensus::SelectPoWAlgorithm(tip->nHeight+1, params)) {
+        if (ready && previous) {
+            LogDebug(BCLog::NET, "Phoenix statistical advisory: observation continuity lost at height=%d (no action)\n", tip->nHeight);
+        }
         m_resilience_statistics.reset();
         return;
     }
@@ -2139,8 +2142,10 @@ void PeerManagerImpl::ReportResilienceEvidence()
 
 void PeerManagerImpl::StartScheduledTasks(CScheduler& scheduler)
 {
-    scheduler.scheduleEvery([this] { SampleResilienceStatistics(); }, 10s);
-    scheduler.scheduleEvery([this] { ReportResilienceEvidence(); }, 60s);
+    if (m_chainparams.GetChainType() == ChainType::MAIN) {
+        scheduler.scheduleEvery([this] { SampleResilienceStatistics(); }, 10s);
+        scheduler.scheduleEvery([this] { ReportResilienceEvidence(); }, 60s);
+    }
     // Stale tip checking and peer eviction are on two different timers, but we
     // don't want them to get out of sync due to drift in the scheduler, so we
     // combine them in one function and schedule at the quicker (peer-eviction)
