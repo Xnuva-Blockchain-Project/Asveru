@@ -46,17 +46,22 @@ bool MiningReady(NodeContext& node)
         return chain.GetConsensus().hashGenesisBlock==REGTEST_GENESIS;
     if (type!=ChainType::MAIN || chain.GetConsensus().hashGenesisBlock!=MAIN_GENESIS ||
         !node.args->GetBoolArg("-enablemainnetmining",false) ||
-        chain.IsInitialBlockDownload() || !node.connman ||
+        !node.connman ||
         !node.connman->GetNetworkActive() ||
         node.connman->GetNodeCount(ConnectionDirection::Both)==0) return false;
     LOCK(cs_main);
     const auto* tip=chain.ActiveChain().Tip();
-    return tip && chain.m_best_header &&
-        tip==chain.m_best_header &&
+    const bool loading=chain.m_blockman.LoadingBlocks();
+    const bool normal_ready=!loading && tip && tip==chain.m_best_header &&
         tip->GetBlockTime()>=GetTime()-2*60*60 &&
         aurzola::security::CanCreateProductionBlock(
             aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
             chain.IsInitialBlockDownload(), /*has_peer=*/true);
+    return normal_ready || aurzola::security::CanRecoverStaleTip(
+        aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY,
+        aurzola::security::MAINNET_STALE_TIP_RECOVERY, tip, chain.m_best_header,
+        loading, /*has_peer=*/true,
+        node.args->GetBoolArg("-recoverstalemainnettip",false), GetTime());
 }
 
 struct Candidate final : Work {
@@ -102,6 +107,7 @@ public:
             return node->connman && node->connman->GetNetworkActive() &&
                 node->connman->GetNodeCount(ConnectionDirection::Both)>0;
         };
+        options.allow_stale_tip_recovery=context.args->GetBoolArg("-recoverstalemainnettip",false);
         ApplyArgsManOptions(*context.args,options);
         auto t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
         if (!t || stop.stop_requested() || chain.m_interrupt) return {};
