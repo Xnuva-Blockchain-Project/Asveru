@@ -347,7 +347,7 @@ target_link_libraries(bitcoin_node
 include(FetchContent)
 FetchContent_Declare(aurzola_shared_resilience
   GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Difficulty-Resilience.git
-  GIT_TAG 97d926f346c8cd8e227fb3e86d61abfe849e553b
+  GIT_TAG 376b53ac5b3ee3b30af7c0759bfe79cd57ca95b6
   GIT_SHALLOW FALSE
   SOURCE_SUBDIR phoenix-header-only)
 FetchContent_MakeAvailable(aurzola_shared_resilience)
