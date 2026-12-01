@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "status": "BLOCKED",
+  "research_only": true,
+  "chain": "Aurzola",
+  "source_baseline": "d7c15679c62c3e42ddbf6c90a09fe1e9d490bb0f",
+  "activation": {
+    "mechanism": null,
+    "height": null,
+    "time": null,
+    "signaling_bit": null,
+    "threshold": null,
+    "output_version": null
+  },
+  "candidate": {
+    "commit": null,
+    "binary_sha256": null,
+    "dependency_manifest_sha256": null
+  },
+  "gates": [
+    {
+      "id": "D6-01",
+      "requirement": "Phoenix stability and independently verified live network baseline",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-02",
+      "requirement": "D2 qualified cryptographic implementation and independent review",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-03",
+      "requirement": "D3 reviewed production consensus implementation and historical compatibility",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-04",
+      "requirement": "D4 qualified protected wallet and treasury implementation",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-05",
+      "requirement": "D5 isolated multi-node qualification and sustained-operation evidence",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-06",
+      "requirement": "QS-001 through QS-008 evidence and independent review",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-07",
+      "requirement": "Chain-specific activation mechanism, parameters and public notice",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-08",
+      "requirement": "Independent operator readiness and enforcing miner/node compatibility",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    },
+    {
+      "id": "D6-09",
+      "requirement": "Explicit authorization of exact candidate and activation proposal (QS-009)",
+      "status": "OPEN",
+      "evidence": [],
+      "review": null
+    }
+  ],
+  "post_activation": {
+    "status": "NOT_RUN",
+    "required": [
+      "Actual mainnet protected output creation and spending",
+      "Restored wallet spending and accounting",
+      "Independent treasury/explorer reconciliation",
+      "24–48h sustained operation",
+      "Golden Standard production release decision"
+    ]
+  },
+  "note": "Inventory only. No status field or artifact here can authorize deployment."
+}
