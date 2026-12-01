@@ -140,6 +140,8 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     // Regtest is deliberately isolated; unresolved networks remain fail-closed.
     if (chainparams.GetChainType() != ChainType::REGTEST &&
         (chainparams.GetChainType() != ChainType::MAIN ||
+         !pindexPrev || pindexPrev != m_chainstate.m_chainman.m_best_header ||
+         m_chainstate.m_chainman.m_blockman.LoadingBlocks() ||
          !aurzola::security::CanCreateProductionBlock(
              aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, pindexPrev,
              m_chainstate.m_chainman.IsInitialBlockDownload(),
