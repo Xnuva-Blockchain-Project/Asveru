@@ -5,6 +5,7 @@
 #include <chain.h>
 #include <uint256.h>
 
+#include <cstdint>
 #include <string_view>
 
 namespace aurzola::security {
@@ -58,6 +59,38 @@ inline bool CanCreateProductionBlock(const ChainIdentityPolicy& policy,
            anchor && anchor->phashBlock && anchor->GetBlockHash() == *anchor_hash &&
            anchor->nChainWork >= UintToArith256(*work) &&
            tip->nChainWork >= UintToArith256(*work);
+}
+
+// Local, explicitly opted-in recovery for one independently corroborated parent.
+// This never changes IBD state, chain selection, proof of work or block validity.
+struct StaleTipRecoveryPolicy {
+    int height;
+    std::string_view hash;
+    std::string_view chainwork;
+};
+inline constexpr StaleTipRecoveryPolicy MAINNET_STALE_TIP_RECOVERY{
+    14218,
+    "ad8f55f54713dc1540eba5a11fc7bec838550edc94b8ca8ea86be7941340cc45",
+    "00000000000000000000000000000000000000000000000000004726a4d035cc",
+};
+
+// Caller holds cs_main. The temporary recovery exception applies only to mining
+// on this exact fully validated parent, never to a different or unknown tip.
+inline bool CanRecoverStaleTip(const ChainIdentityPolicy& identity,
+                               const StaleTipRecoveryPolicy& recovery,
+                               const CBlockIndex* tip, const CBlockIndex* best_header,
+                               bool loading, bool has_peer, bool opted_in, int64_t now)
+{
+    if (!opted_in || loading || !tip || tip != best_header ||
+        tip->nHeight != recovery.height || !tip->phashBlock ||
+        !tip->IsValid(BLOCK_VALID_SCRIPTS) ||
+        tip->GetBlockTime() > now - 2 * 60 * 60 ||
+        tip->GetBlockTime() < now - 7 * 24 * 60 * 60) return false;
+    const auto hash = uint256::FromHex(recovery.hash);
+    const auto work = uint256::FromHex(recovery.chainwork);
+    return hash && work && !hash->IsNull() && !work->IsNull() &&
+           tip->GetBlockHash() == *hash && tip->nChainWork == UintToArith256(*work) &&
+           CanCreateProductionBlock(identity, tip, /*initial_download=*/false, has_peer);
 }
 
 } // namespace aurzola::security
