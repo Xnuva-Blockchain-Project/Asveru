@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include <qt/cpuminingdialog.h>
+#include <qt/mininghashrateformat.h>
 #include <qt/walletmodel.h>
 #include <qt/bitcoinunits.h>
 #include <addresstype.h>
@@ -8,6 +9,7 @@
 #include <node/cpu_mining.h>
 #include <util/chaintype.h>
 #include <QFormLayout>
+#include <QFontMetrics>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QPainter>
@@ -53,23 +55,32 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        const QRectF plot=QRectF(rect()).adjusted(65,5,-8,-20);
-        if (plot.width()<=0 || plot.height()<=0) return;
         double ceiling=1.0;
         for (const auto& sample:m_samples) ceiling=std::max(ceiling,sample.second);
+        const QString upper=FormatMiningHashrate(ceiling);
+        const QFontMetrics metrics(painter.font());
+        const int label_width=std::max(metrics.horizontalAdvance(upper),metrics.horizontalAdvance(QStringLiteral("0")))+8;
+        const int label_height=metrics.height()+4;
+        const QRectF plot=QRectF(rect()).adjusted(label_width+4,label_height/2.0,-8,-label_height*1.5);
+        if (plot.width()<=0 || plot.height()<=0) return;
         painter.setPen(palette().color(QPalette::Mid));
         painter.drawLine(plot.bottomLeft(),plot.bottomRight());
         painter.drawLine(plot.topLeft(),plot.bottomLeft());
         painter.setPen(palette().color(QPalette::Text));
-        painter.drawText(QRectF(0,0,62,18),Qt::AlignRight,tr("%1 H/s").arg(ceiling,0,'g',4));
-        painter.drawText(QRectF(0,plot.bottom()-9,62,18),Qt::AlignRight,QStringLiteral("0"));
+        painter.drawText(QRectF(0,0,label_width,label_height),Qt::AlignRight|Qt::AlignVCenter,upper);
+        painter.drawText(QRectF(0,plot.bottom()-label_height/2.0,label_width,label_height),Qt::AlignRight|Qt::AlignVCenter,QStringLiteral("0"));
         const qint64 end=m_samples.empty()?0:m_samples.back().first;
         const qint64 begin=std::max<qint64>(0,end-1800000);
         const qint64 span=std::max<qint64>(1,end-begin);
-        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignLeft,
-            begin==0?tr("Session start"):tr("30 min earlier"));
-        painter.drawText(QRectF(plot.left(),plot.bottom()+2,plot.width(),17),Qt::AlignRight,
-            m_finished?tr("Session end"):tr("Now"));
+        const QString start_label=begin==0?tr("Session start"):tr("30 min earlier");
+        const QString end_label=m_finished?tr("Session end"):tr("Now");
+        const QRectF time_labels(plot.left(),plot.bottom()+2,plot.width(),label_height);
+        if (metrics.horizontalAdvance(start_label)+metrics.horizontalAdvance(end_label)+8<=plot.width()) {
+            painter.drawText(time_labels,Qt::AlignLeft|Qt::AlignVCenter,start_label);
+        }
+        if (metrics.horizontalAdvance(end_label)<=plot.width()) {
+            painter.drawText(time_labels,Qt::AlignRight|Qt::AlignVCenter,end_label);
+        }
         QPainterPath line;
         const auto count=m_samples.size();
         for (size_t i=0;i<count;++i) {
@@ -118,6 +129,9 @@ CpuMiningPage::CpuMiningPage(interfaces::Node& node,std::function<WalletModel*()
     m_status->setWordWrap(true);
     m_algorithm=value(form,tr("Algorithm:"),tr("Automatic"));
     m_threads=new QSpinBox(this);
+    m_threads->setObjectName("cpuMiningWorkers");
+    m_threads->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
+    m_threads->setMinimumHeight(m_threads->sizeHint().height());
     const auto cpus=std::max(1u,std::thread::hardware_concurrency());
     m_threads->setRange(1,static_cast<int>(std::min(16u,cpus)));
     m_threads->setValue(static_cast<int>(std::max(1u,std::min(4u,cpus/4))));
@@ -235,7 +249,7 @@ void CpuMiningPage::refresh()
         else if(status.state=="Mining error") m_status->setText(tr("Mining stopped due to an error."));
         else m_status->setText(tr("Stopped"));
         m_algorithm->setText(status.algorithm.empty()?tr("Automatic"):QString::fromStdString(status.algorithm));
-        m_hashrate->setText(tr("%1 H/s").arg(status.finished?0.0:status.hashes_per_second,0,'f',1));
+        m_hashrate->setText(FormatMiningHashrate(status.finished?0.0:status.hashes_per_second));
         m_blocks->setText(QString::number(static_cast<qulonglong>(status.accepted)));
         m_rejected->setText(QString::number(static_cast<qulonglong>(status.rejected)));
         m_rewards->setText(BitcoinUnits::formatWithUnit(BitcoinUnit::BTC,status.accepted_rewards));
@@ -244,10 +258,10 @@ void CpuMiningPage::refresh()
         m_duration->setText(QStringLiteral("%1:%2:%3").arg(seconds/3600,2,10,QLatin1Char('0'))
             .arg(seconds/60%60,2,10,QLatin1Char('0')).arg(seconds%60,2,10,QLatin1Char('0')));
         const double average=elapsed>0?1000.0*double(status.hashes)/double(elapsed):0.0;
-        m_average->setText(tr("%1 H/s").arg(average,0,'f',1));
+        m_average->setText(FormatMiningHashrate(average));
         m_peak=std::max(m_peak,status.hashes_per_second);
-        m_details->setText(tr("Total hashes: %1\nPeak rolling rate: %2 H/s\nStale submissions: %3\nNetwork hash rate: Unavailable\nStop elapsed: %4")
-            .arg(static_cast<qulonglong>(status.hashes)).arg(m_peak,0,'f',1)
+        m_details->setText(tr("Total hashes: %1\nPeak rolling rate: %2\nStale submissions: %3\nNetwork hash rate: Unavailable\nStop elapsed: %4")
+            .arg(static_cast<qulonglong>(status.hashes)).arg(FormatMiningHashrate(m_peak))
             .arg(static_cast<qulonglong>(status.stale))
             .arg(m_stop_elapsed.isValid()?tr("%1 s").arg(m_stop_elapsed.elapsed()/1000.0,0,'f',1):tr("Not requested")));
         if(sample || status.finished) m_chart->append(elapsed,status.finished?0.0:status.hashes_per_second,status.finished);

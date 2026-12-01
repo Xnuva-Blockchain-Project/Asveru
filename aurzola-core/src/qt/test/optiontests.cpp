@@ -8,6 +8,8 @@
 #include <init.h>
 #include <qt/bitcoin.h>
 #include <qt/guiutil.h>
+#include <qt/mininghashrateformat.h>
+#include <qt/bitcoinunits.h>
 #include <qt/test/optiontests.h>
 #include <test/util/setup_common.h>
 
@@ -17,6 +19,7 @@
 #include <univalue.h>
 
 #include <fstream>
+#include <limits>
 
 OptionTests::OptionTests(interfaces::Node& node) : m_node(node)
 {
@@ -145,4 +148,31 @@ void OptionTests::extractFilter()
 
     filter = QString("Image (*.png *.jpg)");
     QCOMPARE(GUIUtil::ExtractFirstSuffixFromFilter(filter), "png");
+}
+
+void OptionTests::miningHashrateFormatting()
+{
+    QCOMPARE(FormatMiningHashrate(0), QStringLiteral("0.0 H/s"));
+    QCOMPARE(FormatMiningHashrate(42.5), QStringLiteral("42.5 H/s"));
+    QCOMPARE(FormatMiningHashrate(26500), QStringLiteral("26.5 kH/s"));
+    QCOMPARE(FormatMiningHashrate(504000000), QStringLiteral("504.0 MH/s"));
+    QCOMPARE(FormatMiningHashrate(2000000000), QStringLiteral("2.0 GH/s"));
+    QCOMPARE(FormatMiningHashrate(1000000000000.0), QStringLiteral("1.0 TH/s"));
+    QCOMPARE(FormatMiningHashrate(-1), QStringLiteral("0.0 H/s"));
+    QCOMPARE(FormatMiningHashrate(std::numeric_limits<double>::infinity()), QStringLiteral("0.0 H/s"));
+    QCOMPARE(FormatMiningHashrate(std::numeric_limits<double>::quiet_NaN()), QStringLiteral("0.0 H/s"));
+}
+
+void OptionTests::princepsDenomination()
+{
+    QCOMPARE(BitcoinUnits::longName(BitcoinUnit::SAT), QStringLiteral("Princeps"));
+    QCOMPARE(BitcoinUnits::factor(BitcoinUnit::SAT), qint64{1});
+    QCOMPARE(BitcoinUnits::factor(BitcoinUnit::BTC), qint64{100000000});
+    QCOMPARE(BitcoinUnits::decimals(BitcoinUnit::SAT), 0);
+    QCOMPARE(BitcoinUnits::decimals(BitcoinUnit::BTC), 8);
+    QCOMPARE(BitcoinUnits::formatWithUnit(BitcoinUnit::SAT, 1), QStringLiteral("1 Princeps"));
+    CAmount parsed{0};
+    QVERIFY(BitcoinUnits::parse(BitcoinUnit::SAT, QStringLiteral("123"), &parsed));
+    QCOMPARE(parsed, CAmount{123});
+    QVERIFY(!BitcoinUnits::parse(BitcoinUnit::SAT, QStringLiteral("0.1"), &parsed));
 }
