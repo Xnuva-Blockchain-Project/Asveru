@@ -34,6 +34,7 @@ add_library(bitcoin_wallet STATIC EXCLUDE_FROM_ALL
   walletdb.cpp
   walletutil.cpp
 )
+add_library(xnuva::core_wallet ALIAS bitcoin_wallet)
 target_link_libraries(bitcoin_wallet
   PRIVATE
     core_interface

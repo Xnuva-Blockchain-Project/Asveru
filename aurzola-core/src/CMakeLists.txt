@@ -47,6 +47,7 @@ add_custom_target(generate_build_info
 add_library(bitcoin_clientversion STATIC
   clientversion.cpp
 )
+add_library(xnuva::core_clientversion ALIAS bitcoin_clientversion)
 target_link_libraries(bitcoin_clientversion
   PRIVATE
     core_interface
@@ -77,6 +78,7 @@ add_library(bitcoin_consensus STATIC EXCLUDE_FROM_ALL
   script/script_error.cpp
   uint256.cpp
 )
+add_library(xnuva::core_consensus ALIAS bitcoin_consensus)
 target_link_libraries(bitcoin_consensus
   PRIVATE
     core_interface
@@ -333,6 +335,7 @@ add_library(bitcoin_node STATIC EXCLUDE_FROM_ALL
   $<$<TARGET_EXISTS:bitcoin_wallet>:wallet/init.cpp>
   $<$<NOT:$<TARGET_EXISTS:bitcoin_wallet>>:dummywallet.cpp>
 )
+add_library(xnuva::core_node ALIAS bitcoin_node)
 target_link_libraries(bitcoin_node
   PRIVATE
     core_interface
@@ -442,6 +445,7 @@ add_library(bitcoin_cli STATIC EXCLUDE_FROM_ALL
   compat/stdin.cpp
   rpc/client.cpp
 )
+add_library(xnuva::core_cli ALIAS bitcoin_cli)
 target_link_libraries(bitcoin_cli
   PUBLIC
     core_interface

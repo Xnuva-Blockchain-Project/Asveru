@@ -218,7 +218,7 @@ public:
 
         // Pinned TaoX RandomX regtest genesis, independently observed
         // through the running node's getblockchaininfo and getblockhash RPCs.
-        const uint256 expected_regtest_genesis{
+        constexpr uint256 expected_regtest_genesis{
             "ea1e2b682394b7d10fc4efcf1dc01d78abd886bd93f6809db52119e4c5af6000"
         };
 

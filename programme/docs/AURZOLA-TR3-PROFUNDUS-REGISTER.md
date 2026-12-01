@@ -52,3 +52,7 @@ Six independent currencies: Aurzola (AUZV), Denzuve (DZUV), Duprezo (DPZE), Sest
 | PRF-H | pending | integration build and targeted qualification |
 
 Golden Standard: real network acceptance, wallet credit and accounting, treasury where applicable, restart/recovery, history preservation, 24–48h sustained operation and security qualification. During development test changed/affected functionality; final integrated release qualification remains mandatory. No chain reset, monetary change, forced migration, premature activation, weakening validation or production disruption. Native compilation and runtime qualification are deferred while Phoenix rescue occupies the development machine. No native tests were performed during this inventory.
+
+## Mandatory deep rebranding and commonality gate
+
+Owner approved 2026-12-01. [Acceptance criteria and delivery sequence](PROFUNDUS-IDENTITY-COMMONALITY-GATE.md) are required alongside Quantum Shield, not optional post-release cleanup. All ID-01–ID-06 remain OPEN.
