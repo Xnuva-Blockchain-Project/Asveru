@@ -6,6 +6,7 @@
 #include <net_processing.h>
 #include <xnuva/resilience/network_policy.h>
 #include <xnuva/resilience/tip_observation.h>
+#include <xnuva/resilience/adaptive_profile.h>
 
 #include <addrman.h>
 #include <arith_uint256.h>
@@ -811,6 +812,7 @@ private:
     mutable Mutex m_peer_mutex;
     // Advisory-only observations, serialized with the existing peer mutex.
     xnuva::resilience::TipObservation m_resilience_observation GUARDED_BY(m_peer_mutex);
+    xnuva::resilience::AdaptiveProfile m_resilience_profile GUARDED_BY(m_peer_mutex);
     const CBlockIndex* m_resilience_previous_tip GUARDED_BY(m_peer_mutex){nullptr};
     /**
      * Map of all Peer objects, keyed by peer id. This map is protected
@@ -2180,6 +2182,7 @@ void PeerManagerImpl::UpdatedBlockTip(const CBlockIndex *pindexNew, const CBlock
     // Initial download, reorgs and coalesced updates invalidate the window.
     // Do not use header timestamps, alter relay, or authorize any action.
     std::optional<xnuva::resilience::TipSample> resilience_sample;
+    xnuva::resilience::ProfileAssessment profile;
     const auto* parent = pindexNew->pprev;
     bool eligible{false};
     if (!fInitialDownload && parent) {
@@ -2198,11 +2201,17 @@ void PeerManagerImpl::UpdatedBlockTip(const CBlockIndex *pindexNew, const CBlock
             std::chrono::steady_clock::now().time_since_epoch()).count();
         const double work = contiguous ? (pindexNew->nChainWork - parent->nChainWork).getdouble() : 0.0;
         resilience_sample = m_resilience_observation.observe(now, eligible, contiguous, work);
+        if (m_resilience_observation.discontinuous()) m_resilience_profile.reset();
+        if (resilience_sample) profile = m_resilience_profile.observe(*resilience_sample);
         m_resilience_previous_tip = eligible ? pindexNew : nullptr;
     }
     if (resilience_sample) {
         LogDebug(BCLog::NET, "Phoenix resilience observation: elapsed_ms=%d blocks=%d work=%.9g\n",
             resilience_sample->elapsed_ms, resilience_sample->blocks, resilience_sample->work);
+        if (profile.direction != xnuva::resilience::ProfileDirection::warming) {
+            LogDebug(BCLog::NET, "Phoenix advisory profile: direction=%d tier=%d ratio=%.6g rebased=%d\n",
+                static_cast<int>(profile.direction), profile.tier, profile.ratio, profile.rebased);
+        }
     }
 
 
