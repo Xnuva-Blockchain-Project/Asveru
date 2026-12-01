@@ -68,7 +68,7 @@ add_library(xnuva_core_consensus STATIC EXCLUDE_FROM_ALL
   arith_uint256.cpp
   consensus/merkle.cpp
   consensus/tx_check.cpp
-  tao/crypto/scrypt.cpp
+  crypto/pow/scrypt.cpp
   hash.cpp
   primitives/block.cpp
   primitives/transaction.cpp
@@ -91,11 +91,18 @@ target_link_libraries(xnuva_core_consensus
 # Aurzola hashing adapter: consumes the version-pinned shared
 # XNUVA RandomX foundation for consensus validation and mining.
 # Compiling RandomX support does not activate it on mainnet.
-option(TAO_ENABLE_RANDOMX
-  "Build the pinned RandomX engine for Aurzola development and consensus tests"
-  ON
-)
-if(TAO_ENABLE_RANDOMX)
+# The legacy cache option is accepted on first configuration. Once the
+# canonical option exists it is authoritative; do not silently override it.
+if(DEFINED TAO_ENABLE_RANDOMX AND NOT DEFINED XNUVA_ENABLE_RANDOMX)
+  set(XNUVA_ENABLE_RANDOMX "${TAO_ENABLE_RANDOMX}" CACHE BOOL "Build the pinned RandomX engine")
+endif()
+option(XNUVA_ENABLE_RANDOMX "Build the pinned RandomX engine" ON)
+if(DEFINED TAO_ENABLE_RANDOMX AND NOT "${TAO_ENABLE_RANDOMX}" STREQUAL "${XNUVA_ENABLE_RANDOMX}")
+  message(WARNING "Both RandomX options are set; XNUVA_ENABLE_RANDOMX takes precedence. Remove the legacy TAO_ENABLE_RANDOMX cache entry.")
+endif()
+# Compatibility variable for existing same-scope CMake consumers only.
+set(TAO_ENABLE_RANDOMX "${XNUVA_ENABLE_RANDOMX}")
+if(XNUVA_ENABLE_RANDOMX)
   include(FetchContent)
   # Keep this exact audited commit until tests justify a controlled update.
   FetchContent_Declare(taox_shared_randomx_foundation
@@ -108,11 +115,13 @@ if(TAO_ENABLE_RANDOMX)
     message(FATAL_ERROR "Pinned shared RandomX foundation target unavailable")
   endif()
 
-  add_library(tao_randomx STATIC
-    tao/crypto/randomx.cpp
+  add_library(xnuva_randomx_adapter STATIC
+    crypto/pow/randomx.cpp
   )
-  add_library(xnuva::randomx_adapter ALIAS tao_randomx)
-  target_link_libraries(tao_randomx PRIVATE
+  add_library(xnuva::randomx_adapter ALIAS xnuva_randomx_adapter)
+  add_library(tao_randomx ALIAS xnuva_randomx_adapter)
+  set_target_properties(xnuva_randomx_adapter PROPERTIES OUTPUT_NAME tao_randomx)
+  target_link_libraries(xnuva_randomx_adapter PRIVATE
     core_interface
     xnuva_core_consensus
     xnuva::randomx_foundation
@@ -120,22 +129,22 @@ if(TAO_ENABLE_RANDOMX)
 
   # Offline wrong-seed consensus-boundary fixture.
   add_executable(tao-randomx-wrong-seed-test
-    tao/crypto/randomx_wrong_seed_test.cpp
+    crypto/pow/randomx_wrong_seed_test.cpp
   )
   target_link_libraries(tao-randomx-wrong-seed-test PRIVATE
     core_interface
     xnuva_core_consensus
-    tao_randomx
+    xnuva_randomx_adapter
     xnuva::randomx_foundation
   )
 
   add_executable(tao-randomx-selftest
-    tao/crypto/randomx_selftest.cpp
+    crypto/pow/randomx_selftest.cpp
   )
   target_link_libraries(tao-randomx-selftest PRIVATE
     core_interface
     xnuva_core_consensus
-    tao_randomx
+    xnuva_randomx_adapter
     xnuva::randomx_foundation
   )
   # Hash vectors only. No node, mining RPC, wallet or production PoW path.
@@ -374,7 +383,7 @@ target_include_directories(xnuva_core_node PRIVATE "${aurzola_shared_resilience_
 
 # RandomX must be linked into the actual node, not just
 # the standalone cryptographic self-test.
-if(TAO_ENABLE_RANDOMX)
+if(XNUVA_ENABLE_RANDOMX)
   target_link_libraries(xnuva_core_node
     PRIVATE
       xnuva::randomx_adapter
@@ -384,7 +393,7 @@ endif()
 # Native CPU mining is opt-in at build time and regtest-only at runtime.
 option(AURZOLA_NATIVE_CPU_MINING "Build experimental in-process CPU mining" OFF)
 if(AURZOLA_NATIVE_CPU_MINING)
-  if(NOT TAO_ENABLE_RANDOMX)
+  if(NOT XNUVA_ENABLE_RANDOMX)
     message(FATAL_ERROR "Native CPU mining requires pinned RandomX support")
   endif()
   include(FetchContent)

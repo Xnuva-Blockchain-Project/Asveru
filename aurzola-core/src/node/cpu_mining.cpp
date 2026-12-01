@@ -14,7 +14,7 @@
 #include <rpc/blockchain.h>
 #include <script/script.h>
 #include <tao/consensus/pow_algorithm.h>
-#include <tao/crypto/randomx.h>
+#include <crypto/pow/randomx.h>
 #include <util/chaintype.h>
 #include <util/signalinterrupt.h>
 #include <validation.h>
@@ -95,7 +95,7 @@ class NativeAdapter final : public Adapter {
     unsigned threads;
     std::shared_ptr<const Candidate> current;
     std::optional<uint256> dataset_seed;
-    std::unique_ptr<tao::experimental::RandomXFullHasher> dataset;
+    std::unique_ptr<xnuva::pow::RandomXFullHasher> dataset;
     std::atomic<CAmount> accepted_rewards{0};
 public:
     NativeAdapter(NodeContext& node, const CScript& script, unsigned count)
@@ -163,8 +163,8 @@ public:
             if (next->seed) {
                 const std::span<const unsigned char> bytes{next->seed->data(),next->seed->size()};
                 try {
-                    dataset=std::make_unique<tao::experimental::RandomXFullHasher>(std::as_bytes(bytes),threads,stop);
-                } catch (const tao::experimental::MiningPreparationCancelled&) {
+                    dataset=std::make_unique<xnuva::pow::RandomXFullHasher>(std::as_bytes(bytes),threads,stop);
+                } catch (const xnuva::pow::MiningPreparationCancelled&) {
                     if (stop.stop_requested()) return {};
                     throw;
                 }
@@ -204,7 +204,7 @@ public:
             auto* tip=chain.ActiveChain().Tip();
             if (!tip || tip->GetBlockHash()!=block.hashPrevBlock) return Submission::stale;
         }
-        auto proof=job.seed?tao::experimental::RandomXHeaderHashV2(block,*job.seed):block.GetPoWHash();
+        auto proof=job.seed?xnuva::pow::RandomXHeaderHashV2(block,*job.seed):block.GetPoWHash();
         if (!CheckProofOfWork(proof,block.nBits,chain.GetConsensus()))
             throw std::runtime_error("local proof mismatch");
         if (stop.stop_requested() || !MiningReady(context)) return Submission::stale;

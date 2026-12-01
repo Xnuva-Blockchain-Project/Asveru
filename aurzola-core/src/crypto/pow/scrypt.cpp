@@ -3,7 +3,7 @@
 // SHA-256 plumbing uses Bitcoin Core's internal CSHA256.
 // UNTESTED / DO NOT RELEASE.
 
-#include <tao/crypto/scrypt.h>
+#include <crypto/pow/scrypt.h>
 
 #include <crypto/sha256.h>
 

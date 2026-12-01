@@ -1,7 +1,7 @@
-// TaoX experimental adapter around the pinned shared RandomX V2 foundation.
-// No consensus activation, miner or production network code calls this module.
+// Adapter around the pinned shared XNUVA RandomX V2 foundation.
+// Chain-specific activation and mining policy are external.
 // The shared engine returns RAW bytes: preserve them without endianness reversal.
-#include <tao/crypto/randomx.h>
+#include <crypto/pow/randomx.h>
 
 #include <primitives/block.h>
 #include <streams.h>
