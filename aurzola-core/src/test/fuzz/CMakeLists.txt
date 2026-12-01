@@ -144,9 +144,9 @@ target_link_libraries(fuzz
   core_interface
   fuzzer_interface
   test_fuzz
-  bitcoin_cli
-  bitcoin_common
-  bitcoin_util
+  xnuva_core_cli
+  xnuva_core_common
+  xnuva_core_util
   minisketch
   leveldb
   univalue

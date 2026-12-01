@@ -44,27 +44,27 @@ add_custom_target(generate_build_info
   COMMENT "Generating bitcoin-build-info.h"
   VERBATIM
 )
-add_library(bitcoin_clientversion STATIC
+add_library(xnuva_core_clientversion STATIC
   clientversion.cpp
 )
-add_library(xnuva::core_clientversion ALIAS bitcoin_clientversion)
-target_link_libraries(bitcoin_clientversion
+add_library(xnuva::core_clientversion ALIAS xnuva_core_clientversion)
+add_library(bitcoin_clientversion ALIAS xnuva_core_clientversion)
+set_target_properties(xnuva_core_clientversion PROPERTIES OUTPUT_NAME bitcoin_clientversion)
+target_link_libraries(xnuva_core_clientversion
   PRIVATE
     core_interface
 )
-add_dependencies(bitcoin_clientversion generate_build_info)
+add_dependencies(xnuva_core_clientversion generate_build_info)
 
 add_subdirectory(crypto)
 add_subdirectory(util)
-# Profundus neutral internal interface; legacy target names remain build-compatible.
-add_library(xnuva::core_crypto ALIAS bitcoin_crypto)
-add_library(xnuva::core_util ALIAS bitcoin_util)
+# Generic crypto and util targets are declared in their own subdirectories.
 include(${PROJECT_SOURCE_DIR}/cmake/XnuvaModulePins.cmake)
 if(ENABLE_IPC)
   add_subdirectory(ipc)
 endif()
 
-add_library(bitcoin_consensus STATIC EXCLUDE_FROM_ALL
+add_library(xnuva_core_consensus STATIC EXCLUDE_FROM_ALL
   arith_uint256.cpp
   consensus/merkle.cpp
   consensus/tx_check.cpp
@@ -78,8 +78,10 @@ add_library(bitcoin_consensus STATIC EXCLUDE_FROM_ALL
   script/script_error.cpp
   uint256.cpp
 )
-add_library(xnuva::core_consensus ALIAS bitcoin_consensus)
-target_link_libraries(bitcoin_consensus
+add_library(xnuva::core_consensus ALIAS xnuva_core_consensus)
+add_library(bitcoin_consensus ALIAS xnuva_core_consensus)
+set_target_properties(xnuva_core_consensus PROPERTIES OUTPUT_NAME bitcoin_consensus)
+target_link_libraries(xnuva_core_consensus
   PRIVATE
     core_interface
     xnuva::core_crypto
@@ -112,7 +114,7 @@ if(TAO_ENABLE_RANDOMX)
   add_library(xnuva::randomx_adapter ALIAS tao_randomx)
   target_link_libraries(tao_randomx PRIVATE
     core_interface
-    bitcoin_consensus
+    xnuva_core_consensus
     xnuva::randomx_foundation
   )
 
@@ -122,7 +124,7 @@ if(TAO_ENABLE_RANDOMX)
   )
   target_link_libraries(tao-randomx-wrong-seed-test PRIVATE
     core_interface
-    bitcoin_consensus
+    xnuva_core_consensus
     tao_randomx
     xnuva::randomx_foundation
   )
@@ -132,7 +134,7 @@ if(TAO_ENABLE_RANDOMX)
   )
   target_link_libraries(tao-randomx-selftest PRIVATE
     core_interface
-    bitcoin_consensus
+    xnuva_core_consensus
     tao_randomx
     xnuva::randomx_foundation
   )
@@ -144,8 +146,8 @@ if(WITH_ZMQ)
 endif()
 
 # Home for common functionality shared by different executables and libraries.
-# Similar to `bitcoin_util` library, but higher-level.
-add_library(bitcoin_common STATIC EXCLUDE_FROM_ALL
+# Similar to `xnuva_core_util` library, but higher-level.
+add_library(xnuva_core_common STATIC EXCLUDE_FROM_ALL
   addresstype.cpp
   base58.cpp
   bech32.cpp
@@ -197,12 +199,14 @@ add_library(bitcoin_common STATIC EXCLUDE_FROM_ALL
   script/signingprovider.cpp
   script/solver.cpp
 )
-add_library(xnuva::core_common ALIAS bitcoin_common)
-target_link_libraries(bitcoin_common
+add_library(xnuva::core_common ALIAS xnuva_core_common)
+add_library(bitcoin_common ALIAS xnuva_core_common)
+set_target_properties(xnuva_core_common PROPERTIES OUTPUT_NAME bitcoin_common)
+target_link_libraries(xnuva_core_common
   PRIVATE
     core_interface
-    bitcoin_consensus
-    bitcoin_util
+    xnuva_core_consensus
+    xnuva_core_util
     univalue
     secp256k1
     Boost::headers
@@ -225,9 +229,9 @@ if(ENABLE_WALLET)
     add_windows_application_manifest(bitcoin-wallet)
     target_link_libraries(bitcoin-wallet
       core_interface
-      bitcoin_wallet
-      bitcoin_common
-      bitcoin_util
+      xnuva_core_wallet
+      xnuva_core_common
+      xnuva_core_util
       Boost::headers
     )
     install_binary_component(bitcoin-wallet HAS_MANPAGE)
@@ -236,7 +240,7 @@ endif()
 
 
 # P2P and RPC server functionality used by `bitcoind` and `bitcoin-qt` executables.
-add_library(bitcoin_node STATIC EXCLUDE_FROM_ALL
+add_library(xnuva_core_node STATIC EXCLUDE_FROM_ALL
   addrdb.cpp
   addrman.cpp
   banman.cpp
@@ -332,15 +336,17 @@ add_library(bitcoin_node STATIC EXCLUDE_FROM_ALL
   validation.cpp
   validationinterface.cpp
   versionbits.cpp
-  $<$<TARGET_EXISTS:bitcoin_wallet>:wallet/init.cpp>
-  $<$<NOT:$<TARGET_EXISTS:bitcoin_wallet>>:dummywallet.cpp>
+  $<$<TARGET_EXISTS:xnuva_core_wallet>:wallet/init.cpp>
+  $<$<NOT:$<TARGET_EXISTS:xnuva_core_wallet>>:dummywallet.cpp>
 )
-add_library(xnuva::core_node ALIAS bitcoin_node)
-target_link_libraries(bitcoin_node
+add_library(xnuva::core_node ALIAS xnuva_core_node)
+add_library(bitcoin_node ALIAS xnuva_core_node)
+set_target_properties(xnuva_core_node PROPERTIES OUTPUT_NAME bitcoin_node)
+target_link_libraries(xnuva_core_node
   PRIVATE
     core_interface
-    bitcoin_common
-    bitcoin_util
+    xnuva_core_common
+    xnuva_core_util
     $<TARGET_NAME_IF_EXISTS:bitcoin_zmq>
     leveldb
     minisketch
@@ -364,12 +370,12 @@ FetchContent_Declare(aurzola_shared_resilience
   GIT_SHALLOW FALSE
   SOURCE_SUBDIR phoenix-header-only)
 FetchContent_MakeAvailable(aurzola_shared_resilience)
-target_include_directories(bitcoin_node PRIVATE "${aurzola_shared_resilience_SOURCE_DIR}/include")
+target_include_directories(xnuva_core_node PRIVATE "${aurzola_shared_resilience_SOURCE_DIR}/include")
 
 # RandomX must be linked into the actual node, not just
 # the standalone cryptographic self-test.
 if(TAO_ENABLE_RANDOMX)
-  target_link_libraries(bitcoin_node
+  target_link_libraries(xnuva_core_node
     PRIVATE
       xnuva::randomx_adapter
   )
@@ -390,14 +396,14 @@ if(AURZOLA_NATIVE_CPU_MINING)
     GIT_TAG ${XNUVA_MINING_REVISION}
     GIT_SHALLOW FALSE)
   FetchContent_MakeAvailable(aurzola_shared_mining)
-  target_sources(bitcoin_node PRIVATE node/cpu_mining.cpp)
-  target_link_libraries(bitcoin_node PRIVATE xnuva::mining)
+  target_sources(xnuva_core_node PRIVATE node/cpu_mining.cpp)
+  target_link_libraries(xnuva_core_node PRIVATE xnuva::mining)
 endif()
 
 if(WITH_EMBEDDED_ASMAP)
-  target_compile_definitions(bitcoin_node PRIVATE ENABLE_EMBEDDED_ASMAP=1)
+  target_compile_definitions(xnuva_core_node PRIVATE ENABLE_EMBEDDED_ASMAP=1)
   include(TargetDataSources)
-  target_raw_data_sources(bitcoin_node NAMESPACE node::data
+  target_raw_data_sources(xnuva_core_node NAMESPACE node::data
     node/data/ip_asn.dat
   )
 endif()
@@ -407,7 +413,7 @@ if(BUILD_BITCOIN_BIN)
   add_executable(bitcoin bitcoin.cpp)
   add_windows_resources(bitcoin bitcoin-res.rc)
   add_windows_application_manifest(bitcoin)
-  target_link_libraries(bitcoin core_interface bitcoin_common bitcoin_util)
+  target_link_libraries(bitcoin core_interface xnuva_core_common xnuva_core_util)
   install_binary_component(bitcoin HAS_MANPAGE)
 endif()
 
@@ -421,8 +427,8 @@ if(BUILD_DAEMON)
   add_windows_application_manifest(bitcoind)
   target_link_libraries(bitcoind
     core_interface
-    bitcoin_node
-    $<TARGET_NAME_IF_EXISTS:bitcoin_wallet>
+    xnuva_core_node
+    $<TARGET_NAME_IF_EXISTS:xnuva_core_wallet>
   )
   install_binary_component(bitcoind HAS_MANPAGE)
 endif()
@@ -433,20 +439,22 @@ if(ENABLE_IPC AND BUILD_DAEMON)
   )
   target_link_libraries(bitcoin-node
     core_interface
-    bitcoin_node
+    xnuva_core_node
     bitcoin_ipc
-    $<TARGET_NAME_IF_EXISTS:bitcoin_wallet>
+    $<TARGET_NAME_IF_EXISTS:xnuva_core_wallet>
   )
   install_binary_component(bitcoin-node INTERNAL)
 endif()
 
 
-add_library(bitcoin_cli STATIC EXCLUDE_FROM_ALL
+add_library(xnuva_core_cli STATIC EXCLUDE_FROM_ALL
   compat/stdin.cpp
   rpc/client.cpp
 )
-add_library(xnuva::core_cli ALIAS bitcoin_cli)
-target_link_libraries(bitcoin_cli
+add_library(xnuva::core_cli ALIAS xnuva_core_cli)
+add_library(bitcoin_cli ALIAS xnuva_core_cli)
+set_target_properties(xnuva_core_cli PROPERTIES OUTPUT_NAME bitcoin_cli)
+target_link_libraries(xnuva_core_cli
   PUBLIC
     core_interface
     univalue
@@ -460,9 +468,9 @@ if(BUILD_CLI)
   add_windows_application_manifest(bitcoin-cli)
   target_link_libraries(bitcoin-cli
     core_interface
-    bitcoin_cli
-    bitcoin_common
-    bitcoin_util
+    xnuva_core_cli
+    xnuva_core_common
+    xnuva_core_util
     libevent::core
     libevent::extra
   )
@@ -476,8 +484,8 @@ if(BUILD_TX)
   add_windows_application_manifest(bitcoin-tx)
   target_link_libraries(bitcoin-tx
     core_interface
-    bitcoin_common
-    bitcoin_util
+    xnuva_core_common
+    xnuva_core_util
     univalue
   )
   install_binary_component(bitcoin-tx HAS_MANPAGE)
@@ -490,8 +498,8 @@ if(BUILD_UTIL)
   add_windows_application_manifest(bitcoin-util)
   target_link_libraries(bitcoin-util
     core_interface
-    bitcoin_common
-    bitcoin_util
+    xnuva_core_common
+    xnuva_core_util
   )
   install_binary_component(bitcoin-util HAS_MANPAGE)
 endif()
@@ -545,7 +553,7 @@ if(BUILD_DAEMON)
 
   target_link_libraries(taox-headerssync-regression
     core_interface
-    bitcoin_node
-    $<TARGET_NAME_IF_EXISTS:bitcoin_wallet>
+    xnuva_core_node
+    $<TARGET_NAME_IF_EXISTS:xnuva_core_wallet>
   )
 endif()

@@ -3,7 +3,7 @@
 # file COPYING or https://opensource.org/license/mit/.
 
 # Wallet functionality used by bitcoind and bitcoin-wallet executables.
-add_library(bitcoin_wallet STATIC EXCLUDE_FROM_ALL
+add_library(xnuva_core_wallet STATIC EXCLUDE_FROM_ALL
   coincontrol.cpp
   coinselection.cpp
   context.cpp
@@ -34,11 +34,13 @@ add_library(bitcoin_wallet STATIC EXCLUDE_FROM_ALL
   walletdb.cpp
   walletutil.cpp
 )
-add_library(xnuva::core_wallet ALIAS bitcoin_wallet)
-target_link_libraries(bitcoin_wallet
+add_library(xnuva::core_wallet ALIAS xnuva_core_wallet)
+add_library(bitcoin_wallet ALIAS xnuva_core_wallet)
+set_target_properties(xnuva_core_wallet PROPERTIES OUTPUT_NAME bitcoin_wallet)
+target_link_libraries(xnuva_core_wallet
   PRIVATE
     core_interface
-    bitcoin_common
+    xnuva_core_common
     SQLite3::SQLite3
     univalue
     Boost::headers

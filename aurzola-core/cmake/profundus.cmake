@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Included from aurzola-core/src after bitcoin_node and bitcoin_wallet exist.
+# Included from aurzola-core/src after xnuva_core_node and xnuva_core_wallet exist.
 # Reuse core secp256k1, never add another copy or override its test options.
 find_package(OpenSSL 3.5 REQUIRED COMPONENTS Crypto)
 set(profundus_modules "${PROJECT_SOURCE_DIR}/../programme/modules")
@@ -14,13 +14,13 @@ profundus_library(profundus_pq_provider profundus-pq-provider provider.cpp)
 profundus_library(profundus_protected_tx profundus-protected-tx protected_tx.cpp)
 profundus_library(profundus_validation profundus-validation validation.cpp)
 target_link_libraries(profundus_validation PUBLIC profundus_pq_provider profundus_protected_tx secp256k1)
-target_sources(bitcoin_node PRIVATE node/profundus_adapter.cpp)
-target_link_libraries(bitcoin_node PRIVATE profundus_validation)
-target_compile_definitions(bitcoin_node PRIVATE AURZOLA_ENABLE_QUANTUMSHIELD=1)
+target_sources(xnuva_core_node PRIVATE node/profundus_adapter.cpp)
+target_link_libraries(xnuva_core_node PRIVATE profundus_validation)
+target_compile_definitions(xnuva_core_node PRIVATE AURZOLA_ENABLE_QUANTUMSHIELD=1)
 if(ENABLE_WALLET)
   profundus_library(profundus_wallet_keys profundus-wallet-keys wallet_keys.cpp)
   target_link_libraries(profundus_wallet_keys PUBLIC profundus_validation)
-  target_link_libraries(bitcoin_wallet PRIVATE profundus_wallet_keys)
+  target_link_libraries(xnuva_core_wallet PRIVATE profundus_wallet_keys)
 endif()
 
 if(BUILD_TESTS)
