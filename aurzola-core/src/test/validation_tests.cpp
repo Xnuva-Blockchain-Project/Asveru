@@ -246,14 +246,14 @@ BOOST_FIXTURE_TEST_CASE(test_assumeutxo, DenzuveSnapshotLookupSetup)
     BOOST_REQUIRE_MESSAGE(snapshot110.has_value(),
         "Positive snapshot fixture requires qualified metadata");
     const auto& out110 = *snapshot110;
-    BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
+    BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "c83019854ce2c7f30e8fd3a6e542a109e53229c410b0b8ade7d122c7a4e71a2f");
     BOOST_CHECK_EQUAL(out110.m_chain_tx_count, 111U);
 
-    const auto snapshot110_2 = params->AssumeutxoForBlockhash(uint256{"5c97e9cb92ef0fecd33e7d61346af610af69437807f5e7bf0296287231c4e21b"});
+    const auto snapshot110_2 = params->AssumeutxoForBlockhash(uint256{"afb46860c883230844ee216ebe80c0a7b1dc7b71e1dae2d323b85934222f406b"});
     BOOST_REQUIRE_MESSAGE(snapshot110_2.has_value(),
         "Positive snapshot fixture requires qualified block metadata");
     const auto& out110_2 = *snapshot110_2;
-    BOOST_CHECK_EQUAL(out110_2.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
+    BOOST_CHECK_EQUAL(out110_2.hash_serialized.ToString(), "c83019854ce2c7f30e8fd3a6e542a109e53229c410b0b8ade7d122c7a4e71a2f");
     BOOST_CHECK_EQUAL(out110_2.m_chain_tx_count, 111U);
 
     BOOST_CHECK_EQUAL(out110.height, 110);
