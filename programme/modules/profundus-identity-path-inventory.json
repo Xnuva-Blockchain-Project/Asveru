@@ -1,0 +1,1092 @@
+{
+  "schema": 1,
+  "checkpoint": "PRF-B initial path audit",
+  "baseline": "2bb1815eb17e068efb348d3a6d2cf3aa15c66b68",
+  "scope": "tracked blobs under aurzola-core/ only",
+  "method": "case-insensitive path match: bitcoin|europa|tao; no content scanning or rename authorization",
+  "core_blob_count": 2975,
+  "flagged_path_count": 215,
+  "limitations": [
+    "Path matches are triage, not evidence of incorrect branding.",
+    "Classification hints are provisional, not approvals; inspect actual contents and references.",
+    "No content audit, generated files, gitlinks or other root directories included.",
+    "Preserve license notices and protocol, wallet and monetary semantics."
+  ],
+  "entries": [
+    {
+      "path": "aurzola-core/cmake/bitcoin-build-config.h.in",
+      "blob_sha": "d94a87850a6251d35289e8306bf55431b5720aae",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/bash/bitcoin-cli.bash",
+      "blob_sha": "ff34ad9ff6e29bede414ac47692c45ba11592431",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/bash/bitcoin-tx.bash",
+      "blob_sha": "28359bfdf04a0ac1b14da850aa8b1b2cd18d48ea",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/bash/bitcoind.bash",
+      "blob_sha": "78e4d4e5ec0491fc85b8150bee4b15440a1bd116",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/fish/bitcoin-cli.fish",
+      "blob_sha": "2f034c475c1d3af0a75a2854fed4eff6bfa7298f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/fish/bitcoin-qt.fish",
+      "blob_sha": "15a355ae88f5db085ef93ffe6382168cbec889be",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/fish/bitcoin-tx.fish",
+      "blob_sha": "0ff262b948e49ac747d9326451162ac50bf1de8e",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/fish/bitcoin-util.fish",
+      "blob_sha": "0650bf2cb6d3b58a76606f2c87ba47f5972f9cbe",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/fish/bitcoin-wallet.fish",
+      "blob_sha": "82d8277c9b4f5721b7e139f53186f7cf470579cf",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/completions/fish/bitcoind.fish",
+      "blob_sha": "fa245ae17f47036837c9202b49fa046b85055ce6",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/bitcoin-tidy/CMakeLists.txt",
+      "blob_sha": "a7422a2807eed838b94a9ac8211209297c0d9bb2",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/bitcoin-tidy/README.md",
+      "blob_sha": "c15e07c4ede54485133eaac2bf64957552bcc132",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/bitcoin-tidy/bitcoin-tidy.cpp",
+      "blob_sha": "bf79f387ecd0596bf81a9be7a56a27fca21b70ea",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/bitcoin-tidy/example_nontrivial-threadlocal.cpp",
+      "blob_sha": "2b74df5d0e8386b30c517c7b1e1b3bf074cde1ac",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/bitcoin-tidy/nontrivial-threadlocal.cpp",
+      "blob_sha": "d2bc78a31b27c9589deed933290280729145ad54",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/bitcoin-tidy/nontrivial-threadlocal.h",
+      "blob_sha": "c853073467bd014175574c7cef359522d2c75c2a",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/gen-bitcoin-conf.sh",
+      "blob_sha": "056182524b6f8b0da7d0c9edac3812a12fc4b620",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/devtools/iwyu/bitcoin.core.imp",
+      "blob_sha": "960cb05d85a14664cf5a3484aecd53d092934a10",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/contrib/init/bitcoind.conf",
+      "blob_sha": "dde1bd0c4d16b7eede11a741b72777a47e0962c7",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/init/bitcoind.init",
+      "blob_sha": "19e1f76d094ce4a17f883fca9bd2b8d12d0f6e8c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/init/bitcoind.openrc",
+      "blob_sha": "013a1a607027cd715043b7f13fe5580e044adb18",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/init/bitcoind.openrcconf",
+      "blob_sha": "c8a22a08d92419a16f251d1c2b357ca371f68fe5",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/init/bitcoind.service",
+      "blob_sha": "1845208cbbddc1525915e738222f1e89bf0fae20",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/contrib/init/org.bitcoin.bitcoind.plist",
+      "blob_sha": "95b5342f1ef9dc9b9bb66538d0cc842d02951d62",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/doc/bitcoin-conf.md",
+      "blob_sha": "daa7fcba000351f98093ece50eb71b243c236aca",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/doc/bitcoin_logo_doxygen.png",
+      "blob_sha": "258be86edee2372033763742c513309761248f1b",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/doc/man/bitcoin-cli.1",
+      "blob_sha": "dae0b320b2336b6b4fc4fc633fa82522024270fa",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/doc/man/bitcoin-qt.1",
+      "blob_sha": "938ba297f10ef8d9dafe5d62ff885c466fd3f119",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/doc/man/bitcoin-tx.1",
+      "blob_sha": "f96f552cf169757a78f2350473924530e9d21e67",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/doc/man/bitcoin-util.1",
+      "blob_sha": "7fc19338095c8206dce5e7d6bd24f069080a9e5b",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/doc/man/bitcoin-wallet.1",
+      "blob_sha": "b3819bfd00f2b7b29449a42b7ad33505e7ce1c93",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/doc/man/bitcoin.1",
+      "blob_sha": "b2c4f48792475d5c8f3146f54524983ed47a8b26",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/doc/man/bitcoind.1",
+      "blob_sha": "d5c9dcc9be4c33f301165fcfc6b32a6d8b9be7d3",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/libbitcoinkernel.pc.in",
+      "blob_sha": "df73448a3a34a5fb7f7c376cc50e3402b41dc261",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/share/examples/bitcoin.conf",
+      "blob_sha": "6a128dbecdac833e98039084c589d639c01daade",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin.ico",
+      "blob_sha": "f5480f41616a81cc3b65d0625f4f5e6f01a2f861",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin128.png",
+      "blob_sha": "55039b1c920d2c73de7384ece75f0a7b3d147676",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin128.xpm",
+      "blob_sha": "d8e41e9ea4413d5e19c4c671efce359c236f419f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin16.png",
+      "blob_sha": "5537479095c62d1fd4ab69ea7cf90b6596dacd39",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin16.xpm",
+      "blob_sha": "40a0624ac72a6a0dccbbebad7c5653756b5c1d4f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin256.png",
+      "blob_sha": "1d42116ef1199d86749d17f1740121a659262f4a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin256.xpm",
+      "blob_sha": "87bb35cdadd6b5eddd394ec277b4d5713f38f7a0",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin32.png",
+      "blob_sha": "367abfcc8e0f48779b51a99d03f3389f216c6c8c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin32.xpm",
+      "blob_sha": "bffedd4c68e6eee48bbe7aa2acfb01e442ac10be",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin64.png",
+      "blob_sha": "08c676ae4afe56ca8baf2a517ef3b598e82a79f3",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/share/pixmaps/bitcoin64.xpm",
+      "blob_sha": "851829d41c5ed5acc881967a2980c85f1b0f3ddb",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/bench/bench_bitcoin.cpp",
+      "blob_sha": "987523a128b572d40b9ef95f3ed964b754f6af56",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-chainstate.cpp",
+      "blob_sha": "ae215c198eda1561e1ab97e287bfa4235d11860a",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-cli-res.rc",
+      "blob_sha": "edce63214697444456aa8433e8ae0093867ddb46",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-cli.cpp",
+      "blob_sha": "ccc2f977f14363190f3fb8121e18481279007be2",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-res.rc",
+      "blob_sha": "22311f1cc1a7fa257c9f842fc8f4aea783b12e89",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-tx-res.rc",
+      "blob_sha": "026b84949b23891400b8b33df719743c496ab8c7",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-tx.cpp",
+      "blob_sha": "5ad338a6efa8f0c0491242deae64c28e3bec9da4",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-util-res.rc",
+      "blob_sha": "b853bbd1c1708efb4fae7693f61384db720f10bc",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-util.cpp",
+      "blob_sha": "e396e7ab4637ea28093865fe37ee66a77f6a4888",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-wallet-res.rc",
+      "blob_sha": "85d15aa88f48e2f2cbfa1cbb3a02a94441629147",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin-wallet.cpp",
+      "blob_sha": "af8e922029854bb98687a511d6e96e171124a471",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoin.cpp",
+      "blob_sha": "7bacabb3eb2ddd4cc4572fccb35298c041bb2dca",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoind-res.rc",
+      "blob_sha": "147cdf858335bd78e841cbcc87c466d2bfeddddb",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/bitcoind.cpp",
+      "blob_sha": "74b5527a7887212bb1364722cbb0f26a04fcba37",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/init/bitcoin-gui.cpp",
+      "blob_sha": "ca3077b9bb2b05e5009149e1768aadbdc0bff988",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/init/bitcoin-node.cpp",
+      "blob_sha": "e42521938a625eac0033b1edce0846f530548046",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/init/bitcoin-qt.cpp",
+      "blob_sha": "840c6b5a55264cafa28c066529ebeea77b66ce5d",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/init/bitcoin-wallet.cpp",
+      "blob_sha": "f10f4629a7a4a7d4ab13ed68c4a87a2655a68dc6",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/init/bitcoind.cpp",
+      "blob_sha": "e3a106728479e9ff67f86e76db5bec34ed8313e1",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/ipc/libmultiprocess/.github/workflows/bitcoin-core-ci.yml",
+      "blob_sha": "e6ac83f0bd45b72789fa14b0d53a011c5e1ff59c",
+      "review_hint": "D: vendored dependency/provenance review; no routine rename"
+    },
+    {
+      "path": "aurzola-core/src/ipc/libmultiprocess/ci/scripts/bitcoin_core_ci.sh",
+      "blob_sha": "7f3c5cbd4b975b771584679b73a6e0cf4f59121c",
+      "review_hint": "D: vendored dependency/provenance review; no routine rename"
+    },
+    {
+      "path": "aurzola-core/src/kernel/bitcoinkernel.cpp",
+      "blob_sha": "09b4853fa91e6d956ef73e64f498af215785eb8b",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/kernel/bitcoinkernel.h",
+      "blob_sha": "00bab4a0f9d28ba0cef0a48fe005dbaa6b066f39",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/kernel/bitcoinkernel_wrapper.h",
+      "blob_sha": "064d0dd14b9d508183abb2db0e3dc3e6ad735c39",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoin.cpp",
+      "blob_sha": "4f26c074c40e9b2185dc4e03fba3d16adfab7cb2",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoin.h",
+      "blob_sha": "abc478bd456e4fba0457c139b6dcc6fa39b2aa92",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoin.qrc",
+      "blob_sha": "1c62ea68f8bce85022874f249d915dba8717b00e",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoin_locale.qrc",
+      "blob_sha": "93ee62b698634d4426469eb5da2d2730813e5603",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoinaddressvalidator.cpp",
+      "blob_sha": "fa9ba7b52797ef9dbc68e542368b33b073fd325f",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoinaddressvalidator.h",
+      "blob_sha": "36130dc37633e7778496641048c326b915195bd6",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoinamountfield.cpp",
+      "blob_sha": "78ed34c1b4c0470bfb62ef054c4287ca3744dc09",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoinamountfield.h",
+      "blob_sha": "68b0a92e85c101616771e4b47560682d073a4ff2",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoingui.cpp",
+      "blob_sha": "96bdcfac7747fbfcfbb86f76f8bc626f343a21fd",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoingui.h",
+      "blob_sha": "dcf5ec285700c6d85cceb82c97929a25590e3ad4",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoinstrings.cpp",
+      "blob_sha": "e538bc29824706b2df89c599f05e3d1feac99a8a",
+      "review_hint": "A/B/C: inspect usage, build references and compatibility before deciding"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoinunits.cpp",
+      "blob_sha": "26d6aa47ada91cd2a81e2367b1e34be1fcd1b6be",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/qt/bitcoinunits.h",
+      "blob_sha": "747c833e5f7773f4bfd29d8716df8b7937ae33c1",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_am.ts",
+      "blob_sha": "657ffa90121a5c681ceb9e433ef32406b0235e18",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ar.ts",
+      "blob_sha": "0263c20524406c6e5876302c21262ed149065e1f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ast_ES.ts",
+      "blob_sha": "29cd3a194964603055e9bbbabad47c12b9385fd4",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_az.ts",
+      "blob_sha": "3479cb3b96f088c0e5a15fdffd01b037525529f2",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_az@latin.ts",
+      "blob_sha": "5af28bb1a71fe0a16efc8482f76a18ac375391f9",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_be.ts",
+      "blob_sha": "6f006ce1e6645d9797650bc971483289f84b3b33",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_bg.ts",
+      "blob_sha": "46e540d4f9295cfddd9774099e2f263d0ef7c284",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_bn.ts",
+      "blob_sha": "7604996310b573f642b521d83ab7c9b99fceaf91",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_br.ts",
+      "blob_sha": "bcecaf014056652a17fc98063f7900f5d7556b9e",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_bs.ts",
+      "blob_sha": "33a83c832c58e2d7b2415b62840fa0990dbe0f8d",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ca.ts",
+      "blob_sha": "49b382f719901423588478931fe815a0c6cdd7b0",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_cmn.ts",
+      "blob_sha": "52e3a1ce6f47a9cd6b4693d94afa4b03c225dc9e",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_cs.ts",
+      "blob_sha": "4c948699ad0e565bcea3931c407c2dd3cc65741c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_cy.ts",
+      "blob_sha": "69376040ec713382313dc5e441f57edec01a73df",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_da.ts",
+      "blob_sha": "ea91360b323e5058062c6daf2871a859dec6af6a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_de.ts",
+      "blob_sha": "94bf8a6de7746fa708f1325b31ba7516982db662",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_el.ts",
+      "blob_sha": "3a216b2ccd6d262e6856b148802312e590f3baa5",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_en.ts",
+      "blob_sha": "ba3d54bf8ecfac7233999838e557f04ac6971d0a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_en.xlf",
+      "blob_sha": "4a67456fb7a2026d0f8fd35685c3358330250a82",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_eo.ts",
+      "blob_sha": "98ff923e07bf580338effbb304783c4e624cdd64",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_es.ts",
+      "blob_sha": "58013978a736c2873476e8752f1292d4268a5678",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_et.ts",
+      "blob_sha": "12d7e2e15340a6d2e64abdc6f6c02fdbc92a9477",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_eu.ts",
+      "blob_sha": "4aa74a91aa22278bb09c6f95fe789251c6727e14",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_fa.ts",
+      "blob_sha": "5004cd13ef3e0e8c1dd9c75bf82c7990c9cb00a2",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_fi.ts",
+      "blob_sha": "81d22ccb6a54766cd6969e454b0c92a77f2a3417",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_fil.ts",
+      "blob_sha": "b73abc6cd3cace38c1dd10cd37dd78bf9f293924",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_fo.ts",
+      "blob_sha": "400ddd12e591a26e840807a84c2624615e336f4a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_fr.ts",
+      "blob_sha": "2c081ddd2a6a5f1af516d7e4b30a98553d4460f0",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ga.ts",
+      "blob_sha": "c52083a3009a60e93bc0d6053bb7d6a668ee03ac",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ga_IE.ts",
+      "blob_sha": "4f7d95fc42a4bb0fe4ea32a493e040cf9f5ebc9e",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_gl.ts",
+      "blob_sha": "2b9774380fe84af81067e266d42f470b00ad6c5b",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_gl_ES.ts",
+      "blob_sha": "c578502e4d065d52d8928576039456b5f250562c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_gu.ts",
+      "blob_sha": "32b2be5c04ee083fffd2874d4a37f490db1d6bf5",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_hak.ts",
+      "blob_sha": "35a73cd1cfb6ddc153163e73b67734479c31187f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_he.ts",
+      "blob_sha": "9ef1c225698510409902557c65046c8a341a5b7f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_hi.ts",
+      "blob_sha": "42b8454a82af7f2e2a94f751cbbea39d24e2cafe",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_hr.ts",
+      "blob_sha": "e63769ae006acff38295f17940cb39d6be3b6573",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_hu.ts",
+      "blob_sha": "9b7e647d46afd733fc90560f5f08d6a11b7a28f9",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_id.ts",
+      "blob_sha": "f8e0864c27f4de53194815ca687dd21884690f5c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_is.ts",
+      "blob_sha": "312b81225ec72d88c8286cc2f015ec03ab5593fe",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_it.ts",
+      "blob_sha": "d161cf116be38c79a56eb99d115c0379b50a1f66",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ja.ts",
+      "blob_sha": "8855eb24baec30c5a4fef3bd883a0fe7d6fa0030",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ka.ts",
+      "blob_sha": "a0dceb8317df28757ced2c763f82d7354095071b",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_kk.ts",
+      "blob_sha": "8f77d87d37538265120af1bfd81fd5b80ff2d41d",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_kk@latin.ts",
+      "blob_sha": "37ec0e9cedea065800c22f55af7251d6274d83e2",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_km.ts",
+      "blob_sha": "b6d7416b5435abd7bb116b2d4d0ea109a0dd0353",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_kn.ts",
+      "blob_sha": "80f8ae5f98060ec20c6b20b99d769028d659f122",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ko.ts",
+      "blob_sha": "1642fa9d9b325529401b37af9b5a346712d51a71",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ku.ts",
+      "blob_sha": "b63e6af2f1171effac720d060438f4ce3d0d4036",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ku_IQ.ts",
+      "blob_sha": "da717d7024eb56fd7176b36b809490678324fead",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_lt.ts",
+      "blob_sha": "0c22093945bd44ca49045d1e0e701ea57e18140a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_lv.ts",
+      "blob_sha": "8e5f1857632f1126a76134181f1bd10027a89daa",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_mi.ts",
+      "blob_sha": "d5aaa47171269132b7933f4994af186f7b6f1ec2",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_mk.ts",
+      "blob_sha": "7a65ad9883b011ebffdb300bcee396cce42066ce",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ml.ts",
+      "blob_sha": "c95e305e39482e2ec0024035c14faf7ebd16ee78",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_mn.ts",
+      "blob_sha": "6da8d9e74fb2b07400b7722a62c2ae64c381b983",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ms.ts",
+      "blob_sha": "778d4111158d0b0cca153179af648d1e4dab9f4c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_mt.ts",
+      "blob_sha": "10ea1a5bb51678efd4503c4bdf0a872b81aae6fc",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_nb.ts",
+      "blob_sha": "4f171546064d7789deb98536868c0f1984fb9692",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ne.ts",
+      "blob_sha": "14455eff6d205d8f94206dadaf461bfd92b6a741",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_nl.ts",
+      "blob_sha": "4c42b4911104dc29ac6bda6501153d313dd91b0b",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_no.ts",
+      "blob_sha": "af814c9e536173037c61c2faf9016c8f4ec03b08",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_pam.ts",
+      "blob_sha": "c8253d8d0d1ea32d18d8da7180211ca3250cbdab",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_pl.ts",
+      "blob_sha": "a93e27e6fe7e266b7c0bcc77f1af890648becee6",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ps.ts",
+      "blob_sha": "953e1258507bffe2be959816c83042ece636ccdf",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_pt.ts",
+      "blob_sha": "26b841f0124b38f32e8b1d3929d5dee8f929587a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_pt_BR.ts",
+      "blob_sha": "17b5bc00f7cad433dc17674b644df4988a6b24b7",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ro.ts",
+      "blob_sha": "943d330a89811d163dfcb66fbd53b6a0550f58b8",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ru.ts",
+      "blob_sha": "38270c405037375b7b1722c1dea913d2519593fd",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_si.ts",
+      "blob_sha": "347690264e11e6ced9720529722a98525e4d4532",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sk.ts",
+      "blob_sha": "fb81da335ac819357da64fb519adcd164928d392",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sl.ts",
+      "blob_sha": "cbae7e8fc9f40a094347af8bfae4c315d3c4d9d0",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sm.ts",
+      "blob_sha": "a24d67c17e99a0f4520956a5e8f4bf728f569c89",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sq.ts",
+      "blob_sha": "3e0e575eec5d0f22d6f75c09201be256117c30f2",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sr.ts",
+      "blob_sha": "28ab8471c572c2fcbccc19007d0b70d0b4e1192c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sr@ijekavianlatin.ts",
+      "blob_sha": "eb651c36aeeb3f8e50ffb9919e7d1c181ae3b5a9",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sr@latin.ts",
+      "blob_sha": "fe35264710c597840cb3a41fd3460857224cb47e",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sv.ts",
+      "blob_sha": "ef5fc8521bee692cf84a79c514c7c69badf47a80",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_sw.ts",
+      "blob_sha": "b6b93ff515245896c0770b1939e4a71cb1e2baa8",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_szl.ts",
+      "blob_sha": "b241ad99ca7f3b92171008b410dc5edbedaef168",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ta.ts",
+      "blob_sha": "3c37d161d6dd6ac19855c6b0acee203790141dc5",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_te.ts",
+      "blob_sha": "2771631f4be4d3abb273a8cfb5f58980e7b6fa3a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_th.ts",
+      "blob_sha": "bc8c9dc14bbbc0e98299363b81797ae108f94333",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_tk.ts",
+      "blob_sha": "0532374b3bd95ceeac05dac5decc378c2f40a633",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_tl.ts",
+      "blob_sha": "3ecfa8007ef1092faa55475908232c61b0bdfb5e",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_tr.ts",
+      "blob_sha": "d408665b7e2c3f3f63dd6ee6b0439a7ba2406bd1",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_uk.ts",
+      "blob_sha": "9669f202175197a2a0fb53767f59108d6624d95a",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ur.ts",
+      "blob_sha": "3203f6b1b8a186e6f808673d6b1a388ade51f2e9",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_uz.ts",
+      "blob_sha": "a661ced4e3540793e17af0b05f4e27af94945abc",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_uz@Cyrl.ts",
+      "blob_sha": "79ce2e28d4204e5b291caf04d0c17110c986f14f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_uz@Latn.ts",
+      "blob_sha": "2d7782e9d7deb1b62c5ce653fd0e42d5efed6bf3",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_ve.ts",
+      "blob_sha": "0b44596559caf3af46a3d6d52dd0753d0e87607e",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_yi.ts",
+      "blob_sha": "476fd4474223da0ccf98c59e7a3c7effc5a33355",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_yo.ts",
+      "blob_sha": "85708581cee3c939f5fbf41ac8912c8e30838e6f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_yue.ts",
+      "blob_sha": "927a12dbbc069eb2faae4a7c5715845ae7d16fc2",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_zh-Hans.ts",
+      "blob_sha": "1241cbf1940655ad1d01f6d3b1709b544b252b81",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_zh-Hant.ts",
+      "blob_sha": "66e81db3ca0d34d8871898b1ca7025e79383eacd",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_zh.ts",
+      "blob_sha": "8f3199526139111f79a1bc60ffd05a3509ec3b40",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_zh_CN.ts",
+      "blob_sha": "d5255cff78dd91dca41516c141fb8a1693c44c8d",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_zh_HK.ts",
+      "blob_sha": "ace1756daab71201aeca30164ff3bb478ef699bf",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/locale/bitcoin_zh_TW.ts",
+      "blob_sha": "b2c3e1fe56c9cfc5098b3c4e7d37507b5ee05e2f",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/res/bitcoin-qt-res.rc",
+      "blob_sha": "a184b27c1e26bfcdfbf02a225c73acb3adfc2f2c",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/res/icons/bitcoin.icns",
+      "blob_sha": "54d02d34dd9f11a784acd7de8d7ef7ed44849505",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/res/icons/bitcoin.ico",
+      "blob_sha": "8f5045015d25ed0abb04e74a4b71251fdb67ff98",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/res/icons/bitcoin.png",
+      "blob_sha": "435621af23b440792cd26ccfc419379613d10586",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/res/icons/bitcoin_signet.ico",
+      "blob_sha": "fb9be5153b05851d74af13a717ec082d2abb2359",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/res/icons/bitcoin_testnet.ico",
+      "blob_sha": "909194ecd2e10985bbca35c3cd26fd1adb4730b8",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/qt/res/src/bitcoin.svg",
+      "blob_sha": "14cf0c5e115f239e535b06043966db7d5a4761cd",
+      "review_hint": "B/C: currency-facing resource or external integration; check consumers and legacy aliases"
+    },
+    {
+      "path": "aurzola-core/src/secp256k1/src/wycheproof/ecdsa_secp256k1_sha256_bitcoin_test.h",
+      "blob_sha": "556c235689d1964d95f67e93ccd238f972d6b2e5",
+      "review_hint": "D: vendored dependency/provenance review; no routine rename"
+    },
+    {
+      "path": "aurzola-core/src/secp256k1/src/wycheproof/ecdsa_secp256k1_sha256_bitcoin_test.json",
+      "blob_sha": "add468f59a42cf5444343f3b6ca87162afae130e",
+      "review_hint": "D: vendored dependency/provenance review; no routine rename"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_algorithm.h",
+      "blob_sha": "beaa1112bd4db487bd0ba4266f8edd3bfb010bd6",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_batch_validation.h",
+      "blob_sha": "ced0c6d2406c7b5db755fe06504ac2c5c2461c89",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_bridge_experimental.h",
+      "blob_sha": "018d5715a56ddaee388508ce7a60fb0e832f853c",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_contextual_hash.h",
+      "blob_sha": "46723f45238ffbf6ac7ff98ccc5efe636171d825",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_hash_dispatch.h",
+      "blob_sha": "cc384d475e242f00d54f0b1ccb3e9eb4b04ff557",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_seed_resolver_experimental.h",
+      "blob_sha": "8826bc1147b4802ac1de96ddcdc834312b04c555",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_seed_tracker.h",
+      "blob_sha": "51bc81457358d7ae4557db20404ffcd9c89c6573",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/consensus/pow_transition_policy_experimental.h",
+      "blob_sha": "9cae2f96a89127c1b88aaacb7856403a11898729",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/crypto/randomx.cpp",
+      "blob_sha": "525eeaaa22c094a631f508d53eb7d432f5003d7f",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/crypto/randomx.h",
+      "blob_sha": "f3734fb8d9470fb24317469224763dec462de4c0",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/crypto/randomx_selftest.cpp",
+      "blob_sha": "ad7ed72e22bb7fa5d64fd06e46f4ec0da5264e2d",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/crypto/randomx_wrong_seed_test.cpp",
+      "blob_sha": "4dd6364caa5df939c535358a656dbad62c91807a",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/crypto/scrypt.cpp",
+      "blob_sha": "99f0b7fb7fa2bb41c1fc7bc2bd808348d128133a",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/crypto/scrypt.h",
+      "blob_sha": "9d55b248ed18bb5eb7fb97c906245bfbe5822753",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/subsidy.cpp",
+      "blob_sha": "a00ac435490f328bc244ca07dcaa1fd493982425",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/tao/subsidy.h",
+      "blob_sha": "e6e90e07154964bd251a98726f6253a37f1577d0",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/test/taox_headerssync_regression.cpp",
+      "blob_sha": "f9d00aa34c1c5536b2bb33fc769a1a0a71bcc0fd",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/src/test/taox_regression_translation.cpp",
+      "blob_sha": "4fd61f5a2e3f9d2f640e49cb50bffb93d731bfd5",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/test/functional/data/util/bitcoin-util-test.json",
+      "blob_sha": "896decc4e3ef31d74ab5cd9be341aa6de09ef701",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/test/functional/interface_bitcoin_cli.py",
+      "blob_sha": "51fa24dae9e198b2758084c0851f84992942221b",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/test/functional/tool_bitcoin.py",
+      "blob_sha": "5ff51269db77f349d14fe1adeef627308292a96e",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    },
+    {
+      "path": "aurzola-core/test/functional/tool_bitcoin_chainstate.py",
+      "blob_sha": "c57da1fc376d47b72a0283e7697479bfc1202c74",
+      "review_hint": "C: protected pending consensus, ABI, monetary or test compatibility review"
+    }
+  ]
+}
