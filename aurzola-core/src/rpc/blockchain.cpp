@@ -3494,10 +3494,38 @@ return RPCHelpMan{
 }
 
 
+// Profundus development status only: no provider, wallet or consensus
+// integration is enabled by this RPC. Do not interpret it as a live network probe.
+static RPCHelpMan getquantumshieldinfo()
+{
+    return RPCHelpMan{"getquantumshieldinfo",
+        "Returns the Quantum Shield integration status of this software build. This is not a network activation or wallet balance query.\n",
+        {},
+        RPCResult{RPCResult::Type::OBJ, "", "", {
+            {RPCResult::Type::STR, "status", "Integration status of this build"},
+            {RPCResult::Type::BOOL, "consensus_integrated", "Whether the build enforces Quantum Shield consensus"},
+            {RPCResult::Type::BOOL, "protected_receiving_enabled", "Whether this build supports protected receiving"},
+            {RPCResult::Type::BOOL, "protected_spending_enabled", "Whether this build supports protected spending"},
+            {RPCResult::Type::STR, "notice", "Important limitation of this development build"},
+        }},
+        RPCExamples{HelpExampleCli("getquantumshieldinfo", "") + HelpExampleRpc("getquantumshieldinfo", "")},
+        [](const RPCHelpMan&, const JSONRPCRequest&) -> UniValue {
+            UniValue result{UniValue::VOBJ};
+            result.pushKV("status", "not_integrated");
+            result.pushKV("consensus_integrated", false);
+            result.pushKV("protected_receiving_enabled", false);
+            result.pushKV("protected_spending_enabled", false);
+            result.pushKV("notice", "Quantum Shield is not active in this build. Existing wallet outputs are not made quantum-resistant by this software.");
+            return result;
+        }
+    };
+}
+
 void RegisterBlockchainRPCCommands(CRPCTable& t)
 {
     static const CRPCCommand commands[]{
         {"blockchain", &getblockchaininfo},
+        {"blockchain", &getquantumshieldinfo},
         {"blockchain", &getchaintxstats},
         {"blockchain", &getblockstats},
         {"blockchain", &getbestblockhash},

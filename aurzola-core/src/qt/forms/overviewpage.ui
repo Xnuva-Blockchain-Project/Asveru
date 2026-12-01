@@ -34,6 +34,16 @@
     </widget>
    </item>
    <item>
+    <widget class="QLabel" name="labelQuantumShieldStatus">
+     <property name="text">
+      <string>Quantum Shield: not active in this build. Existing holdings are not automatically quantum-resistant.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
     <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,1">
      <item>
       <layout class="QVBoxLayout" name="verticalLayout_2">
