@@ -5,6 +5,7 @@
 
 #include <net_processing.h>
 #include <xnuva/resilience/network_policy.h>
+#include <xnuva/resilience/tip_observation.h>
 
 #include <addrman.h>
 #include <arith_uint256.h>
@@ -70,6 +71,7 @@
 #include <array>
 #include <atomic>
 #include <compare>
+#include <chrono>
 #include <cstddef>
 #include <deque>
 #include <exception>
@@ -807,6 +809,9 @@ private:
     /** Protects m_peer_map. This mutex must not be locked while holding a lock
      *  on any of the mutexes inside a Peer object. */
     mutable Mutex m_peer_mutex;
+    // Advisory-only observations, serialized with the existing peer mutex.
+    xnuva::resilience::TipObservation m_resilience_observation GUARDED_BY(m_peer_mutex);
+    const CBlockIndex* m_resilience_previous_tip GUARDED_BY(m_peer_mutex){nullptr};
     /**
      * Map of all Peer objects, keyed by peer id. This map is protected
      * by the m_peer_mutex. Once a shared pointer reference is
@@ -2170,6 +2175,30 @@ void PeerManagerImpl::NewPoWValidBlock(const CBlockIndex *pindex, const std::sha
 void PeerManagerImpl::UpdatedBlockTip(const CBlockIndex *pindexNew, const CBlockIndex *pindexFork, bool fInitialDownload)
 {
     SetBestBlock(pindexNew->nHeight, std::chrono::seconds{pindexNew->GetBlockTime()});
+
+    // Measure locally observed, consecutive validated tip extensions.
+    // Initial download, reorgs and coalesced updates invalidate the window.
+    // Do not use header timestamps, alter relay, or authorize any action.
+    std::optional<xnuva::resilience::TipSample> resilience_sample;
+    {
+        LOCK(m_peer_mutex);
+        const auto* parent = pindexNew->pprev;
+        const bool eligible = !fInitialDownload && parent &&
+            pindexNew->IsValid(BLOCK_VALID_SCRIPTS);
+        const bool contiguous = eligible && parent == pindexFork &&
+            parent == m_resilience_previous_tip &&
+            pindexNew->nChainWork > parent->nChainWork;
+        const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        const double work = contiguous ? (pindexNew->nChainWork - parent->nChainWork).getdouble() : 0.0;
+        resilience_sample = m_resilience_observation.observe(now, eligible, contiguous, work);
+        m_resilience_previous_tip = eligible ? pindexNew : nullptr;
+    }
+    if (resilience_sample) {
+        LogDebug(BCLog::NET, "Phoenix resilience observation: elapsed_ms=%d blocks=%d work=%.9g\n",
+            resilience_sample->elapsed_ms, resilience_sample->blocks, resilience_sample->work);
+    }
+
 
     // Don't relay inventory during initial block download.
     if (fInitialDownload) return;
