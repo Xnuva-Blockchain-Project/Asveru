@@ -1,5 +1,5 @@
 // XNUVA RandomX v2 hashing adapter; chain-specific activation is external.
-// Preserves the historical adapter ABI during Profundus migration.
+// Rebuild all internal consumers together when migrating the C++ namespace.
 #ifndef XNUVA_CRYPTO_POW_RANDOMX_H
 #define XNUVA_CRYPTO_POW_RANDOMX_H
 
@@ -13,7 +13,7 @@
 
 class CBlockHeader;
 
-namespace tao::experimental {
+namespace xnuva::pow {
 
 // RandomX v2 uses a consensus-defining variant. This code deliberately uses
 // XNUVA's pinned RandomX source, not an unversioned system librandomx.
@@ -72,15 +72,15 @@ uint256 RandomXHashV2(std::span<const std::byte> input,
 uint256 RandomXHeaderHashV2(const CBlockHeader& header,
                            const uint256& seed_block_id);
 
-} // namespace tao::experimental
+} // namespace xnuva::pow
 
-// Neutral source interface. Legacy symbols remain ABI-compatible.
-namespace xnuva::pow {
-using tao::experimental::RandomXLightHasher;
-using tao::experimental::RandomXFullHasher;
-using tao::experimental::MiningPreparationCancelled;
-using tao::experimental::RandomXHashV2;
-using tao::experimental::RandomXHeaderHashV2;
-}
+// Transitional source compatibility; not a binary ABI guarantee.
+namespace tao { namespace experimental {
+using xnuva::pow::RandomXLightHasher;
+using xnuva::pow::RandomXFullHasher;
+using xnuva::pow::MiningPreparationCancelled;
+using xnuva::pow::RandomXHashV2;
+using xnuva::pow::RandomXHeaderHashV2;
+} }
 
 #endif // XNUVA_CRYPTO_POW_RANDOMX_H

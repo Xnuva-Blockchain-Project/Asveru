@@ -12,7 +12,7 @@
 #include <optional>
 #include <stdexcept>
 
-namespace tao::experimental {
+namespace xnuva::pow {
 
 struct RandomXLightHasher::Impl {
     xnuva::randomx_foundation::LightHasher engine;
@@ -49,7 +49,7 @@ uint256 RandomXLightHasher::HashHeader(const CBlockHeader& header) const
     stream << header;
     if (stream.size() != 80) {
         throw std::runtime_error(
-            "TaoX RandomX block header serialization must be 80 bytes");
+            "RandomX block header serialization must be 80 bytes");
     }
     return FromRawDigest(m_impl->engine.Hash80ByteHeader(
         std::span<const std::byte>{stream.data(), stream.size()}));
@@ -144,7 +144,7 @@ uint256 RandomXFullHasher::HashHeaderForWorker(
 
     if (stream.size() != 80) {
         throw std::runtime_error(
-            "TaoX RandomX header must be exactly 80 bytes");
+            "RandomX header must be exactly 80 bytes");
     }
 
     return FromRawDigest(
@@ -155,4 +155,4 @@ uint256 RandomXFullHasher::HashHeaderForWorker(
             }));
 }
 
-} // namespace tao::experimental
+} // namespace xnuva::pow

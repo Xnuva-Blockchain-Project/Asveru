@@ -1,4 +1,4 @@
-// TAO legacy Scrypt PoW compatibility for Bitcoin Core 31.1.
+// Historical Scrypt proof-of-work compatibility.
 // Algorithm preserved from the historical TAO implementation.
 // SHA-256 plumbing uses Bitcoin Core's internal CSHA256.
 // UNTESTED / DO NOT RELEASE.
@@ -14,7 +14,7 @@
 #include <cstring>
 #include <vector>
 
-namespace tao {
+namespace xnuva::pow {
 namespace {
 
 uint32_t ReadLE32(const unsigned char* p)
@@ -201,4 +201,4 @@ void Scrypt1024_1_1_256(const unsigned char* input80, unsigned char* output32)
     PBKDF2_SHA256(input80, 80, b.data(), b.size(), 1, output32, 32);
 }
 
-} // namespace tao
+} // namespace xnuva::pow
