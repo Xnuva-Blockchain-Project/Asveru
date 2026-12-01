@@ -55,6 +55,10 @@ add_dependencies(bitcoin_clientversion generate_build_info)
 
 add_subdirectory(crypto)
 add_subdirectory(util)
+# Profundus neutral internal interface; legacy target names remain build-compatible.
+add_library(xnuva::core_crypto ALIAS bitcoin_crypto)
+add_library(xnuva::core_util ALIAS bitcoin_util)
+include(${PROJECT_SOURCE_DIR}/cmake/XnuvaModulePins.cmake)
 if(ENABLE_IPC)
   add_subdirectory(ipc)
 endif()
@@ -76,7 +80,7 @@ add_library(bitcoin_consensus STATIC EXCLUDE_FROM_ALL
 target_link_libraries(bitcoin_consensus
   PRIVATE
     core_interface
-    bitcoin_crypto
+    xnuva::core_crypto
     secp256k1
 )
 
@@ -92,7 +96,7 @@ if(TAO_ENABLE_RANDOMX)
   # Keep this exact audited commit until tests justify a controlled update.
   FetchContent_Declare(taox_shared_randomx_foundation
     GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine.git
-    GIT_TAG 908a466710c252cc7f19563018d0924f24658d5c
+    GIT_TAG ${XNUVA_RANDOMX_REVISION}
     GIT_SHALLOW FALSE
   )
   FetchContent_MakeAvailable(taox_shared_randomx_foundation)
@@ -103,6 +107,7 @@ if(TAO_ENABLE_RANDOMX)
   add_library(tao_randomx STATIC
     tao/crypto/randomx.cpp
   )
+  add_library(xnuva::randomx_adapter ALIAS tao_randomx)
   target_link_libraries(tao_randomx PRIVATE
     core_interface
     bitcoin_consensus
@@ -190,6 +195,7 @@ add_library(bitcoin_common STATIC EXCLUDE_FROM_ALL
   script/signingprovider.cpp
   script/solver.cpp
 )
+add_library(xnuva::core_common ALIAS bitcoin_common)
 target_link_libraries(bitcoin_common
   PRIVATE
     core_interface
@@ -347,7 +353,7 @@ target_link_libraries(bitcoin_node
 include(FetchContent)
 FetchContent_Declare(aurzola_shared_resilience
   GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Difficulty-Resilience.git
-  GIT_TAG 082379b78a55634a85a5eb6d497cd4ed78207a97
+  GIT_TAG ${XNUVA_RESILIENCE_REVISION}
   GIT_SHALLOW FALSE
   SOURCE_SUBDIR phoenix-header-only)
 FetchContent_MakeAvailable(aurzola_shared_resilience)
@@ -358,7 +364,7 @@ target_include_directories(bitcoin_node PRIVATE "${aurzola_shared_resilience_SOU
 if(TAO_ENABLE_RANDOMX)
   target_link_libraries(bitcoin_node
     PRIVATE
-      tao_randomx
+      xnuva::randomx_adapter
   )
 endif()
 
@@ -374,7 +380,7 @@ if(AURZOLA_NATIVE_CPU_MINING)
   set(XNUVA_MINING_RANDOMX_WORKER OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(aurzola_shared_mining
     GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Mining-Module.git
-    GIT_TAG 57fbf4ad24149f08f6ff51f7052c195653aabc1f
+    GIT_TAG ${XNUVA_MINING_REVISION}
     GIT_SHALLOW FALSE)
   FetchContent_MakeAvailable(aurzola_shared_mining)
   target_sources(bitcoin_node PRIVATE node/cpu_mining.cpp)
