@@ -342,6 +342,17 @@ target_link_libraries(bitcoin_node
     $<TARGET_NAME_IF_EXISTS:libevent::pthreads>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
+# Phoenix R01: pinned header-only operational resilience policy.
+# No research Python, consensus alternatives or circuit breaker execution.
+include(FetchContent)
+FetchContent_Declare(aurzola_shared_resilience
+  GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Difficulty-Resilience.git
+  GIT_TAG 656ff02777a4f0caad42f893cfa04e0444aff177
+  GIT_SHALLOW FALSE
+  SOURCE_SUBDIR phoenix-header-only)
+FetchContent_MakeAvailable(aurzola_shared_resilience)
+target_include_directories(bitcoin_node PRIVATE "${aurzola_shared_resilience_SOURCE_DIR}/include")
+
 # RandomX must be linked into the actual node, not just
 # the standalone cryptographic self-test.
 if(TAO_ENABLE_RANDOMX)
