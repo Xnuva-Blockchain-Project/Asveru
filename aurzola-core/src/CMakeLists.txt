@@ -230,8 +230,8 @@ if(ENABLE_WALLET)
 
   if(BUILD_WALLET_TOOL)
     add_executable(bitcoin-wallet
-      bitcoin-wallet.cpp
-      init/bitcoin-wallet.cpp
+      wallet_tool_main.cpp
+      init/wallet_tool.cpp
       wallet/wallettool.cpp
     )
     add_windows_resources(bitcoin-wallet bitcoin-wallet-res.rc)
@@ -419,7 +419,7 @@ endif()
 
 # Bitcoin wrapper executable that can call other executables.
 if(BUILD_BITCOIN_BIN)
-  add_executable(bitcoin bitcoin.cpp)
+  add_executable(bitcoin command_main.cpp)
   add_windows_resources(bitcoin bitcoin-res.rc)
   add_windows_application_manifest(bitcoin)
   target_link_libraries(bitcoin core_interface xnuva_core_common xnuva_core_util)
@@ -429,8 +429,8 @@ endif()
 # Bitcoin Core bitcoind.
 if(BUILD_DAEMON)
   add_executable(bitcoind
-    bitcoind.cpp
-    init/bitcoind.cpp
+    daemon_main.cpp
+    init/daemon.cpp
   )
   add_windows_resources(bitcoind bitcoind-res.rc)
   add_windows_application_manifest(bitcoind)
@@ -443,8 +443,8 @@ if(BUILD_DAEMON)
 endif()
 if(ENABLE_IPC AND BUILD_DAEMON)
   add_executable(bitcoin-node
-    bitcoind.cpp
-    init/bitcoin-node.cpp
+    daemon_main.cpp
+    init/node_ipc.cpp
   )
   target_link_libraries(bitcoin-node
     core_interface
@@ -472,7 +472,7 @@ target_link_libraries(xnuva_core_cli
 
 # Bitcoin Core RPC client
 if(BUILD_CLI)
-  add_executable(bitcoin-cli bitcoin-cli.cpp)
+  add_executable(bitcoin-cli rpc_cli_main.cpp)
   add_windows_resources(bitcoin-cli bitcoin-cli-res.rc)
   add_windows_application_manifest(bitcoin-cli)
   target_link_libraries(bitcoin-cli
@@ -488,7 +488,7 @@ endif()
 
 
 if(BUILD_TX)
-  add_executable(bitcoin-tx bitcoin-tx.cpp)
+  add_executable(bitcoin-tx transaction_tool_main.cpp)
   add_windows_resources(bitcoin-tx bitcoin-tx-res.rc)
   add_windows_application_manifest(bitcoin-tx)
   target_link_libraries(bitcoin-tx
@@ -502,7 +502,7 @@ endif()
 
 
 if(BUILD_UTIL)
-  add_executable(bitcoin-util bitcoin-util.cpp)
+  add_executable(bitcoin-util utility_main.cpp)
   add_windows_resources(bitcoin-util bitcoin-util-res.rc)
   add_windows_application_manifest(bitcoin-util)
   target_link_libraries(bitcoin-util
@@ -526,7 +526,7 @@ if(BUILD_KERNEL_LIB)
   endif()
   if(BUILD_UTIL_CHAINSTATE)
     add_executable(bitcoin-chainstate
-      bitcoin-chainstate.cpp
+      chainstate_tool_main.cpp
     )
     add_windows_application_manifest(bitcoin-chainstate)
     target_link_libraries(bitcoin-chainstate

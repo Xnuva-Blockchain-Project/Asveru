@@ -307,7 +307,7 @@ endif()
 
 add_executable(bitcoin-qt
   main.cpp
-  ../init/bitcoin-qt.cpp
+  ../init/gui_monolithic.cpp
 )
 
 add_windows_resources(bitcoin-qt res/bitcoin-qt-res.rc)
@@ -328,7 +328,7 @@ endif()
 if(ENABLE_IPC)
   add_executable(bitcoin-gui
     main.cpp
-    ../init/bitcoin-gui.cpp
+    ../init/gui_ipc.cpp
   )
   target_link_libraries(bitcoin-gui
     core_interface
