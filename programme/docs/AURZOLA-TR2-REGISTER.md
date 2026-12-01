@@ -101,3 +101,25 @@ Active source renamed to `aurzola-core/`; update external build scripts and use 
 ## TR2-J — agreed implementation baseline
 
 See [implementation baseline](AURZOLA-TR2-IMPLEMENTATION.md) and [candidate manifest](../modules/tr2-candidates.json). These are pinned source inputs, not installed dependencies or qualified release artifacts. All agreed functionality remains in scope; defer new research and cosmetic redesign, not functional correctness. Production remains HOLD.
+
+## 1 December 2026 — Phoenix mandatory resilience amendment
+
+Owner decision: delay Phoenix production release if necessary to address mining-induced network availability weakness within TR2 rather than defer it to a subsequent release. **Production remains HOLD.** This supersedes earlier deferral of difficulty-resilience research. All earlier applicable requirements remain in force.
+
+Incident basis: Q08C/Q08D reported 18 independently proof-checked historical Scrypt blocks paying one reward destination and a 65,536-fold difficulty rise between 14,202 and 14,218, followed by prolonged inactivity and treasury RPC failure. Treat repeated mining-induced disruption as an adversarial design scenario. Operator suspects sabotage; identity and intent are not established. Preserve all valid historical blocks and rewards.
+
+Mandatory standards: [GS-MIN-001](https://github.com/Xnuva-Blockchain-Project/Golden-Standard-Modernisation/blob/main/standards/MINING_NETWORK_RESILIENCE.md). Shared research: [Xnuva-Difficulty-Resilience](https://github.com/Xnuva-Blockchain-Project/Xnuva-Difficulty-Resilience).
+
+| ID | Additional TR2 gate | Status |
+|---|---|---|
+| R047 | Qualify default-off exact-parent emergency recovery at unchanged Scrypt target; verify ordinary mining resumes and independent compatible nodes accept the result | Q08E candidate c3188c21; execution and live acceptance open |
+| R048 | Select a resilient difficulty algorithm and parameters using independent legacy parity, comparative stochastic and adversarial simulations, predeclared acceptance bounds and peer review | Research open; no algorithm selected |
+| R049 | Implement reusable deterministic difficulty arithmetic and Aurzola adapter; prove historical parity, boundary validity, chainwork and timestamp safety, including actual prolonged-halt recovery design | Open |
+| R050 | Qualify a forward-only coordinated activation plan covering difficulty changes, RandomX transition and independently specified historical recovery at height 18000; review interaction and initial target | Open; no new activation authorised |
+| R051 | Repeat extreme entry/exit and oscillation tests in isolated networks, including higher-work headers, timestamp manipulation, reorgs, stale tips and restart; require ordinary CPU participation and bounded recovery under specified nonzero honest hash-power assumptions | Open |
+| R052 | Monitor useful mining work, template parent/freshness, RPC failures, actual accepted blocks and wallet credits; qualify bounded recovery and development/game/faucet accounting | Open |
+| R053 | Final exact-candidate full registered regression (inventory currently 161; verify rather than hard-code old 157), independent network acceptance, sustained 24–48h and all existing release gates | Open |
+
+Separate immediate readiness recovery from proof discovery at the existing high difficulty. No difficulty or validation override, no re-genesis, no confiscation, no address/IP restriction, no privileged mining, no silent fork. A permanent difficulty change or emergency target rule changes consensus and requires a separately specified and approved activation; this amendment approves inclusion in Phoenix scope, not activation parameters or mainnet deployment. Standard parent-only ASERT cannot remove the work required for the first block after a total stall; evaluate this explicitly. No promise of liveness with zero mining power or absolute protection against arbitrary majority control.
+
+Use isolated adversarial fixtures, never deliberately attack the public chain. Do not publish Phoenix as production-ready while R047–R053 remain unresolved. A development recovery checkpoint is not production qualification.
