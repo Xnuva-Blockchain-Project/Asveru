@@ -13,7 +13,7 @@
 #include <random.h>
 #include <rpc/blockchain.h>
 #include <script/script.h>
-#include <tao/consensus/pow_algorithm.h>
+#include <consensus/pow/pow_algorithm.h>
 #include <crypto/pow/randomx.h>
 #include <util/chaintype.h>
 #include <util/signalinterrupt.h>
@@ -30,7 +30,7 @@ namespace node {
 namespace {
 using namespace xnuva::mining;
 using namespace std::chrono_literals;
-using taox::consensus::PoWAlgorithm;
+using xnuva::consensus_pow::PoWAlgorithm;
 using Clock = std::chrono::steady_clock;
 const uint256 REGTEST_GENESIS{"ea1e2b682394b7d10fc4efcf1dc01d78abd886bd93f6809db52119e4c5af6000"};
 
@@ -135,11 +135,11 @@ public:
             LOCK(cs_main);
             auto* tip=chain.ActiveChain().Tip();
             if (!tip || tip->GetBlockHash()!=next->block.hashPrevBlock) return {};
-            auto algorithm=taox::consensus::SelectPoWAlgorithm(tip->nHeight+1,chain.GetConsensus());
+            auto algorithm=xnuva::consensus_pow::SelectPoWAlgorithm(tip->nHeight+1,chain.GetConsensus());
             if (!algorithm) throw std::runtime_error("invalid mining algorithm");
             next->algorithm=*algorithm==PoWAlgorithm::RandomX?"RandomX V2":"Scrypt";
             if (*algorithm==PoWAlgorithm::RandomX) {
-                auto height=taox::consensus::RandomXSeedHeight(tip->nHeight+1,chain.GetConsensus());
+                auto height=xnuva::consensus_pow::RandomXSeedHeight(tip->nHeight+1,chain.GetConsensus());
                 if (!height || *height>tip->nHeight) throw std::runtime_error("invalid seed height");
                 auto* seed=tip->GetAncestor(static_cast<int>(*height));
                 if (!seed || !seed->IsValid(BLOCK_VALID_TREE)) throw std::runtime_error("invalid seed ancestor");

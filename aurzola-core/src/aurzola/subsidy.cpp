@@ -1,11 +1,10 @@
-// TAO Revival subsidy adapter for Bitcoin Core 31.1.
-// UNTESTED / DO NOT RELEASE.
+// Aurzola chain-specific subsidy adapter.
 
-#include <tao/subsidy.h>
+#include <aurzola/subsidy.h>
 #include <aurzola/monetary_policy.h>
 #include <consensus/params.h>
 
-namespace tao {
+namespace aurzola::monetary {
 
 CAmount GetBlockSubsidy(const int height, const Consensus::Params& params)
 {
@@ -15,4 +14,4 @@ CAmount GetBlockSubsidy(const int height, const Consensus::Params& params)
         params.nRecoveryActivationHeight);
 }
 
-} // namespace tao
+} // namespace aurzola::monetary

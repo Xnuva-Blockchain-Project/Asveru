@@ -4,8 +4,8 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#include <tao/consensus/pow_hash_dispatch.h>
-#include <tao/consensus/pow_contextual_hash.h>
+#include <consensus/pow/pow_hash_dispatch.h>
+#include <consensus/pow/pow_contextual_hash.h>
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
 #include <validation.h>
@@ -41,7 +41,7 @@
 #include <policy/settings.h>
 #include <policy/truc_policy.h>
 #include <pow.h>
-#include <tao/subsidy.h>
+#include <aurzola/subsidy.h>
 #include <aurzola/recovery.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
@@ -1848,7 +1848,7 @@ PackageMempoolAcceptResult ProcessNewPackage(Chainstate& active_chainstate, CTxM
 
 CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
 {
-    return tao::GetBlockSubsidy(nHeight, consensusParams);
+    return aurzola::monetary::GetBlockSubsidy(nHeight, consensusParams);
 }
 
 CoinsViews::CoinsViews(DBParams db_params, CoinsViewOptions options)
@@ -3913,8 +3913,8 @@ static bool CheckBlockHeader(const CBlockHeader& block, BlockValidationState& st
     // algorithm-specific verification in ContextualCheckBlockHeader.
     if (fCheckPOW) {
         if (consensusParams.randomx_activation_height == -1) {
-            const auto pow_hash = taox::consensus::CalculatePoWHash(
-                block, taox::consensus::PoWAlgorithm::Scrypt,
+            const auto pow_hash = xnuva::consensus_pow::CalculatePoWHash(
+                block, xnuva::consensus_pow::PoWAlgorithm::Scrypt,
                 std::nullopt);
 
             if (!pow_hash ||
@@ -4196,7 +4196,7 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     // Real block/header acceptance always uses check_pow=true.
     if (check_pow) {
         const auto contextual_pow_hash =
-            taox::consensus::CalculateContextualPoWHash(
+            xnuva::consensus_pow::CalculateContextualPoWHash(
                 block, pindexPrev, consensusParams);
 
         if (!contextual_pow_hash ||

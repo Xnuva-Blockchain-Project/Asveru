@@ -341,7 +341,7 @@ add_library(xnuva_core_node STATIC EXCLUDE_FROM_ALL
   txgraph.cpp
   txmempool.cpp
   txrequest.cpp
-  tao/subsidy.cpp
+  aurzola/subsidy.cpp
   validation.cpp
   validationinterface.cpp
   versionbits.cpp
