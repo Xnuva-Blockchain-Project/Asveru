@@ -143,7 +143,9 @@ add_library(xnuva_core_gui STATIC EXCLUDE_FROM_ALL
 )
 add_library(xnuva::core_gui ALIAS xnuva_core_gui)
 add_library(bitcoinqt ALIAS xnuva_core_gui)
-set_target_properties(xnuva_core_gui PROPERTIES OUTPUT_NAME bitcoinqt)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_gui PROPERTIES OUTPUT_NAME bitcoinqt)
+endif()
 target_compile_definitions(xnuva_core_gui
   PUBLIC
     QT_NO_KEYWORDS

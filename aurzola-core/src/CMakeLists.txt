@@ -55,7 +55,9 @@ add_library(xnuva_core_clientversion STATIC
 )
 add_library(xnuva::core_clientversion ALIAS xnuva_core_clientversion)
 add_library(bitcoin_clientversion ALIAS xnuva_core_clientversion)
-set_target_properties(xnuva_core_clientversion PROPERTIES OUTPUT_NAME bitcoin_clientversion)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_clientversion PROPERTIES OUTPUT_NAME bitcoin_clientversion)
+endif()
 target_link_libraries(xnuva_core_clientversion
   PRIVATE
     core_interface
@@ -86,7 +88,9 @@ add_library(xnuva_core_consensus STATIC EXCLUDE_FROM_ALL
 )
 add_library(xnuva::core_consensus ALIAS xnuva_core_consensus)
 add_library(bitcoin_consensus ALIAS xnuva_core_consensus)
-set_target_properties(xnuva_core_consensus PROPERTIES OUTPUT_NAME bitcoin_consensus)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_consensus PROPERTIES OUTPUT_NAME bitcoin_consensus)
+endif()
 target_link_libraries(xnuva_core_consensus
   PRIVATE
     core_interface
@@ -126,7 +130,9 @@ if(XNUVA_ENABLE_RANDOMX)
   )
   add_library(xnuva::randomx_adapter ALIAS xnuva_randomx_adapter)
   add_library(tao_randomx ALIAS xnuva_randomx_adapter)
-  set_target_properties(xnuva_randomx_adapter PROPERTIES OUTPUT_NAME tao_randomx)
+  if(XNUVA_LEGACY_ARCHIVE_NAMES)
+    set_target_properties(xnuva_randomx_adapter PROPERTIES OUTPUT_NAME tao_randomx)
+  endif()
   target_link_libraries(xnuva_randomx_adapter PRIVATE
     core_interface
     xnuva_core_consensus
@@ -134,25 +140,33 @@ if(XNUVA_ENABLE_RANDOMX)
   )
 
   # Offline wrong-seed consensus-boundary fixture.
-  add_executable(tao-randomx-wrong-seed-test
+  add_executable(xnuva_randomx_wrong_seed_test
     crypto/pow/randomx_wrong_seed_test.cpp
   )
-  target_link_libraries(tao-randomx-wrong-seed-test PRIVATE
+  target_link_libraries(xnuva_randomx_wrong_seed_test PRIVATE
     core_interface
     xnuva_core_consensus
     xnuva_randomx_adapter
     xnuva::randomx_foundation
   )
+  # Preserve historical test filename and command-line build handle.
+  set_target_properties(xnuva_randomx_wrong_seed_test PROPERTIES OUTPUT_NAME tao-randomx-wrong-seed-test)
+  add_custom_target(tao-randomx-wrong-seed-test)
+  add_dependencies(tao-randomx-wrong-seed-test xnuva_randomx_wrong_seed_test)
 
-  add_executable(tao-randomx-selftest
+  add_executable(xnuva_randomx_selftest
     crypto/pow/randomx_selftest.cpp
   )
-  target_link_libraries(tao-randomx-selftest PRIVATE
+  target_link_libraries(xnuva_randomx_selftest PRIVATE
     core_interface
     xnuva_core_consensus
     xnuva_randomx_adapter
     xnuva::randomx_foundation
   )
+  # Preserve historical test filename and command-line build handle.
+  set_target_properties(xnuva_randomx_selftest PROPERTIES OUTPUT_NAME tao-randomx-selftest)
+  add_custom_target(tao-randomx-selftest)
+  add_dependencies(tao-randomx-selftest xnuva_randomx_selftest)
   # Hash vectors only. No node, mining RPC, wallet or production PoW path.
 endif()
 
@@ -216,7 +230,9 @@ add_library(xnuva_core_common STATIC EXCLUDE_FROM_ALL
 )
 add_library(xnuva::core_common ALIAS xnuva_core_common)
 add_library(bitcoin_common ALIAS xnuva_core_common)
-set_target_properties(xnuva_core_common PROPERTIES OUTPUT_NAME bitcoin_common)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_common PROPERTIES OUTPUT_NAME bitcoin_common)
+endif()
 target_link_libraries(xnuva_core_common
   PRIVATE
     core_interface
@@ -356,7 +372,9 @@ add_library(xnuva_core_node STATIC EXCLUDE_FROM_ALL
 )
 add_library(xnuva::core_node ALIAS xnuva_core_node)
 add_library(bitcoin_node ALIAS xnuva_core_node)
-set_target_properties(xnuva_core_node PROPERTIES OUTPUT_NAME bitcoin_node)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_node PROPERTIES OUTPUT_NAME bitcoin_node)
+endif()
 target_link_libraries(xnuva_core_node
   PRIVATE
     core_interface
@@ -468,7 +486,9 @@ add_library(xnuva_core_cli STATIC EXCLUDE_FROM_ALL
 )
 add_library(xnuva::core_cli ALIAS xnuva_core_cli)
 add_library(bitcoin_cli ALIAS xnuva_core_cli)
-set_target_properties(xnuva_core_cli PROPERTIES OUTPUT_NAME bitcoin_cli)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_cli PROPERTIES OUTPUT_NAME bitcoin_cli)
+endif()
 target_link_libraries(xnuva_core_cli
   PUBLIC
     core_interface
@@ -561,14 +581,18 @@ endif()
 # Standalone two-phase RandomX header-sync regression.
 # Explicit target only; not installed or included in default builds.
 if(BUILD_DAEMON)
-  add_executable(taox-headerssync-regression EXCLUDE_FROM_ALL
+  add_executable(xnuva_headerssync_regression EXCLUDE_FROM_ALL
     test/randomx_headerssync_regression.cpp
     test/headerssync_regression_translation.cpp
   )
 
-  target_link_libraries(taox-headerssync-regression
+  target_link_libraries(xnuva_headerssync_regression
     core_interface
     xnuva_core_node
     $<TARGET_NAME_IF_EXISTS:xnuva_core_wallet>
   )
+  # Preserve historical test filename and command-line build handle.
+  set_target_properties(xnuva_headerssync_regression PROPERTIES OUTPUT_NAME taox-headerssync-regression)
+  add_custom_target(taox-headerssync-regression)
+  add_dependencies(taox-headerssync-regression xnuva_headerssync_regression)
 endif()

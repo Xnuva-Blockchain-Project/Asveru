@@ -113,6 +113,7 @@ option(BUILD_DAEMON "Build aurzolad executable." ON)
 option(BUILD_GUI "Build aurzola-qt executable." OFF)
 option(BUILD_CLI "Build aurzola-cli executable." ON)
 
+option(XNUVA_LEGACY_ARCHIVE_NAMES "Use historical private static library filenames for external tooling." OFF)
 option(BUILD_TESTS "Build test_bitcoin and other unit test executables." ON)
 option(BUILD_TX "Build aurzola-tx executable." ${BUILD_TESTS})
 option(BUILD_UTIL "Build aurzola-util executable." ${BUILD_TESTS})

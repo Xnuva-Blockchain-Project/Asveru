@@ -32,6 +32,7 @@ jobs:
         run: |
           cmake --build /tmp/prf-gui --parallel 2 --target bitcoin-qt
           test -x /tmp/prf-gui/bin/aurzola-qt
+          test -f /tmp/prf-gui/lib/libxnuva_core_gui.a
       - name: Run GUI test suite
         env:
           QT_QPA_PLATFORM: minimal

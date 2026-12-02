@@ -86,6 +86,11 @@ jobs:
           for name in aurzola aurzolad aurzola-cli aurzola-wallet aurzola-tx aurzola-util; do
             test -x "/tmp/prf-build/bin/$name"
           done
+      - name: Verify canonical archive filenames
+        run: |
+          for name in xnuva_core_crypto xnuva_core_util xnuva_core_common xnuva_core_node xnuva_core_consensus xnuva_core_wallet xnuva_core_cli xnuva_core_clientversion xnuva_randomx_adapter; do
+            test -f "/tmp/prf-build/lib/lib$name.a"
+          done
       - name: Qualify exact affected native regression inventory
         run: |
           python3 - <<'PY'

@@ -36,7 +36,9 @@ add_library(xnuva_core_wallet STATIC EXCLUDE_FROM_ALL
 )
 add_library(xnuva::core_wallet ALIAS xnuva_core_wallet)
 add_library(bitcoin_wallet ALIAS xnuva_core_wallet)
-set_target_properties(xnuva_core_wallet PROPERTIES OUTPUT_NAME bitcoin_wallet)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_wallet PROPERTIES OUTPUT_NAME bitcoin_wallet)
+endif()
 target_link_libraries(xnuva_core_wallet
   PRIVATE
     core_interface
