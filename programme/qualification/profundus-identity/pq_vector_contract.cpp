@@ -13,6 +13,8 @@
 #include <array>
 #include <exception>
 #include <iomanip>
+#include <set>
+#include <sstream>
 #ifdef PROFUNDUS_TEST_IMPORT_FAULT
 #include <openssl/evp.h>
 // GNU ld wrapping is restricted to this qualification executable.
@@ -132,8 +134,58 @@ void benchmark(const char* path) {
     std::cout<<"BENCH COMPLETE (observational only; no consensus limits selected)\n";
 }
 
+void expanded(const char* path) {
+    pq::Provider provider;
+    require(provider.ready(),"expanded provider unavailable");
+    std::ifstream f(path);
+    require(bool(f),"expanded vectors unavailable");
+    std::array<unsigned,3> counts{};
+    std::set<std::string> seen;
+    std::string line;
+    bool recovery_checked=false;
+    while(std::getline(f,line)) {
+        std::istringstream row(line);
+        std::string label,k,m,s,extra;
+        int expected=-1;
+        require(bool(row>>label>>expected>>k>>m>>s) && !(row>>extra),
+                "malformed expanded row");
+        require(expected>=0 && expected<=2 && seen.insert(label).second,
+                "unexpected or repeated expanded vector");
+        const auto key=hex(k),msg=hex(m),sig=hex(s);
+        const auto wanted=expected==1?pq::Result::valid:
+            expected==0?pq::Result::invalid:pq::Result::malformed;
+        if(provider.verify(key,msg,sig)!=wanted)
+            throw std::runtime_error("expanded vector mismatch: "+label);
+        ++counts[expected];
+        if(expected==1 && !recovery_checked) {
+#ifdef PROFUNDUS_TEST_IMPORT_FAULT
+            const auto before=injected_imports;
+            fail_import=true;
+            const auto fault=provider.verify(key,msg,sig);
+            fail_import=false;
+            require(injected_imports==before+1 && fault==pq::Result::operational_error,
+                    "expanded provider fault classification");
+#endif
+            require(provider.verify(key,msg,sig)==pq::Result::valid,"expanded provider recovery");
+            recovery_checked=true;
+        }
+    }
+    require(f.eof() && counts==std::array<unsigned,3>{125,79,7} &&
+            recovery_checked && seen.count("nist-40")==1,"expanded inventory incomplete");
+    std::cout<<"EXPANDED PASS valid="<<counts[1]<<" invalid="<<counts[0]
+             <<" malformed="<<counts[2]<<" total="<<seen.size()<<'\n';
+#ifdef PROFUNDUS_TEST_IMPORT_FAULT
+    require(injected_imports==1,"expanded fault probe missing");
+    std::cout<<"EXPANDED import fault and recovery PASS\n";
+#endif
+}
+
 int main(int argc,char** argv) {
     try {
+        if(argc==3 && std::string(argv[1])=="--expanded") {
+            expanded(argv[2]);
+            return 0;
+        }
         if(argc==3 && std::string(argv[1])=="--benchmark") {
             benchmark(argv[2]);
             return 0;

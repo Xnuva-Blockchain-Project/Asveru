@@ -298,3 +298,29 @@ authenticated spend preview and fee cap, with all-or-nothing return
 and negative/recovery fixtures. Reuse existing native value checks
 and hybrid commitment, no new production rules or wallet schema.
 See D4. Pending targeted qualification.
+
+## F3M–F3O — expanded independent vector and architecture qualification
+
+F3J–F3L exact 95becc5aeaa2473007efea554c5d64dcd954d855 passed all
+six campaign fixtures (46917547230, 15:40:58 UTC). Prior F2 evidence
+uses three vectors on x86-64. The shared Quantum Shield repository
+branch inventory and existing F2 vector/provider code were inspected;
+reuse the same implementation and pinned vector inputs.
+
+F3M expands the existing fetcher to all 210 pinned Wycheproof ML-DSA-65
+verification cases plus the applicable NIST case 40. Source inventory
+inspection found 79 valid, 124 canonical-length invalid, seven invalid
+noncanonical-length cases, all empty context and in the message limit.
+The NIST case adds one canonical invalid. Enforce exact counts and
+unique identifiers, preserve old three-vector mode. Seven dimension
+failures must return malformed, not ordinary invalid. F3N adds the
+expanded verification mode with exact outcome accounting and one
+injected import fault followed by recovery. F3O extends the existing
+standalone CI to native x86-64 and ARM64 runners, with architecture
+checks, compiler/provider versions, exact source and corpus digest.
+No core build trigger intended except the existing C++ qualification
+path; production provider and consensus source are unchanged.
+Runner availability and execution pending. This is cross-architecture
+evidence for the same OpenSSL provider, not independent implementation
+agreement or exhaustive adversarial proof. Production review remains
+open. No activation selected.

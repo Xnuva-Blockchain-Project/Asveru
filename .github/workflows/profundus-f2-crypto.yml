@@ -1,7 +1,7 @@
 name: Profundus F2 standalone cryptographic contract
 on:
   push:
-    branches: [development/profundus-r5-independence, development/profundus-f2m-resources]
+    branches: [development/profundus-r5-independence, development/profundus-f2m-resources, development/profundus-f3-consolidation]
     paths:
       - 'programme/modules/profundus-pq-provider/**'
       - 'programme/modules/profundus-protected-tx/**'
@@ -63,3 +63,42 @@ jobs:
           t=programme/modules/profundus-protected-tx
           c++ -std=c++20 -O2 -pthread -I "$p" -I "$t" "$p/provider.cpp" "$t/protected_tx.cpp" programme/qualification/profundus-identity/pq_vector_contract.cpp -lcrypto -o /tmp/prf-resource
           /usr/bin/time -v /tmp/prf-resource --benchmark /tmp/prf-vectors.txt
+
+  expanded-architecture:
+    if: github.ref == 'refs/heads/development/profundus-f3-consolidation'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            architecture: x86_64
+          - runner: ubuntu-24.04-arm
+            architecture: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git g++ python3 libssl-dev pkgconf
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Qualify expanded pinned vector corpus on native architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.architecture }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD
+          uname -m
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          c++ --version
+          pkgconf --modversion openssl
+          pkgconf --atleast-version=3.5 openssl
+          dpkg-query -W libssl-dev g++
+          python3 programme/qualification/profundus-identity/fetch_pq_vectors.py /tmp/prf-expanded.txt --expanded
+          sha256sum /tmp/prf-expanded.txt
+          p=programme/modules/profundus-pq-provider
+          t=programme/modules/profundus-protected-tx
+          c++ -std=c++20 -O2 -pthread -DPROFUNDUS_TEST_IMPORT_FAULT -I "$p" -I "$t" "$p/provider.cpp" "$t/protected_tx.cpp" programme/qualification/profundus-identity/pq_vector_contract.cpp -Wl,--wrap=EVP_PKEY_fromdata -lcrypto -o /tmp/prf-expanded
+          /tmp/prf-expanded --expanded /tmp/prf-expanded.txt
