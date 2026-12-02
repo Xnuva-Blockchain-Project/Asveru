@@ -82,5 +82,50 @@ class WitnessInventoryTests(unittest.TestCase):
             self.assertEqual({method for method,_ in calls},
                              {"getblockchaininfo","getblockhash","getblock"})
 
+    def test_prevout_binding(self):
+        g, tip = "a"*64, "b"*64
+        redeem = bytes.fromhex("5220" + "ab"*32)
+        digest = hashlib.new("ripemd160", hashlib.sha256(redeem).digest()).hexdigest()
+        p2sh = "a914" + digest + "87"
+        inp = {"scriptSig":{"hex":"22"+redeem.hex()},
+               "prevout":{"scriptPubKey":{"hex":p2sh}}}
+        b0 = {"hash":g,"height":0,"nTx":1,"tx":[{"vin":[{"coinbase":"00"}],
+               "vout":[{"scriptPubKey":{"hex":p2sh}}]}]}
+        b1 = {"hash":tip,"height":1,"previousblockhash":g,"nTx":1,
+               "tx":[{"vin":[inp],"vout":[{"scriptPubKey":{"hex":"51"}}]}]}
+        def scan():
+            return inventory([json.dumps(b0),json.dumps(b1)],g,tip,1,True)
+        evidence = scan()["prevout_evidence"]
+        self.assertEqual(evidence["inputs_checked"],1)
+        self.assertEqual(evidence["p2sh_hash_matched_shapes"],{"v2:32":1})
+        self.assertEqual(evidence["nonmatching_redeem_candidates"],{})
+        inp["prevout"]["scriptPubKey"]["hex"] = "a914" + "00"*20 + "87"
+        evidence = scan()["prevout_evidence"]
+        self.assertEqual(evidence["p2sh_hash_matched_shapes"],{})
+        self.assertEqual(evidence["nonmatching_redeem_candidates"],{"v2:32":1})
+        inp.pop("prevout")
+        self.assertRaises(ValueError,scan)
+        inp["scriptSig"]["hex"] = ""
+        self.assertRaises(ValueError,scan)
+        inp["scriptSig"]["hex"] = "22"+redeem.hex()
+        inp["prevout"] = {"scriptPubKey":{"hex":p2sh}}
+        calls = []
+        def rpc(method,*args):
+            calls.append((method,args))
+            if method == "getblockchaininfo":
+                return json.dumps({"chain":"main","blocks":1,"headers":1,
+                    "bestblockhash":tip,"initialblockdownload":False,"pruned":False})
+            if method == "getblockhash":
+                return [g,tip][int(args[0])]
+            if method == "getblock":
+                return json.dumps(b0 if args[0]==g else b1)
+            self.fail("unexpected RPC")
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = export_snapshot(rpc,Path(tmp)/"capture",g,tip,1,"main",True)
+            self.assertIn(("getblock",(g,"2")),calls)
+            self.assertIn(("getblock",(tip,"3")),calls)
+            self.assertEqual(manifest["inventory"]["prevout_evidence"]["p2sh_hash_matched_shapes"],
+                             {"v2:32":1})
+
 if __name__ == "__main__":
     unittest.main()

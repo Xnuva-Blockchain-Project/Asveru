@@ -40,8 +40,10 @@ def single_push(raw):
         return None
     return raw[offset:] if len(raw) == offset + count else None
 
-def inventory(lines, genesis, tip, height):
+def inventory(lines, genesis, tip, height, bind_prevouts=False):
     native, wrapped = collections.Counter(), collections.Counter()
+    bound, nonmatching = collections.Counter(), collections.Counter()
+    prevouts_checked = 0
     previous = None
     transactions = outputs = 0
     if height < 0 or not HASH.fullmatch(genesis) or not HASH.fullmatch(tip):
@@ -76,19 +78,41 @@ def inventory(lines, genesis, tip, height):
                 key = witness(push) if push is not None else None
                 if key:
                     wrapped[key] += 1
+                if bind_prevouts:
+                    # Trusted node undo-derived prevout data; missing data fails closed.
+                    prevout = inp.get("prevout")
+                    if not isinstance(prevout, dict) or not isinstance(prevout.get("scriptPubKey"), dict):
+                        raise ValueError("missing undo-derived prevout evidence")
+                    previous_script = script(prevout["scriptPubKey"]["hex"])
+                    prevouts_checked += 1
+                    if key:
+                        digest = hashlib.new("ripemd160", hashlib.sha256(push).digest()).digest()
+                        if previous_script == b"\xa9\x14" + digest + b"\x87":
+                            bound[key] += 1
+                        else:
+                            nonmatching[key] += 1
         previous = block_hash
         seen += 1
     if seen != height + 1 or previous != tip:
         raise ValueError("incomplete or different tip snapshot")
-    return {"schema": 1, "genesis": genesis, "tip": tip, "height": height,
+    report = {"schema": 1, "genesis": genesis, "tip": tip, "height": height,
             "blocks": seen, "transactions": transactions, "outputs": outputs,
             "native_program_shapes": dict(sorted(native.items())),
             "single_push_redeem_candidates": dict(sorted(wrapped.items())),
             "limitations": ["structural inventory only; does not validate block hashes or merkle roots",
                             "redeem candidates are not authenticated P2SH spends",
                             "does not classify unspent outputs or establish safe activation"]}
+    if bind_prevouts:
+        report["prevout_evidence"] = {
+            "source": "trusted RPC verbosity 3 undo records",
+            "inputs_checked": prevouts_checked,
+            "p2sh_hash_matched_shapes": dict(sorted(bound.items())),
+            "nonmatching_redeem_candidates": dict(sorted(nonmatching.items())),
+        }
+        report["limitations"][1] = "P2SH hash matches use trusted RPC undo data; not independent spend validation"
+    return report
 
-def export_snapshot(rpc, directory, genesis, tip, height, chain):
+def export_snapshot(rpc, directory, genesis, tip, height, chain, bind_prevouts=False):
     """Read-only capture from a caller-trusted local node; manifest written last.
 
     A complete manifest proves capture consistency and file identity, not
@@ -123,7 +147,7 @@ def export_snapshot(rpc, directory, genesis, tip, height, chain):
                 block_hash = rpc("getblockhash", str(h)).strip()
                 if not HASH.fullmatch(block_hash):
                     raise ValueError("invalid RPC block hash")
-                raw = rpc("getblock", block_hash, "2")
+                raw = rpc("getblock", block_hash, "3" if bind_prevouts and h > 0 else "2")
                 line = "".join(part.strip() for part in raw.split("\n"))
                 block = json.loads(line)
                 if block["hash"] != block_hash or block["height"] != h:
@@ -133,7 +157,7 @@ def export_snapshot(rpc, directory, genesis, tip, height, chain):
                 digest.update(encoded)
                 length += len(encoded)
                 yield line
-        report = inventory(lines(), genesis, tip, height)
+        report = inventory(lines(), genesis, tip, height, bind_prevouts)
     after = boundary()
     (directory / "blocks.jsonl.partial").rename(directory / "blocks.jsonl")
     manifest = {"schema": 1, "status": "capture_complete",
@@ -142,7 +166,8 @@ def export_snapshot(rpc, directory, genesis, tip, height, chain):
                 "inventory": report,
                 "limitations": ["trusted local RPC capture, not independently authenticated block data",
                                 "tip equality cannot rule out a transient reorganisation",
-                                "does not authenticate P2SH prevouts or classify UTXOs",
+                                ("P2SH matches use trusted RPC undo data; no independent validation or UTXO classification"
+                                 if bind_prevouts else "does not authenticate P2SH prevouts or classify UTXOs"),
                                 "not proof of safe activation"]}
     with (directory / "manifest.json.partial").open("x", encoding="utf-8") as out:
         json.dump(manifest, out, indent=2)
@@ -179,6 +204,7 @@ def main():
     p.add_argument("--datadir", type=pathlib.Path)
     p.add_argument("--conf", type=pathlib.Path)
     p.add_argument("--chain", default="main")
+    p.add_argument("--bind-prevouts", action="store_true", help="require undo-derived RPC prevout evidence")
     p.add_argument("--genesis", required=True)
     p.add_argument("--tip", required=True)
     p.add_argument("--height", required=True, type=int)
@@ -188,12 +214,12 @@ def main():
         if a.cli is None or a.output is not None:
             p.error("--export-dir requires --cli, not --output")
         export_snapshot(cli_rpc(a.cli, a.datadir, a.conf), a.export_dir,
-                        a.genesis, a.tip, a.height, a.chain)
+                        a.genesis, a.tip, a.height, a.chain, a.bind_prevouts)
         return
     if a.output is None or a.cli is not None or a.datadir is not None or a.conf is not None:
         p.error("--input requires --output and no RPC configuration")
     with a.input.open(encoding="utf-8") as f:
-        report = inventory(f, a.genesis, a.tip, a.height)
+        report = inventory(f, a.genesis, a.tip, a.height, a.bind_prevouts)
     with a.output.open("x", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
         f.write("\n")

@@ -55,3 +55,26 @@ wrong block and pruned node. Real historical capture has not been run.
 This is trusted-node evidence, not independent block/merkle authentication
 or proof against transient reorgs. P2SH prevout authentication, UTXO
 classification, independent review and live activation remain blocked.
+
+## F2J — trusted-node historical prevout binding
+
+F2I exact commit 9437542819170bdf677b035a433c66f3b7421247:
+inventory run 46861922317 passed three witness tests at 10:30:58 UTC;
+native run 46861922335 passed the adapter suite 1/1 at 10:41:54 UTC.
+Before F2J, the R5 tree and ancestry were inspected. Existing scanner
+only counted structural redeem candidates. Phoenix main and R5 source
+both already support getblock verbosity 3 with undo-derived prevouts.
+Reuse that native read-only interface, not a second blockchain parser.
+
+Optional --bind-prevouts requests verbosity 3 for non-genesis blocks;
+genesis remains verbosity 2. Require script evidence for every
+non-coinbase input. Count exact P2SH HASH160 matches separately from
+nonmatching redeem candidates, never treating missing undo as absence.
+Use the existing capture command with --bind-prevouts appended.
+The mode is also available for offline JSONL analysis. It does not
+prove independent historical authenticity, consensus validity or
+classify current UTXOs. Unknown P2SH commitments may still conceal
+unrevealed redeem scripts. No witness version or activation selected.
+Synthetic fixtures pending execution. Actual capture requires a
+trusted archival node, and must be undertaken before advancing the
+historical compatibility gate. Do not restart or modify a live node.

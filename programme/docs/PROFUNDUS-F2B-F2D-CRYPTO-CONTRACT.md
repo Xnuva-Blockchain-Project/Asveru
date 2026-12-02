@@ -149,3 +149,12 @@ No new native or consensus code. Existing R5 review workflow runs the
 extended fixture; no native rebuild is required for the changed files.
 Real chain evidence, historical collision review and all production
 activation gates remain outstanding.
+
+## F2I verified; F2J trusted historical prevout binding
+
+At 9437542819170bdf677b035a433c66f3b7421247, R5 inventory run
+46861922317 and native smoke run 46861922335 both passed. F2J reuses
+existing witness inventory and Phoenix's read-only verbosity-3 RPC
+to bind candidate redeem scripts to the supplied undo-derived P2SH
+commitment. See PROFUNDUS-R5H-F2A.md for limitations. No native source
+changes. Actual chain evidence and independent review remain open.
