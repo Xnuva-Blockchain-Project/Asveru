@@ -137,3 +137,15 @@ consensus costs or activation parameters. Pending targeted CI.
 Production block-wide enforcement, resource calibration, mixed block
 connection/reorg, historical collisions, state/cache/peer propagation
 and activation remain open. No production changes.
+
+## F2H verified; F2I evidence acquisition (2 December 2026)
+
+Exact F2H commit 39d1d18435f6911d9c3dba38551cfe73142c14b9,
+native run 46859569963: adapter suite 1/1 passed at 10:28:49 UTC;
+queued import fault option confirmed ON. Candidate accounting only.
+F2I extends the existing historical witness scanner with pinned,
+read-only RPC capture and integrity manifest; see PROFUNDUS-R5H-F2A.md.
+No new native or consensus code. Existing R5 review workflow runs the
+extended fixture; no native rebuild is required for the changed files.
+Real chain evidence, historical collision review and all production
+activation gates remain outstanding.

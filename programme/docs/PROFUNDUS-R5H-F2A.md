@@ -24,3 +24,34 @@ validation paths, historical collisions, and native wire design. No mainnet
 or regtest consensus rule changed. Quantum Shield remains a candidate.
 
 All new tests use synthetic fixtures only.
+
+## F2I — pinned historical RPC capture (2 December 2026)
+
+Pre-batch review of the full R5 tree at 39d1d18435f6911d9c3dba38551cfe73142c14b9
+and earlier Profundus branches (all ancestors) found the existing offline
+scanner but no equivalent pinned historical capture path. Extend that
+scanner, do not duplicate it. New optional export mode calls only
+getblockchaininfo, getblockhash and getblock(hash,2) via a local CLI.
+Requires explicit genesis, tip, height, expected chain (main by default)
+and an unpruned node. Checks both boundaries, each RPC block identity,
+contiguous links and decoded transaction count via existing inventory.
+Preserves JSON numeric tokens and records byte length and SHA256.
+A completion manifest appears only after successful validation; partial
+directories cannot be reused or passed off as completed captures.
+
+Example after independently verifying the intended node and anchor values:
+```sh
+python3 programme/qualification/profundus-identity/witness_inventory.py \
+  --export-dir /path/to/new-evidence-directory --cli /path/to/aurzola-cli \
+  --datadir /path/to/verified-node-data --chain main \
+  --genesis VERIFIED_GENESIS --tip VERIFIED_TIP --height VERIFIED_HEIGHT
+```
+Use a trusted archival node; no RPC secrets or private keys in the report.
+Do not upload chain exports to GitHub automatically. Tip changes fail
+closed; a fresh destination is needed for retry. Initial block download
+and headers are recorded, not used to claim network readiness.
+Synthetic fixtures cover valid capture, digest, no overwrite, tip change,
+wrong block and pruned node. Real historical capture has not been run.
+This is trusted-node evidence, not independent block/merkle authentication
+or proof against transient reorgs. P2SH prevout authentication, UTXO
+classification, independent review and live activation remain blocked.
