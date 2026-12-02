@@ -12,6 +12,34 @@
 #include <openssl/rand.h>
 #include <boost/test/unit_test.hpp>
 #include <memory>
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+#include <atomic>
+#include <openssl/core_names.h>
+#include <openssl/evp.h>
+#include <openssl/params.h>
+namespace {
+// Enabled only around the isolated candidate fixture; the owning scope
+// ends after the adapter joins every queued job.
+std::atomic<bool> fail_pq_import{false};
+std::atomic<unsigned> injected_pq_imports{0};
+struct ImportFaultScope {
+    ImportFaultScope() { injected_pq_imports.store(0); fail_pq_import.store(true); }
+    ~ImportFaultScope() { fail_pq_import.store(false); }
+};
+}
+extern "C" int __real_EVP_PKEY_fromdata(EVP_PKEY_CTX*,EVP_PKEY**,int,OSSL_PARAM[]);
+extern "C" int __wrap_EVP_PKEY_fromdata(EVP_PKEY_CTX* ctx,EVP_PKEY** key,int selection,OSSL_PARAM params[]) {
+    if(fail_pq_import.load() && ctx && params &&
+       EVP_PKEY_CTX_is_a(ctx,"ML-DSA-65") && selection==EVP_PKEY_PUBLIC_KEY) {
+        const auto* p=OSSL_PARAM_locate_const(params,OSSL_PKEY_PARAM_PUB_KEY);
+        if(p && p->data_size==profundus::pq::PUBLIC_KEY_BYTES) {
+            ++injected_pq_imports;
+            return 0;
+        }
+    }
+    return __real_EVP_PKEY_fromdata(ctx,key,selection,params);
+}
+#endif
 
 BOOST_FIXTURE_TEST_SUITE(profundus_adapter_tests, BasicTestingSetup)
 BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
@@ -115,6 +143,39 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
         BOOST_CHECK(valid.result==R::protected_inputs_valid && valid.charged==10);
         const auto sync=run({0,5,10},false);
         BOOST_CHECK(sync.result==valid.result && sync.charged==valid.charged);
+
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+        // Both genuine hybrid checks encounter the injected local import
+        // failure. Check exact invocation count, budget and recovery.
+        {
+            ImportFaultScope fault;
+            const auto result=run();
+            BOOST_CHECK(result.result==R::local_error && result.charged==10);
+            BOOST_CHECK_EQUAL(injected_pq_imports.load(),2U);
+        }
+        BOOST_CHECK(run().result==R::protected_inputs_valid);
+        // A classical mismatch in one input and local provider failure in
+        // the other: never collapse this to a peer-invalid candidate.
+        for(unsigned i=0;i<2;++i) {
+            two.vin[i].scriptWitness.stack[2][0]^=1;
+            {
+                ImportFaultScope fault;
+                const auto result=run();
+                BOOST_CHECK(result.result==R::local_error && result.charged==10);
+                BOOST_CHECK_EQUAL(injected_pq_imports.load(),1U);
+            }
+            two.vin[i].scriptWitness.stack[2][0]^=1;
+            BOOST_CHECK(run().result==R::protected_inputs_valid);
+        }
+        // Over-budget must reject before any provider import.
+        {
+            ImportFaultScope fault;
+            const auto result=run({0,5,9});
+            BOOST_CHECK(result.result==R::over_budget && result.charged==0);
+            BOOST_CHECK_EQUAL(injected_pq_imports.load(),0U);
+        }
+#endif
+
         BOOST_CHECK(run({0,5,9}).result==R::over_budget);
         BOOST_CHECK(run({0,5,10},true,false).result==R::inactive);
         // Corrupt each classical signature independently, then restore.
