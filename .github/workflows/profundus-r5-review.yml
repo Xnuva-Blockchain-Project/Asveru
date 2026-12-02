@@ -31,3 +31,6 @@ jobs:
           print('Unreadable/invalid:', report['unreadable_or_invalid_xml'])
           print('Review inventory only; no release gate closed.')
           PY
+
+      - name: Inspect effective configured module pins
+        run: python3 programme/qualification/profundus-identity/module_pin_inventory.py --root .
