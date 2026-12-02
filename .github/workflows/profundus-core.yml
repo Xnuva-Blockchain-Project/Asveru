@@ -1,7 +1,7 @@
 name: Profundus integrated core smoke
 on:
   push:
-    branches: [development/aurzola-profundus]
+    branches: [development/aurzola-profundus, development/profundus-r5-independence]
     paths:
       - 'aurzola-core/**'
       - 'programme/modules/profundus-*/**'
@@ -133,3 +133,27 @@ jobs:
               raise SystemExit(f'Not every required test passed: {passed}')
           print('Candidate core smoke only; no production QS gate closed.')
           PY
+
+  r5-native-candidate:
+    if: github.ref == 'refs/heads/development/profundus-r5-independence'
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install existing core build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure and build native candidate test
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD
+          cmake -S aurzola-core -B /tmp/prf-build -DCMAKE_BUILD_TYPE=Release -DAURZOLA_ENABLE_QUANTUMSHIELD=ON -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+          cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin
+      - name: Execute affected native adapter suite only
+        run: |
+          ctest --test-dir /tmp/prf-build -R '^profundus_adapter_tests$' --output-on-failure --no-tests=error
+          echo 'Candidate adapter and result transport only; no live consensus qualification.'
