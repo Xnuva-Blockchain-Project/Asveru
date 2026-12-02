@@ -26,7 +26,11 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 #=============================
 # Project / Package metadata
 #=============================
-set(CLIENT_NAME "Aurzola Core")
+set(XNUVA_IDENTITY_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/localisation/identity/aurzola.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XNUVA_IDENTITY_MANIFEST}")
+include(cmake/XnuvaIdentity.cmake)
+xnuva_read_identity("${XNUVA_IDENTITY_MANIFEST}")
+set(CLIENT_NAME "${XNUVA_ID_application_name}")
 set(CLIENT_VERSION_MAJOR 31)
 set(CLIENT_VERSION_MINOR 1)
 set(CLIENT_VERSION_BUILD 0)
@@ -109,6 +113,7 @@ option(BUILD_DAEMON "Build aurzolad executable." ON)
 option(BUILD_GUI "Build aurzola-qt executable." OFF)
 option(BUILD_CLI "Build aurzola-cli executable." ON)
 
+option(XNUVA_LEGACY_ARCHIVE_NAMES "Use historical private static library filenames for external tooling." OFF)
 option(BUILD_TESTS "Build test_bitcoin and other unit test executables." ON)
 option(BUILD_TX "Build aurzola-tx executable." ${BUILD_TESTS})
 option(BUILD_UTIL "Build aurzola-util executable." ${BUILD_TESTS})
@@ -630,7 +635,9 @@ add_subdirectory(src)
 # Linux desktop integration; do not register URI handlers until qualified.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_GUI)
   include(GNUInstallDirs)
-  install(FILES share/applications/aurzola.desktop
+  configure_file(share/applications/xnuva-wallet.desktop.in
+    "${PROJECT_BINARY_DIR}/${XNUVA_ID_project_id}.desktop" @ONLY)
+  install(FILES "${PROJECT_BINARY_DIR}/${XNUVA_ID_project_id}.desktop"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT bitcoin-qt)
   # Size-independent freedesktop fallback; verify icon display during packaging tests.
   install(FILES src/qt/res/icons/aurzola-app.png

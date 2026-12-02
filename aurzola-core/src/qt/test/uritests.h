@@ -15,6 +15,7 @@ class URITests : public QObject
 private Q_SLOTS:
     void uriTests();
     void addressValidatorIdentity();
+    void denominationIdentity();
 };
 
 #endif // BITCOIN_QT_TEST_URITESTS_H

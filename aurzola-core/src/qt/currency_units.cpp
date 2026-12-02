@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <qt/currency_units.h>
+#include <xnuva-build-config.h>
 
 #include <consensus/amount.h>
 
@@ -10,7 +11,7 @@
 
 #include <cassert>
 
-static constexpr auto MAX_DIGITS_BTC = 16;
+static constexpr auto MAX_DISPLAY_DIGITS = 16;
 
 BitcoinUnits::BitcoinUnits(QObject *parent):
         QAbstractListModel(parent),
@@ -31,10 +32,10 @@ QList<BitcoinUnit> BitcoinUnits::availableUnits()
 QString BitcoinUnits::longName(Unit unit)
 {
     switch (unit) {
-    case Unit::BTC: return QString("AUZV");
-    case Unit::mBTC: return QString("mAUZV");
-    case Unit::uBTC: return QString::fromUtf8("µAUZV");
-    case Unit::SAT: return QString("Princeps");
+    case Unit::BTC: return QString::fromUtf8(XNUVA_CURRENCY_TICKER);
+    case Unit::mBTC: return QString::fromUtf8("m" XNUVA_CURRENCY_TICKER);
+    case Unit::uBTC: return QString::fromUtf8("µ" XNUVA_CURRENCY_TICKER);
+    case Unit::SAT: return QString::fromUtf8(XNUVA_CURRENCY_ATOM);
     } // no default case, so the compiler can warn about missing cases
     assert(false);
 }
@@ -44,8 +45,8 @@ QString BitcoinUnits::shortName(Unit unit)
     switch (unit) {
     case Unit::BTC: return longName(unit);
     case Unit::mBTC: return longName(unit);
-    case Unit::uBTC: return QString::fromUtf8("µAUZV");
-    case Unit::SAT: return QString("Princeps");
+    case Unit::uBTC: return QString::fromUtf8("µ" XNUVA_CURRENCY_TICKER);
+    case Unit::SAT: return QString::fromUtf8(XNUVA_CURRENCY_ATOM);
     } // no default case, so the compiler can warn about missing cases
     assert(false);
 }
@@ -53,10 +54,10 @@ QString BitcoinUnits::shortName(Unit unit)
 QString BitcoinUnits::description(Unit unit)
 {
     switch (unit) {
-    case Unit::BTC: return QString("Aurzola");
-    case Unit::mBTC: return QString("Milli-Aurzola (1 / 1" THIN_SP_UTF8 "000)");
-    case Unit::uBTC: return QString("Micro-Aurzola (1 / 1" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
-    case Unit::SAT: return QString("Princeps (1 / 100" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
+    case Unit::BTC: return QString::fromUtf8(XNUVA_CURRENCY_NAME);
+    case Unit::mBTC: return QString::fromUtf8("Milli-" XNUVA_CURRENCY_NAME " (1 / 1" THIN_SP_UTF8 "000)");
+    case Unit::uBTC: return QString::fromUtf8("Micro-" XNUVA_CURRENCY_NAME " (1 / 1" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
+    case Unit::SAT: return QString::fromUtf8(XNUVA_CURRENCY_ATOM " (1 / 100" THIN_SP_UTF8 "000" THIN_SP_UTF8 "000)");
     } // no default case, so the compiler can warn about missing cases
     assert(false);
 }
@@ -94,7 +95,7 @@ QString BitcoinUnits::format(Unit unit, const CAmount& nIn, bool fPlus, Separato
     qint64 quotient = n_abs / coin;
     QString quotient_str = QString::number(quotient);
     if (justify) {
-        quotient_str = quotient_str.rightJustified(MAX_DIGITS_BTC - num_decimals, ' ');
+        quotient_str = quotient_str.rightJustified(MAX_DISPLAY_DIGITS - num_decimals, ' ');
     }
 
     // Use SI-style thin space separators as these are locale independent and can't be

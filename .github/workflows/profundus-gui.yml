@@ -15,6 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        localisation: ['OFF', 'ON']
     steps:
       - run: |
           apt-get update
@@ -22,12 +26,34 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Configure GUI with inherited catalogue compatibility
+      - name: Retrieve pinned localisation dependency
+        if: matrix.localisation == 'ON'
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          cmake -S aurzola-core -B /tmp/prf-gui -DCMAKE_BUILD_TYPE=Release -DAURZOLA_ENABLE_QUANTUMSHIELD=ON -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DWITH_QRENCODE=OFF -DWITH_DBUS=OFF -DXNUVA_SHARED_LOCALISATION=OFF -DWITH_CCACHE=OFF
+          git submodule update --init -- modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = "$(git rev-parse HEAD:modules/localisation)"
+      - name: Configure GUI with selected catalogue mode
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cmake -S aurzola-core -B /tmp/prf-gui -DCMAKE_BUILD_TYPE=Release -DAURZOLA_ENABLE_QUANTUMSHIELD=ON -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON -DWITH_QRENCODE=OFF -DWITH_DBUS=OFF -DXNUVA_SHARED_LOCALISATION=${{ matrix.localisation }} -DWITH_CCACHE=OFF
       - name: Build GUI and GUI tests
-        run: cmake --build /tmp/prf-gui --parallel 2 --target bitcoin-qt test_bitcoin-qt
+        run: cmake --build /tmp/prf-gui --parallel 2 --target xnuva_wallet_gui test_bitcoin-qt
+      - name: Verify canonical and legacy GUI build handles
+        run: |
+          cmake --build /tmp/prf-gui --parallel 2 --target bitcoin-qt
+          test -x /tmp/prf-gui/bin/aurzola-qt
+          test -f /tmp/prf-gui/lib/libxnuva_core_gui.a
+      - name: Verify staged Linux desktop package
+        run: |
+          cmake --install /tmp/prf-gui --prefix /tmp/prf-gui-install --component bitcoin-qt
+          test -x /tmp/prf-gui-install/bin/aurzola-qt
+          test -f /tmp/prf-gui-install/share/pixmaps/aurzola.png
+          desktop=/tmp/prf-gui-install/share/applications/aurzola.desktop
+          test -f "$desktop"
+          grep -Fx 'Name=Aurzola Core' "$desktop"
+          grep -Fx 'Exec=aurzola-qt' "$desktop"
+          grep -Fx 'Icon=aurzola' "$desktop"
+          ! grep -q '^MimeType=' "$desktop"
       - name: Run GUI test suite
         env:
           QT_QPA_PLATFORM: minimal

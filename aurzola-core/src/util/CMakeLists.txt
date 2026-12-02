@@ -39,7 +39,9 @@ add_library(xnuva_core_util STATIC EXCLUDE_FROM_ALL
 
 add_library(xnuva::core_util ALIAS xnuva_core_util)
 add_library(bitcoin_util ALIAS xnuva_core_util)
-set_target_properties(xnuva_core_util PROPERTIES OUTPUT_NAME bitcoin_util)
+if(XNUVA_LEGACY_ARCHIVE_NAMES)
+  set_target_properties(xnuva_core_util PROPERTIES OUTPUT_NAME bitcoin_util)
+endif()
 target_link_libraries(xnuva_core_util
   PRIVATE
     core_interface

@@ -2,8 +2,12 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or https://opensource.org/license/mit/.
 
+#ifndef XNUVA_BUILD_CONFIG_H
+#define XNUVA_BUILD_CONFIG_H
+// Compatibility marker for external code that checks the old guard.
 #ifndef BITCOIN_CONFIG_H
 #define BITCOIN_CONFIG_H
+#endif
 
 /* Version Build */
 #define CLIENT_VERSION_BUILD @CLIENT_VERSION_BUILD@
@@ -97,6 +101,14 @@
 /* Define to the full name of this package. */
 #define CLIENT_NAME "@CLIENT_NAME@"
 
+/* Currency-owned display and advertised identity; not consensus policy. */
+#define XNUVA_CURRENCY_NAME "@XNUVA_ID_project_name@"
+#define XNUVA_CURRENCY_TICKER "@XNUVA_ID_ticker@"
+#define XNUVA_CURRENCY_ATOM "@XNUVA_ID_base_unit_singular@"
+#define XNUVA_CURRENCY_ATOMS "@XNUVA_ID_base_unit_plural@"
+#define XNUVA_CURRENCY_URI_SCHEME "@XNUVA_ID_project_id@"
+#define XNUVA_CURRENCY_URI_PREFIX "@XNUVA_ID_payment_uri_label@"
+
 /* Define to the home page for this package. */
 #define CLIENT_URL "@PROJECT_HOMEPAGE_URL@"
 
@@ -115,4 +127,4 @@
 /* Define if QR support should be compiled in */
 #cmakedefine USE_QRCODE 1
 
-#endif //BITCOIN_CONFIG_H
+#endif // XNUVA_BUILD_CONFIG_H
