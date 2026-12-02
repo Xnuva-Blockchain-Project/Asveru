@@ -7,6 +7,25 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#ifdef PROFUNDUS_TEST_IMPORT_FAULT
+#include <openssl/evp.h>
+// GNU ld wrapping is restricted to this qualification executable.
+// No production API, provider implementation, or consensus rule is changed.
+namespace {
+bool fail_import = false;
+unsigned injected_imports = 0;
+}
+extern "C" int __real_EVP_PKEY_fromdata(EVP_PKEY_CTX*, EVP_PKEY**, int, OSSL_PARAM[]);
+extern "C" int __wrap_EVP_PKEY_fromdata(EVP_PKEY_CTX* ctx, EVP_PKEY** key,
+                                      int selection, OSSL_PARAM params[]) {
+    if (fail_import) {
+        ++injected_imports;
+        return 0; // Simulate ambiguous local provider import failure.
+    }
+    return __real_EVP_PKEY_fromdata(ctx, key, selection, params);
+}
+#endif
+
 using namespace profundus;
 void require(bool ok, const char* reason) {
     if (!ok) throw std::runtime_error(reason);
@@ -41,6 +60,28 @@ int main(int argc,char** argv) {
             require(result==(valid?pq::Result::valid:pq::Result::invalid),"external vector mismatch or local provider error");
             if(valid) {
                 ++positives;
+#ifdef PROFUNDUS_TEST_IMPORT_FAULT
+                const auto before = injected_imports;
+                fail_import = true;
+                const auto fault = provider.verify(key,msg,sig);
+                fail_import = false;
+                require(injected_imports == before+1,"import failure not injected");
+                require(fault == pq::Result::operational_error,"import fault misclassified");
+                require(provider.verify(key,msg,sig)==pq::Result::valid,"recovery after import fault");
+#endif
+                // Deterministic, full-length alternate public keys: these
+                // are peer-input probes, not proof of exhaustive coverage.
+                for (unsigned variant=0; variant<18; ++variant) {
+                    auto altered=key;
+                    if (variant<2) {
+                        for (auto& b:altered) b=variant==0 ? 0 : 255;
+                    } else {
+                        altered[(variant-2)*altered.size()/16]^=1;
+                    }
+                    if (altered==key) continue;
+                    require(provider.verify(altered,msg,sig)==pq::Result::invalid,
+                            "alternate full-length key did not reject normally");
+                }
                 auto changed=msg;
                 if(changed.empty()) changed.push_back(1); else changed[0]^=1;
                 require(provider.verify(key,changed,sig)==pq::Result::invalid,"changed message");
@@ -60,7 +101,11 @@ int main(int argc,char** argv) {
         require(!tx::charge(0,1,0,max),"invalid zero cost");
         require(!tx::charge(9,0,1,8),"invalid existing budget");
         require(tx::charge(*tx::charge(0,2,5,20),2,5,20)==20,"accumulated work");
-        std::cout<<"External vectors and arithmetic contract PASS\n";
+        std::cout<<"External vectors, alternate-key probes and arithmetic contract PASS\n";
+#ifdef PROFUNDUS_TEST_IMPORT_FAULT
+        require(injected_imports==2,"incomplete import fault coverage");
+        std::cout<<"Injected import failure and recovery contract PASS\n";
+#endif
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n'; return 1;
     }
