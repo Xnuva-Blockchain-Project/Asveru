@@ -20,7 +20,10 @@ void fixture(int activation, int epoch)
 {
     const Rules::Params rules{activation, epoch};
     Tracker tracker;
-    tracker.SetVerifiedAnchor(activation - 1, 100);
+    // An anchor at the activation boundary must retain its authenticated
+    // epoch seed after the first header advances the verified tip.
+    assert(tracker.SetVerifiedAnchorAndAncestorSeed(
+        activation - 1, 100, activation - 1, 100, rules));
     const auto context = tracker.GetNextHeaderContext({100, 101}, rules);
     assert(context && context->algorithm == PoWAlgorithm::RandomX && context->seed == 100);
     const std::array<Header, 2> bad{{{100,101},{999,102}}};
