@@ -253,3 +253,12 @@ F2P closes a fixture evidence gap by recovering the wrapping key from
 the backup using the native wallet crypter, not simply retaining the
 original key. See D4 design for caveats. No production wallet record or
 KDF selected. Targeted native execution pending.
+
+## F2Q–F2S grouped checkpoint
+
+Reuse existing candidate native session, coins cache, signed wallet
+fixture and batch runner. Chained-spend rollback fixtures and full
+hybrid-path timing share a targeted native build. Final integrated
+campaign prepared separately, deferred until source freeze. F2P
+remained pending at intake. No production wallet schema, live
+consensus, cost constants or activation selected. See D5.

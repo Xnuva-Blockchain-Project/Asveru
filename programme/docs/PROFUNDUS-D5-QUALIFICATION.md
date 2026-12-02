@@ -57,3 +57,36 @@ until the missing implementation and qualification evidence is complete. D6
 activation planning cannot approve a height ahead of these prerequisites.
 Phoenix rescue remains unchanged. Preserve Golden Standard and six-chain
 independent adoption requirements.
+
+## F2Q–F2S — accelerated integrated qualification preparation
+
+F2O passed at e4505828339d944f83e285959941d721b2b794d3 (run 46871444656).
+F2P at 8f57dc719ba53d03860f22c8d269d47689e093e4 was compiling at intake.
+Use a cumulative descendant branch to preserve its evidence.
+
+F2Q reuses the existing signed native fixture, CandidateBlockSession
+and child CCoinsViewCache. Exercise chained candidate spends, budget
+exhaustion, invalid signatures, local failure and discarded staged
+state; not ConnectBlock, actual undo/reorg or legacy validation.
+F2R observes the existing complete two-input hybrid adapter serially
+and with zero/three background workers, 100 samples each after 10
+warmups. No timing-derived consensus costs. One native build for
+both changes; Python-only identity changes no longer trigger it.
+
+F2S extends run_batch.py with frozen-commit guard, fresh integrated
+build, full CTest inventory and JUnit evidence, optional extended
+functional suite and CSV results. Core mode does not repeat the older
+research harness. After GitHub development and clean dev-machine
+build, run on T620 in a separately isolated lab with OpenSSL >=3.5,
+CMake, compiler, Qt6 (unless headless), functional dependencies and
+adequate free space. Select parallelism to protect production services.
+
+    python3 programme/qualification/profundus-batch/run_batch.py \
+      /path/to/new-evidence --core --expected-commit FROZEN_FULL_SHA \
+      --isolated --jobs 4 --functional
+
+The isolation flag is an operator declaration, not a network sandbox.
+No live data or peers. Headless explicitly omits GUI and requires
+separate GUI evidence. Missing, failed, skipped or unrun tests require
+review, never silent acceptance. No actual machine campaign or production
+gate pass claimed; runner implementation still needs qualification.

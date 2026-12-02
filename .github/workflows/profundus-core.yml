@@ -1,12 +1,13 @@
 name: Profundus integrated core smoke
 on:
   push:
-    branches: [development/aurzola-profundus, development/profundus-r5-independence, development/profundus-f2n-native]
+    branches: [development/aurzola-profundus, development/profundus-r5-independence, development/profundus-f2n-native, development/profundus-f3-consolidation]
     paths:
       - 'aurzola-core/**'
       - 'programme/modules/profundus-*/**'
       - '.github/workflows/profundus-core.yml'
-      - 'programme/qualification/profundus-identity/**'
+      - 'programme/qualification/profundus-identity/*.cpp'
+      - 'programme/qualification/profundus-identity/*.cmake'
   workflow_dispatch:
 permissions:
   contents: read
@@ -135,7 +136,7 @@ jobs:
           PY
 
   r5-native-candidate:
-    if: github.ref == 'refs/heads/development/profundus-r5-independence' || github.ref == 'refs/heads/development/profundus-f2n-native'
+    if: github.ref == 'refs/heads/development/profundus-r5-independence' || github.ref == 'refs/heads/development/profundus-f2n-native' || github.ref == 'refs/heads/development/profundus-f3-consolidation'
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 45
@@ -155,6 +156,13 @@ jobs:
           grep -Fx 'PROFUNDUS_TEST_QUEUED_IMPORT_FAULT:BOOL=ON' /tmp/prf-build/CMakeCache.txt
           cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin
       - name: Execute affected native adapter suite only
+        env:
+          PROFUNDUS_RESOURCE_OBSERVE: '1'
         run: |
-          ctest --test-dir /tmp/prf-build -R '^profundus_adapter_tests$' --output-on-failure --no-tests=error
+          uname -m
+          c++ --version
+          pkgconf --modversion openssl
+          ctest --test-dir /tmp/prf-build -R '^profundus_adapter_tests
+          echo 'Candidate adapter and result transport only; no live consensus qualification.'
+ --verbose --output-on-failure --no-tests=error
           echo 'Candidate adapter and result transport only; no live consensus qualification.'

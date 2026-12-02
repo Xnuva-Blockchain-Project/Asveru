@@ -15,6 +15,10 @@
 #include <openssl/rand.h>
 #include <boost/test/unit_test.hpp>
 #include <memory>
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
 #ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
 #include <atomic>
 #include <openssl/core_names.h>
@@ -282,6 +286,90 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     CMutableTransaction legacy=mtx;
     legacy.vin[0].prevout=legacy_outpoint;
     legacy.vin[0].scriptWitness.stack.clear();
+    // F2Q: chained candidate spends on a disposable child coins cache.
+    // No legacy or whole-block validity is implied by these checks.
+    auto sign_single=[&](CMutableTransaction& spend,const tx::Prevout& input,
+                         const tx::Output& output) {
+        const std::array ins{input};
+        const std::array outs{output};
+        tx::Digest transaction_digest{},input_digest{};
+        BOOST_REQUIRE(tx::transaction_commitment(chain,spend.version,ins,outs,
+            spend.nLockTime,transaction_digest)==tx::Result::ok);
+        BOOST_REQUIRE(tx::spending_commitment(transaction_digest,0,1,input_digest)==tx::Result::ok);
+        const auto signed_bytes=profundus::wallet::sign_candidate(chain,commitment,input_digest,
+            wrapping.bytes,restored_envelope);
+        BOOST_REQUIRE(signed_bytes.has_value());
+        const auto fields=tx::parse_witness(*signed_bytes);
+        BOOST_REQUIRE(fields.has_value());
+        auto& stack=spend.vin[0].scriptWitness.stack;
+        stack.clear();
+        for(const auto item:{fields->classical_key,fields->pq_key,fields->classical_signature,fields->pq_signature})
+            stack.emplace_back(item.begin(),item.end());
+    };
+    CMutableTransaction fund=mtx;
+    fund.vout[0].scriptPubKey=previous_script;
+    sign_single(fund,prevouts[0],tx::Output{900,fixture});
+    const CTransaction fund_tx(fund);
+    const COutPoint funded(fund_tx.GetHash(),0);
+    tx::Digest funded_hash{};
+    const auto fund_hash=fund_tx.GetHash().ToUint256();
+    std::copy(fund_hash.begin(),fund_hash.end(),funded_hash.begin());
+    CMutableTransaction chained=mtx;
+    chained.vin[0].prevout=funded;
+    chained.vout[0].nValue=800;
+    sign_single(chained,tx::Prevout{funded_hash,0,900,fixture,1},tx::Output{800,destination});
+    const CTransaction chained_tx(chained);
+    const COutPoint final_out(chained_tx.GetHash(),0);
+    for(const int workers:{0,3}) {
+        core_adapter::CandidateQueue queue(2,workers);
+        auto staged_attempt=[&](std::uint64_t limit,bool corrupt,bool inject) {
+            CCoinsViewCache staged(&coins);
+            core_adapter::CandidateBlockSession session(5,limit);
+            const auto first=session.CheckNext(fund_tx,staged,genesis,true,nullptr,nullptr,&queue);
+            BOOST_REQUIRE(first.result==R::protected_inputs_valid);
+            BOOST_REQUIRE(staged.SpendCoin(outpoint));
+            AddCoins(staged,fund_tx,2);
+            BOOST_CHECK(!staged.HaveCoin(outpoint));
+            BOOST_CHECK(staged.HaveCoin(funded));
+            CMutableTransaction candidate=chained;
+            if(corrupt) candidate.vin[0].scriptWitness.stack[3][0]^=1;
+            validation::Outcome outcome{};
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+            if(inject) {
+                ImportFaultScope fault;
+                outcome=session.CheckNext(CTransaction(candidate),staged,genesis,true,nullptr,nullptr,&queue);
+                BOOST_CHECK_EQUAL(injected_pq_imports.load(),1U);
+            } else
+#endif
+            {
+                outcome=session.CheckNext(CTransaction(candidate),staged,genesis,true,nullptr,nullptr,&queue);
+            }
+            if(outcome.result==R::protected_inputs_valid) {
+                BOOST_REQUIRE(staged.SpendCoin(funded));
+                AddCoins(staged,chained_tx,2);
+                BOOST_CHECK(!staged.HaveCoin(funded));
+                BOOST_CHECK(staged.HaveCoin(final_out));
+                BOOST_CHECK_EQUAL(session.Used(),10U);
+                BOOST_CHECK(!session.Stopped());
+            } else {
+                BOOST_CHECK(session.Stopped());
+                BOOST_CHECK(staged.HaveCoin(funded));
+                BOOST_CHECK(!staged.HaveCoin(final_out));
+            }
+            // Never flush the disposable child view into the parent.
+            (void)inject;
+            return outcome.result;
+        };
+        BOOST_CHECK(staged_attempt(9,false,false)==R::over_budget);
+        BOOST_CHECK(staged_attempt(10,true,false)==R::invalid_signature_or_key);
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+        BOOST_CHECK(staged_attempt(10,false,true)==R::local_error);
+#endif
+        BOOST_CHECK(staged_attempt(10,false,false)==R::protected_inputs_valid);
+        BOOST_CHECK(coins.HaveCoin(outpoint));
+        BOOST_CHECK(!coins.HaveCoin(funded));
+        BOOST_CHECK(!coins.HaveCoin(final_out));
+    }
     for(const int workers:{0,3}) {
         core_adapter::CandidateQueue queue(2,workers);
         auto next=[&](core_adapter::CandidateBlockSession& session,const CMutableTransaction& input) {
@@ -400,6 +488,32 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
         BOOST_CHECK(run().result==R::invalid_signature_or_key);
         two.vout[0].nValue++;
         BOOST_CHECK(run().result==R::protected_inputs_valid);
+    }
+
+    // F2R: opt-in timing of the full existing two-input hybrid adapter.
+    // Timings never participate in correctness or consensus.
+    if(std::getenv("PROFUNDUS_RESOURCE_OBSERVE")) {
+        using Clock=std::chrono::steady_clock;
+        const CTransaction measured(two);
+        for(const int mode:{-1,0,3}) {
+            core_adapter::CandidateQueue queue(2,std::max(mode,0));
+            std::vector<double> elapsed;
+            elapsed.reserve(100);
+            for(unsigned i=0;i<110;++i) {
+                const auto start=Clock::now();
+                const auto result=core_adapter::CheckCandidate(measured,coins,genesis,true,
+                    {0,5,10},mode<0?ctx.get():nullptr,mode<0?&provider:nullptr,
+                    mode<0?nullptr:&queue);
+                const auto duration=std::chrono::duration<double,std::micro>(Clock::now()-start).count();
+                BOOST_REQUIRE(result.result==R::protected_inputs_valid && result.charged==10);
+                if(i>=10) elapsed.push_back(duration);
+            }
+            std::sort(elapsed.begin(),elapsed.end());
+            std::cout<<"HYBRID_BENCH mode="<<mode<<" inputs=2 samples="<<elapsed.size()
+                <<" median_us="<<elapsed[50]<<" p95_us="<<elapsed[94]
+                <<" max_us="<<elapsed.back()<<'\n';
+        }
+        std::cout<<"HYBRID_BENCH COMPLETE (observational only)\n";
     }
 
     // Use real adapter results, not a synthetic Error() demonstration.
