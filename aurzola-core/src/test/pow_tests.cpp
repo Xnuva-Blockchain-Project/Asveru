@@ -2,7 +2,9 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
+#include <arith_uint256.h>
 #include <chain.h>
+#include <consensus/pow/retarget_arithmetic.h>
 #include <chainparams.h>
 #include <pow.h>
 #include <tao/consensus/pow_algorithm.h>
@@ -323,6 +325,22 @@ BOOST_AUTO_TEST_CASE(aurzola_retarget_fast_slow_and_clamped)
     BOOST_CHECK(!PermittedDifficultyTransition(params,19000,base,0x1d040001U));
     BOOST_CHECK(!PermittedDifficultyTransition(params,19001,base,0x1d020000U));
     BOOST_CHECK(PermittedDifficultyTransition(params,19001,base,base));
+}
+
+// Deliberately small exact integer fixtures with the native fixed-width type.
+BOOST_AUTO_TEST_CASE(neutral_legacy_retarget_arithmetic)
+{
+    using xnuva::consensus_pow::ScaleLegacyTarget;
+    const arith_uint256 limit{1000};
+    BOOST_CHECK(ScaleLegacyTarget(arith_uint256{101}, limit, 3, 2) == 151);
+    // High-bit branch discards an odd low bit before scaling, then shifts back.
+    BOOST_CHECK(ScaleLegacyTarget(arith_uint256{513}, limit, 3, 2) == 768);
+    BOOST_CHECK(ScaleLegacyTarget(arith_uint256{513}, limit, 1, 3) == 170);
+    BOOST_CHECK(ScaleLegacyTarget(arith_uint256{513}, limit, 4, 1) == 1000);
+    // Independent synthetic limit / period configuration.
+    const arith_uint256 other_limit{2000};
+    BOOST_CHECK(ScaleLegacyTarget(arith_uint256{1025}, other_limit, 5, 4) == 1280);
+    BOOST_CHECK(ScaleLegacyTarget(arith_uint256{1023}, other_limit, 5, 4) == 1278);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

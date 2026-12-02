@@ -9,6 +9,7 @@
 
 #include <arith_uint256.h>
 #include <chain.h>
+#include <consensus/pow/retarget_arithmetic.h>
 #include <primitives/block.h>
 #include <uint256.h>
 #include <util/check.h>
@@ -75,23 +76,10 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
 
     // Retarget
     arith_uint256 bnNew;
-    arith_uint256 bnOld;
     bnNew.SetCompact(pindexLast->nBits);
-    bnOld = bnNew;
-    // TAO: intermediate uint256 can overflow by 1 bit
     const arith_uint256 bnPowLimit = UintToArith256(params.powLimit);
-    bool fShift = bnNew.bits() > bnPowLimit.bits() - 1;
-    if (fShift)
-        bnNew >>= 1;
-    bnNew *= nActualTimespan;
-    bnNew /= params.nPowTargetTimespan;
-    if (fShift)
-        bnNew <<= 1;
-
-    if (bnNew > bnPowLimit)
-        bnNew = bnPowLimit;
-
-    return bnNew.GetCompact();
+    return xnuva::consensus_pow::ScaleLegacyTarget(
+        bnNew, bnPowLimit, nActualTimespan, params.nPowTargetTimespan).GetCompact();
 }
 
 
@@ -112,15 +100,8 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         // Calculate the largest difficulty value possible:
         arith_uint256 largest_difficulty_target;
         largest_difficulty_target.SetCompact(old_nbits);
-        const bool largest_shift = largest_difficulty_target.bits() > pow_limit.bits() - 1;
-        if (largest_shift) largest_difficulty_target >>= 1;
-        largest_difficulty_target *= largest_timespan;
-        largest_difficulty_target /= params.nPowTargetTimespan;
-        if (largest_shift) largest_difficulty_target <<= 1;
-
-        if (largest_difficulty_target > pow_limit) {
-            largest_difficulty_target = pow_limit;
-        }
+        largest_difficulty_target = xnuva::consensus_pow::ScaleLegacyTarget(
+            largest_difficulty_target, pow_limit, largest_timespan, params.nPowTargetTimespan);
 
         // Round and then compare this new calculated value to what is
         // observed.
@@ -131,15 +112,8 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         // Calculate the smallest difficulty value possible:
         arith_uint256 smallest_difficulty_target;
         smallest_difficulty_target.SetCompact(old_nbits);
-        const bool smallest_shift = smallest_difficulty_target.bits() > pow_limit.bits() - 1;
-        if (smallest_shift) smallest_difficulty_target >>= 1;
-        smallest_difficulty_target *= smallest_timespan;
-        smallest_difficulty_target /= params.nPowTargetTimespan;
-        if (smallest_shift) smallest_difficulty_target <<= 1;
-
-        if (smallest_difficulty_target > pow_limit) {
-            smallest_difficulty_target = pow_limit;
-        }
+        smallest_difficulty_target = xnuva::consensus_pow::ScaleLegacyTarget(
+            smallest_difficulty_target, pow_limit, smallest_timespan, params.nPowTargetTimespan);
 
         // Round and then compare this new calculated value to what is
         // observed.
