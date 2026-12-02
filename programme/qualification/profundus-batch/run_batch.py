@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Run Profundus research checks or an isolated integrated test campaign."""
 import argparse
+import ast
 import collections
 import csv
 import os
@@ -105,6 +106,107 @@ def native(evidence):
     return sorted(passed)
 
 
+def functional_inventory(runner):
+    """Extract the exact extended list without importing or executing runner code.
+    Only the pinned literal list schema and named benchmark entry are supported.
+    BUILD_BENCH is explicitly OFF for this campaign.
+    """
+    tree = ast.parse(runner.read_text(encoding="utf-8"))
+    values = {}
+    for node in tree.body:
+        if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name):
+            name = node.targets[0].id
+            if name in ("EXTENDED_SCRIPTS","BASE_SCRIPTS","TOOL_BENCH_SANITY_CHECK","ALL_SCRIPTS"):
+                if name in values:
+                    raise ValueError("duplicate functional inventory assignment")
+                values[name] = node.value
+    benchmark = ast.literal_eval(values["TOOL_BENCH_SANITY_CHECK"])
+    if benchmark != "tool_bench_sanity_check.py":
+        raise ValueError("unexpected benchmark script")
+    combined = values["ALL_SCRIPTS"]
+    if not (isinstance(combined,ast.BinOp) and isinstance(combined.op,ast.Add)
+            and isinstance(combined.left,ast.Name) and combined.left.id=="EXTENDED_SCRIPTS"
+            and isinstance(combined.right,ast.Name) and combined.right.id=="BASE_SCRIPTS"):
+        raise ValueError("unexpected functional runner combined inventory")
+    names = []
+    for group in ("EXTENDED_SCRIPTS","BASE_SCRIPTS"):
+        if not isinstance(values[group],ast.List):
+            raise ValueError("unsupported functional list schema")
+        for item in values[group].elts:
+            if isinstance(item,ast.Name) and item.id=="TOOL_BENCH_SANITY_CHECK":
+                name = benchmark
+            else:
+                name = ast.literal_eval(item)
+            if not isinstance(name,str) or not name.split() or not name.split()[0].endswith(".py"):
+                raise ValueError("invalid functional test name")
+            names.append(name)
+    if not names or len(names)!=len(set(names)):
+        raise ValueError("empty or duplicate functional inventory")
+    return names
+
+
+def result_summary(expected, rows, exit_code):
+    """Account for every expected entry; never silently accept missing or skipped tests."""
+    if not expected or len(expected)!=len(set(expected)):
+        raise ValueError("invalid expected test inventory")
+    observed = [name for name,_ in rows]
+    categories = {status:sorted(name for name,s in rows if s==status)
+                  for status in ("Passed","Failed","Skipped")}
+    missing = sorted(set(expected)-set(observed))
+    unexpected = sorted(set(observed)-set(expected))
+    duplicates = sorted(n for n,count in collections.Counter(observed).items() if count>1)
+    unknown = sorted((name,status) for name,status in rows if status not in categories)
+    return {"passed":categories["Passed"],"failed":categories["Failed"],
+            "skipped":categories["Skipped"],"missing":missing,"unexpected":unexpected,
+            "duplicates":duplicates,"unknown_status":unknown,"exit_code":exit_code,
+            "complete":not (exit_code or categories["Failed"] or categories["Skipped"]
+                            or missing or unexpected or duplicates or unknown)}
+
+
+def ctest_summary(expected, xml, exit_code):
+    rows = []
+    for case in ET.parse(xml).getroot().iter("testcase"):
+        name = case.get("name")
+        if not name:
+            raise ValueError("missing JUnit test name")
+        if any(case.find(tag) is not None for tag in ("failure","error")):
+            status = "Failed"
+        elif case.find("skipped") is not None or case.get("status")=="notrun":
+            status = "Skipped"
+        elif case.get("status")=="run":
+            status = "Passed"
+        else:
+            status = "Unknown"
+        rows.append((name,status))
+    return result_summary(expected,rows,exit_code)
+
+
+def functional_summary(expected, output, exit_code):
+    with output.open(newline="",encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames!=["test","status","duration(seconds)"]:
+            raise ValueError("unexpected functional result header")
+        rows = list(reader)
+    if any(set(row)!={"test","status","duration(seconds)"} or
+           not row["test"] or not row["status"] or not row["duration(seconds)"]
+           for row in rows):
+        raise ValueError("malformed functional result row")
+    totals = [r for r in rows if r["test"]=="ALL"]
+    result = result_summary(expected,[(r["test"],r["status"]) for r in rows if r["test"]!="ALL"],exit_code)
+    result["total_status"] = totals[0]["status"] if len(totals)==1 else "INVALID"
+    result["complete"] = result["complete"] and result["total_status"]=="Passed"
+    return result
+
+
+def file_digest(path):
+    # Build and test logs can be very large; never read the whole log into RAM.
+    with path.open("rb") as inp:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda:inp.read(1024*1024),b""):
+            digest.update(chunk)
+        return digest.hexdigest()
+
+
 def core_campaign(evidence, args, report):
     """Fresh integrated build, all registered CTests, optional extended functional suite."""
     build = evidence / "core-build"
@@ -114,7 +216,7 @@ def core_campaign(evidence, args, report):
     run(["pkgconf","--atleast-version=3.5","openssl"],evidence / "core-openssl-check.log")
     flags = ["-DCMAKE_BUILD_TYPE=Release","-DAURZOLA_ENABLE_QUANTUMSHIELD=ON",
              "-DXNUVA_ENABLE_RANDOMX=ON","-DENABLE_IPC=OFF","-DENABLE_WALLET=ON",
-             "-DBUILD_TESTS=ON","-DBUILD_DAEMON=ON","-DBUILD_CLI=ON",
+             "-DBUILD_TESTS=ON","-DBUILD_DAEMON=ON","-DBUILD_CLI=ON","-DBUILD_BENCH=OFF",
              "-DWITH_CCACHE=OFF","-DPROFUNDUS_TEST_QUEUED_IMPORT_FAULT=ON",
              "-DBUILD_GUI=" + ("OFF" if args.headless else "ON"),
              "-DBUILD_GUI_TESTS=" + ("OFF" if args.headless else "ON"),
@@ -145,51 +247,31 @@ def core_campaign(evidence, args, report):
     report["core_required_tests"] = sorted(required)
     env = dict(os.environ)
     env["QT_QPA_PLATFORM"] = "minimal"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     xml = evidence/"core-results.xml"
     with (evidence/"core-ctest.log").open("xb") as log:
         result = subprocess.run(["ctest","--test-dir",str(build),"--parallel",str(args.jobs),
             "--output-on-failure","--no-tests=error","--output-junit",str(xml)],
             stdout=log,stderr=subprocess.STDOUT,env=env,check=False)
-    cases = list(ET.parse(xml).getroot().iter("testcase"))
-    observed = [case.get("name") for case in cases]
-    passed,skipped,failed = [],[],[]
-    for case in cases:
-        name = case.get("name")
-        if any(case.find(tag) is not None for tag in ("failure","error")):
-            failed.append(name)
-        elif case.find("skipped") is not None or case.get("status","run") != "run":
-            skipped.append(name)
-        else:
-            passed.append(name)
-    missing = sorted(set(names)-set(observed))
-    unexpected = sorted(set(observed)-set(names))
-    duplicates = sorted(n for n,count in collections.Counter(observed).items() if count>1)
-    report["core_results"] = {"passed":sorted(passed),"failed":sorted(failed),
-        "skipped":sorted(skipped),"missing":missing,"unexpected":unexpected,
-        "duplicates":duplicates,"exit_code":result.returncode}
-    complete = not (result.returncode or failed or missing or unexpected or duplicates or skipped)
+    report["core_results"] = ctest_summary(names,xml,result.returncode)
+    complete = report["core_results"]["complete"]
     if args.functional:
         runner = build/"test"/"functional"/"test_runner.py"
         if not runner.is_file():
             raise RuntimeError("configured functional runner missing")
+        expected = functional_inventory(runner)
+        (evidence/"functional-inventory.json").write_text(json.dumps(expected,indent=2)+"\n",encoding="utf-8")
+        report["functional_inventory_count"] = len(expected)
         output = evidence/"functional-results.csv"
         scratch = evidence/"functional-tmp"
         scratch.mkdir()
         # Isolated host/VM is an operator prerequisite, not a sandbox created here.
         with (evidence/"functional.log").open("xb") as log:
-            result = subprocess.run([sys.executable,str(runner),"--extended",
+            result = subprocess.run([sys.executable,"-B",str(runner),"--extended",
                 "--jobs",str(args.jobs),"--tmpdirprefix",str(scratch),"--resultsfile",str(output)],
-                stdout=log,stderr=subprocess.STDOUT,cwd=build,check=False)
-        with output.open(newline="",encoding="utf-8") as f:
-            rows = list(csv.DictReader(f))
-        totals = [r for r in rows if r["test"] == "ALL"]
-        tests = [r for r in rows if r["test"] != "ALL"]
-        report["functional_results"] = {"counts":dict(collections.Counter(r["status"] for r in tests)),
-            "nonpassing":[r for r in tests if r["status"] != "Passed"],"exit_code":result.returncode}
-        if (result.returncode or len(totals)!=1 or totals[0]["status"]!="Passed" or not tests
-                or len({r["test"] for r in tests})!=len(tests)
-                or any(r["status"]!="Passed" for r in tests)):
-            complete = False
+                stdout=log,stderr=subprocess.STDOUT,cwd=build,env=env,check=False)
+        report["functional_results"] = functional_summary(expected,output,result.returncode)
+        complete = complete and report["functional_results"]["complete"]
     else:
         report["functional_results"] = "NOT_RUN"
         complete = False
@@ -255,7 +337,7 @@ def main():
                                                encoding="utf-8")
         files = sorted(p for p in evidence.iterdir() if p.is_file())
         (evidence / "SHA256SUMS").write_text("".join(
-            hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n" for p in files),
+            file_digest(p)+"  "+p.name+"\n" for p in files),
             encoding="utf-8")
         print(f"Evidence: {evidence / 'summary.json'}")
 

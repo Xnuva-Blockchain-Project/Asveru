@@ -103,3 +103,26 @@ files and same-tip partitioned native comparison. See R5H-F2A for exact
 operator instructions. Python-only checks are qualified separately.
 Actual archival capture and native UTXO scan require isolated chain
 data; do not confuse prepared tooling with the D5-04 evidence gate.
+
+## F3J–F3L — integrated campaign evidence accounting
+
+F3G–F3I exact 3c066504a6e94132fc8ff558030b426828bab307 passed six
+historical tooling tests in run 46916238728 at 15:34:37 UTC.
+No historical chain data was captured or reconciled.
+
+F3J audits the existing T620 runner and native functional runner
+rather than replacing either. With BUILD_BENCH explicitly OFF,
+extract the pinned literal extended test inventory (including argument
+variants) without importing or executing the runner. F3K checks
+JUnit and CSV result identities against expected lists, rejects
+missing, duplicate, unexpected, skipped, failed or unknown results
+even with zero process exit status, and records individual names.
+F3L streams large log hashes, disables Python bytecode writes during
+functional tests, and adds a separate Python-only CI workflow.
+The complete campaign intentionally reports REVIEW_REQUIRED if a
+configured test legitimately skips; the operator must review reasons,
+not silently exclude tests. Benchmark expansion is not included.
+No full machine campaign has been run, no isolation is created by the
+runner, no production or activation gate passed. Targeted fixtures
+verify evidence accounting only; exact native build and actual
+functional results remain required.

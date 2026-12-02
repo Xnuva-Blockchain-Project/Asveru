@@ -1,0 +1,26 @@
+name: Profundus integrated campaign evidence contract
+on:
+  push:
+    branches: [development/profundus-f3-consolidation]
+    paths:
+      - 'programme/qualification/profundus-batch/*.py'
+      - '.github/workflows/profundus-campaign.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  campaign-evidence:
+    if: github.ref == 'refs/heads/development/profundus-f3-consolidation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Qualify affected evidence accounting only
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          git rev-parse HEAD
+          python3 -m unittest discover -s programme/qualification/profundus-batch -p test_campaign.py -v
+          python3 programme/qualification/profundus-batch/run_batch.py --help
