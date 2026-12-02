@@ -54,6 +54,8 @@ jobs:
           /tmp/prf-fee-fallback-contract
           c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/tx_structure_contract.cpp -o /tmp/prf-tx-structure-contract
           /tmp/prf-tx-structure-contract
+          c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/tx_locks_contract.cpp -o /tmp/prf-tx-locks-contract
+          /tmp/prf-tx-locks-contract
           python3 programme/qualification/profundus-identity/audit.py --root . --output /tmp/profundus-identity.json
           python3 - <<'PY'
           import json, subprocess
