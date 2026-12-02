@@ -126,3 +126,12 @@ No full machine campaign has been run, no isolation is created by the
 runner, no production or activation gate passed. Targeted fixtures
 verify evidence accounting only; exact native build and actual
 functional results remain required.
+
+F3J correction: run 46917204679 passed five fixtures but failed the
+actual native functional runner inventory test. The existing runner
+uses two named literal entries, TOOL_BENCH_SANITY_CHECK and
+TEST_FRAMEWORK_UNIT_TESTS (line 239). The parser previously supported
+only the former. Explicitly recognise both exact literals; require
+both in the inventory, reject unknown names and altered/missing
+entries, and keep non-executing AST parsing. No test exclusion or
+native source changes. Replacement Python-only qualification pending.

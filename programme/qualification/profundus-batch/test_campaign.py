@@ -13,6 +13,7 @@ class CampaignTests(unittest.TestCase):
         self.assertGreater(len(names),100)
         self.assertIn("feature_pruning.py",names)
         self.assertIn("tool_bench_sanity_check.py",names)
+        self.assertIn("feature_framework_unit_tests.py",names)
         self.assertIn("p2p_node_network_limited.py --v1transport",names)
         self.assertEqual(len(names),len(set(names)))
 
@@ -20,14 +21,18 @@ class CampaignTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"runner.py"
             source=('TOOL_BENCH_SANITY_CHECK="tool_bench_sanity_check.py"\n'
+                    'TEST_FRAMEWORK_UNIT_TESTS="feature_framework_unit_tests.py"\n'
                     'EXTENDED_SCRIPTS=["a.py"]\n'
-                    'BASE_SCRIPTS=[TOOL_BENCH_SANITY_CHECK,"b.py"]\n'
+                    'BASE_SCRIPTS=[TOOL_BENCH_SANITY_CHECK,TEST_FRAMEWORK_UNIT_TESTS,"b.py"]\n'
                     'ALL_SCRIPTS=EXTENDED_SCRIPTS+BASE_SCRIPTS\n')
             path.write_text(source)
-            self.assertEqual(functional_inventory(path),["a.py","tool_bench_sanity_check.py","b.py"])
+            self.assertEqual(functional_inventory(path),["a.py","tool_bench_sanity_check.py","feature_framework_unit_tests.py","b.py"])
             for changed in (source.replace('"b.py"','"a.py"'),
                             source.replace('EXTENDED_SCRIPTS+BASE_SCRIPTS','BASE_SCRIPTS'),
-                            source.replace('"b.py"','dangerous()')):
+                            source.replace('"b.py"','dangerous()'),
+                            source.replace('"b.py"','UNKNOWN_ENTRY'),
+                            source.replace('feature_framework_unit_tests.py','unexpected.py'),
+                            source.replace(',TEST_FRAMEWORK_UNIT_TESTS,',',')):
                 path.write_text(changed)
                 self.assertRaises(ValueError,functional_inventory,path)
 

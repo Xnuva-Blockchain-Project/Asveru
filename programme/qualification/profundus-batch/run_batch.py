@@ -108,21 +108,23 @@ def native(evidence):
 
 def functional_inventory(runner):
     """Extract the exact extended list without importing or executing runner code.
-    Only the pinned literal list schema and named benchmark entry are supported.
+    Only the pinned literal list schema and two known named entries are supported.
     BUILD_BENCH is explicitly OFF for this campaign.
     """
     tree = ast.parse(runner.read_text(encoding="utf-8"))
+    named_entries = {"TOOL_BENCH_SANITY_CHECK":"tool_bench_sanity_check.py",
+                     "TEST_FRAMEWORK_UNIT_TESTS":"feature_framework_unit_tests.py"}
     values = {}
     for node in tree.body:
         if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name):
             name = node.targets[0].id
-            if name in ("EXTENDED_SCRIPTS","BASE_SCRIPTS","TOOL_BENCH_SANITY_CHECK","ALL_SCRIPTS"):
+            if name in ("EXTENDED_SCRIPTS","BASE_SCRIPTS","ALL_SCRIPTS") or name in named_entries:
                 if name in values:
                     raise ValueError("duplicate functional inventory assignment")
                 values[name] = node.value
-    benchmark = ast.literal_eval(values["TOOL_BENCH_SANITY_CHECK"])
-    if benchmark != "tool_bench_sanity_check.py":
-        raise ValueError("unexpected benchmark script")
+    for name,expected in named_entries.items():
+        if name not in values or ast.literal_eval(values[name])!=expected:
+            raise ValueError("missing or unexpected named functional entry: "+name)
     combined = values["ALL_SCRIPTS"]
     if not (isinstance(combined,ast.BinOp) and isinstance(combined.op,ast.Add)
             and isinstance(combined.left,ast.Name) and combined.left.id=="EXTENDED_SCRIPTS"
@@ -133,8 +135,10 @@ def functional_inventory(runner):
         if not isinstance(values[group],ast.List):
             raise ValueError("unsupported functional list schema")
         for item in values[group].elts:
-            if isinstance(item,ast.Name) and item.id=="TOOL_BENCH_SANITY_CHECK":
-                name = benchmark
+            if isinstance(item,ast.Name):
+                if item.id not in named_entries:
+                    raise ValueError("unsupported named functional entry: "+item.id)
+                name = named_entries[item.id]
             else:
                 name = ast.literal_eval(item)
             if not isinstance(name,str) or not name.split() or not name.split()[0].endswith(".py"):
@@ -142,6 +146,8 @@ def functional_inventory(runner):
             names.append(name)
     if not names or len(names)!=len(set(names)):
         raise ValueError("empty or duplicate functional inventory")
+    if not set(named_entries.values()).issubset(names):
+        raise ValueError("missing required named functional test")
     return names
 
 
