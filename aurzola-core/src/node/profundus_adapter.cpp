@@ -5,6 +5,7 @@
 #include <primitives/transaction.h>
 #include <algorithm>
 #include <set>
+#include <memory>
 
 namespace profundus::core_adapter {
 namespace {
@@ -16,11 +17,53 @@ tx::Digest RawHash(const uint256& hash) {
 bool IsFixture(const CScript& script) {
     return script.size()==34 && script[0]==validation::FIXTURE_MARKER && script[1]==32;
 }
+validation::Result DispatchCandidate(CandidateQueue& queue,const tx::Digest& chain,
+    std::span<const validation::VerificationTask> tasks) {
+    using R=validation::Result;
+    if(tasks.empty() || tasks.size()>tx::MAX_RECORDS) return R::local_error;
+    const auto chunks=std::min(tasks.size(),MAX_CANDIDATE_CHUNKS);
+    std::array<R,MAX_CANDIDATE_CHUNKS> results;
+    results.fill(R::local_error);
+    std::vector<CandidateCheckJob> work;
+    work.reserve(chunks);
+    for(std::size_t i=0;i<chunks;++i) {
+        const auto begin=i*tasks.size()/chunks;
+        const auto end=(i+1)*tasks.size()/chunks;
+        work.push_back({&chain,tasks.subspan(begin,end-begin),&results[i]});
+    }
+    // All borrowed storage outlives Complete and the RAII controller.
+    CCheckQueueControl<CandidateCheckJob> control(queue);
+    control.Add(std::move(work));
+    if(control.Complete().has_value()) return R::local_error;
+    auto result=R::protected_inputs_valid;
+    for(std::size_t i=0;i<chunks;++i)
+        result=validation::merge_verification(result,results[i]);
+    return result;
+}
+}
+std::optional<int> CandidateCheckJob::operator()() const noexcept {
+    using R=validation::Result;
+    *result=R::local_error;
+    try {
+        pq::Provider provider;
+        std::unique_ptr<secp256k1_context,decltype(&secp256k1_context_destroy)>
+            classical(secp256k1_context_create(SECP256K1_CONTEXT_NONE),secp256k1_context_destroy);
+        if(!classical || !provider.ready()) return std::nullopt;
+        auto outcome=R::protected_inputs_valid;
+        for(const auto& task:tasks)
+            outcome=validation::merge_verification(outcome,
+                validation::verify_task(*chain,task,classical.get(),&provider));
+        *result=outcome;
+    } catch(...) {
+        *result=R::local_error;
+    }
+    // Never short-circuit the native queue on a candidate failure.
+    return std::nullopt;
 }
 validation::Outcome CheckCandidate(const CTransaction& transaction,
     const CCoinsView& coins,const uint256& genesis,bool lab_active,
     validation::WorkBudget budget,const secp256k1_context* classical,
-    const pq::Provider* provider) noexcept {
+    const pq::Provider* provider,CandidateQueue* queue) noexcept {
     using validation::Result;
     auto fail=[&](Result result){return validation::Outcome{result,budget.used};};
     if(transaction.IsCoinBase() || transaction.vin.empty() || transaction.vout.empty() ||
@@ -73,9 +116,14 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
             outputs.push_back({static_cast<std::uint64_t>(output.nValue),
                 tx::Bytes(output.scriptPubKey.data(),output.scriptPubKey.size())});
         }
+        validation::VerificationExecutor executor;
+        if(queue) executor=[queue](const tx::Digest& chain,
+            std::span<const validation::VerificationTask> tasks) {
+                return DispatchCandidate(*queue,chain,tasks);
+            };
         return validation::check_protected_inputs(lab_active,RawHash(genesis),
             transaction.version,inputs,outputs,transaction.nLockTime,authorizations,
-            budget,classical,provider);
+            budget,classical,provider,executor);
     } catch(...) {
         return fail(Result::local_error);
     }
