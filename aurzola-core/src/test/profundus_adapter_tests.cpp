@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include <node/profundus_adapter.h>
 #include <wallet_keys.hpp>
+#include <wallet/sqlite.h>
+#include <util/translation.h>
 #include <coins.h>
 #include <checkqueue.h>
 #include <consensus/validation.h>
@@ -56,9 +58,73 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     tx::Digest chain{}, raw_txid{};
     std::copy(genesis.begin(),genesis.end(),chain.begin());
     std::copy(txid.begin(),txid.end(),raw_txid.begin());
-    const auto created=wallet::generate(chain,wrapping.bytes);
+    const auto created=profundus::wallet::generate(chain,wrapping.bytes);
     BOOST_REQUIRE(created.has_value());
     const auto& commitment=created->public_pair.commitment;
+    // F2O: exercise the real wallet DB backend on disposable fixture
+    // directories only. These keys are test labels, not wallet record
+    // names or a production schema. The wrapping key stays in memory.
+    const auto source_dir=m_path_root/"profundus-fixture-source";
+    const auto backup_dir=m_path_root/"profundus-fixture-backup";
+    BOOST_REQUIRE(fs::create_directory(source_dir));
+    BOOST_REQUIRE(fs::create_directory(backup_dir));
+    ::wallet::DatabaseOptions options;
+    options.require_format=::wallet::DatabaseFormat::SQLITE;
+    options.require_create=true;
+    options.use_unsafe_sync=false;
+    ::wallet::DatabaseStatus status{};
+    bilingual_str error;
+    const std::string record_key="profundus-fixture-envelope";
+    const std::string aborted_key="profundus-fixture-uncommitted";
+    const std::vector<std::uint8_t> original(created->encrypted.begin(),created->encrypted.end());
+    auto db=::wallet::MakeSQLiteDatabase(source_dir,options,status,error);
+    BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
+    {
+        auto batch=db->MakeBatch();
+        BOOST_REQUIRE(batch->TxnBegin());
+        BOOST_REQUIRE(batch->Write(record_key,original,false));
+        BOOST_REQUIRE(batch->TxnCommit());
+        BOOST_REQUIRE(!batch->Write(record_key,original,false));
+        BOOST_REQUIRE(batch->TxnBegin());
+        auto modified=original;
+        modified.back()^=1;
+        BOOST_REQUIRE(batch->Write(record_key,modified,true));
+        BOOST_REQUIRE(batch->Write(aborted_key,modified,false));
+        // Destruction of an uncommitted native batch must roll back.
+    }
+    db.reset();
+    options.require_create=false;
+    options.require_existing=true;
+    BOOST_REQUIRE(fs::exists(::wallet::SQLiteDataFile(source_dir)));
+    db=::wallet::MakeSQLiteDatabase(source_dir,options,status,error);
+    BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
+    {
+        auto batch=db->MakeBatch();
+        std::vector<std::uint8_t> readback;
+        BOOST_REQUIRE(batch->Read(record_key,readback));
+        BOOST_CHECK(readback==original);
+        BOOST_CHECK(!batch->Exists(aborted_key));
+    }
+    const auto backup_path=::wallet::SQLiteDataFile(backup_dir);
+    BOOST_REQUIRE(!fs::exists(backup_path));
+    BOOST_REQUIRE(db->Backup(fs::PathToString(backup_path)));
+    db.reset();
+    BOOST_REQUIRE(fs::exists(backup_path));
+    std::vector<std::uint8_t> restored_envelope;
+    {
+        auto restored_db=::wallet::MakeSQLiteDatabase(backup_dir,options,status,error);
+        BOOST_REQUIRE(restored_db && status==::wallet::DatabaseStatus::SUCCESS);
+        auto batch=restored_db->MakeBatch();
+        BOOST_REQUIRE(batch->Read(record_key,restored_envelope));
+        BOOST_CHECK(!batch->Exists(aborted_key));
+        BOOST_REQUIRE(restored_envelope==original);
+    }
+    const auto restored_pair=profundus::wallet::recover_public(chain,commitment,
+        wrapping.bytes,restored_envelope);
+    BOOST_REQUIRE(restored_pair.has_value());
+    BOOST_CHECK(restored_pair->classical==created->public_pair.classical);
+    BOOST_CHECK(restored_pair->post_quantum==created->public_pair.post_quantum);
+
     std::array<std::uint8_t,34> fixture{};
     fixture[0]=validation::FIXTURE_MARKER;fixture[1]=32;
     std::copy(commitment.begin(),commitment.end(),fixture.begin()+2);
@@ -78,7 +144,7 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     tx::Digest digest{},spending{};
     BOOST_REQUIRE(tx::transaction_commitment(chain,2,prevouts,outputs,0,digest)==tx::Result::ok);
     BOOST_REQUIRE(tx::spending_commitment(digest,0,1,spending)==tx::Result::ok);
-    const auto witness=wallet::sign_candidate(chain,commitment,spending,wrapping.bytes,created->encrypted);
+    const auto witness=profundus::wallet::sign_candidate(chain,commitment,spending,wrapping.bytes,restored_envelope);
     BOOST_REQUIRE(witness.has_value());
     const auto parsed=tx::parse_witness(*witness);
     BOOST_REQUIRE(parsed.has_value());
@@ -123,7 +189,7 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     for(std::uint32_t i=0;i<2;++i) {
         tx::Digest bound{};
         BOOST_REQUIRE(tx::spending_commitment(two_digest,i,2,bound)==tx::Result::ok);
-        const auto signed_input=wallet::sign_candidate(chain,commitment,bound,wrapping.bytes,created->encrypted);
+        const auto signed_input=profundus::wallet::sign_candidate(chain,commitment,bound,wrapping.bytes,created->encrypted);
         BOOST_REQUIRE(signed_input.has_value());
         const auto fields=tx::parse_witness(*signed_input);
         BOOST_REQUIRE(fields.has_value());
@@ -142,7 +208,7 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     tx::Digest second_digest{},second_spending{};
     BOOST_REQUIRE(tx::transaction_commitment(chain,2,second_prevouts,outputs,0,second_digest)==tx::Result::ok);
     BOOST_REQUIRE(tx::spending_commitment(second_digest,0,1,second_spending)==tx::Result::ok);
-    const auto second_witness=wallet::sign_candidate(chain,commitment,second_spending,wrapping.bytes,created->encrypted);
+    const auto second_witness=profundus::wallet::sign_candidate(chain,commitment,second_spending,wrapping.bytes,created->encrypted);
     BOOST_REQUIRE(second_witness.has_value());
     const auto second_fields=tx::parse_witness(*second_witness);
     BOOST_REQUIRE(second_fields.has_value());

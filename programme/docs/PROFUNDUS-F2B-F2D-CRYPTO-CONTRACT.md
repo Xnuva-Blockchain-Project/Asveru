@@ -231,3 +231,16 @@ peer handling or index mutation changed; actual propagation through
 block connection, mempool, mining, reorg and restart remains open.
 No witness identifier or activation selected. Native hybrid resource
 measurements, real history and wallet persistence remain open.
+
+## F2N verified; F2O native wallet storage evidence
+
+F2N exact 3f618d8f9e5f2dd2abdde08427a2fb0787f3ab8f, run 46867964585,
+native adapter suite 1/1 passed at 11:22:54 UTC, fault injection ON.
+The production state/cache/peer propagation gate remains open.
+F2O extends that same fixture to persist the encrypted laboratory
+envelope using existing native SQLite wallet database transactions,
+verify rollback, reopen, back up and restore the envelope and use it
+for candidate signing. See PROFUNDUS-D4-WALLET-DESIGN.md for scope.
+Only test and documentation files changed; no production record,
+wrapping-key persistence or native consensus integration selected.
+Targeted execution pending.

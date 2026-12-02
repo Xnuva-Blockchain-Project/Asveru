@@ -88,3 +88,28 @@ or claim QS-006 passed from this checkpoint.
 Initial reusable adoption targets remain all six XNUVA currencies, each with
 its own chain-specific activation, wallet, monetary and (where applicable)
 staking/revival qualification.
+
+## F2O — native database backup-to-candidate-spend fixture (2 December 2026)
+
+Pre-batch inspection of the consolidated F2N tree, wallet_keys.hpp/cpp,
+wallet_keys_tests.cpp, migration model and native wallet/db.h and
+wallet/sqlite.cpp confirmed that authenticated envelope generation,
+recovery and hybrid signing already exist. No durable database I/O
+or native backup-to-spend proof was present in the candidate module.
+Reuse the native SQLiteDatabase and DatabaseBatch; no additional
+storage engine or candidate cryptographic implementation.
+
+The existing native adapter fixture creates two fresh test directories
+under BasicTestingSetup's temporary root. It writes only the encrypted
+candidate envelope under a test-only label in a native database
+transaction, verifies no-overwrite behavior, leaves a second update
+uncommitted, reopens the database, verifies rollback and calls the
+existing native Backup API. It opens the separate backup, recovers
+both public keys from the persisted envelope and uses that envelope
+for the existing signed candidate spend. No real wallet, real funds,
+production record names or changes to the wallet loader. The independent
+wrapping key and expected commitment remain in memory: this does NOT
+prove independent recovery of the wrapping key, process/power-loss
+durability, wallet format compatibility, KDF integration or restored
+production wallet ownership. No activation or release. Targeted
+native fixture execution pending.
