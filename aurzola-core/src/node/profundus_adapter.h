@@ -1,19 +1,35 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <validation.hpp>
+#include <checkqueue.h>
 #include <uint256.h>
 class CTransaction;
 class CCoinsView;
 namespace profundus::core_adapter {
+// Isolated candidate queue: at most four chunks per transaction. This is
+// a laboratory scheduling bound, not a consensus limit. Each chunk owns
+// its cryptographic contexts for the duration of its work.
+inline constexpr std::size_t MAX_CANDIDATE_CHUNKS=4;
+struct CandidateCheckJob {
+    const tx::Digest* chain;
+    std::span<const validation::VerificationTask> tasks;
+    validation::Result* result;
+    std::optional<int> operator()() const noexcept;
+};
+using CandidateQueue=CCheckQueue<CandidateCheckJob>;
 // Development-only native core adapter. Deliberately not invoked by
 // ConnectBlock, mempool, mining, RPC or production wallet operations.
 // Caller must hold the relevant chainstate synchronization and supply the
 // authenticated current coins view. The synthetic marker is NOT a witness
 // version or a spendable production output. No whole-transaction validity.
+// Optional caller-owned dedicated queue must outlive this synchronous call.
+// Queued checks own their contexts; supplied context/provider are used only
+// in the synchronous path. Workers never read the coins view.
 [[nodiscard]] validation::Outcome CheckCandidate(
     const CTransaction& transaction, const CCoinsView& coins,
     const uint256& genesis, bool lab_active, validation::WorkBudget budget,
-    const secp256k1_context* classical, const pq::Provider* provider) noexcept;
+    const secp256k1_context* classical, const pq::Provider* provider,
+    CandidateQueue* queue=nullptr) noexcept;
 
 // Candidate-only disposition. Not a consensus validity decision. Inactive
 // means the laboratory check is unavailable, not that an input is invalid.
