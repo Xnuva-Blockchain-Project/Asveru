@@ -10,6 +10,7 @@
 #include <arith_uint256.h>
 #include <chain.h>
 #include <consensus/pow/retarget_arithmetic.h>
+#include <consensus/pow/target_work.h>
 #include <primitives/block.h>
 #include <uint256.h>
 #include <util/check.h>
@@ -136,17 +137,7 @@ bool CheckProofOfWork(uint256 hash, unsigned int nBits, const Consensus::Params&
 
 std::optional<arith_uint256> DeriveTarget(unsigned int nBits, const uint256 pow_limit)
 {
-    bool fNegative;
-    bool fOverflow;
-    arith_uint256 bnTarget;
-
-    bnTarget.SetCompact(nBits, &fNegative, &fOverflow);
-
-    // Check range
-    if (fNegative || bnTarget == 0 || fOverflow || bnTarget > UintToArith256(pow_limit))
-        return {};
-
-    return bnTarget;
+    return xnuva::consensus_pow::DecodeLimitedTarget<arith_uint256>(nBits, UintToArith256(pow_limit));
 }
 
 bool CheckProofOfWorkImpl(uint256 hash, unsigned int nBits, const Consensus::Params& params)

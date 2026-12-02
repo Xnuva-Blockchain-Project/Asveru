@@ -5,6 +5,7 @@
 #include <arith_uint256.h>
 #include <chain.h>
 #include <consensus/pow/retarget_arithmetic.h>
+#include <consensus/pow/target_work.h>
 #include <chainparams.h>
 #include <pow.h>
 #include <tao/consensus/pow_algorithm.h>
@@ -341,6 +342,29 @@ BOOST_AUTO_TEST_CASE(neutral_legacy_retarget_arithmetic)
     const arith_uint256 other_limit{2000};
     BOOST_CHECK(ScaleLegacyTarget(arith_uint256{1025}, other_limit, 5, 4) == 1280);
     BOOST_CHECK(ScaleLegacyTarget(arith_uint256{1023}, other_limit, 5, 4) == 1278);
+}
+
+BOOST_AUTO_TEST_CASE(neutral_target_work_contract)
+{
+    using namespace xnuva::consensus_pow;
+    // Compact 0x01010000 decodes to 1, giving 2^255 work.
+    const auto one = DecodePositiveTarget<arith_uint256>(0x01010000U);
+    BOOST_REQUIRE(one.has_value());
+    BOOST_CHECK(*one == 1);
+    arith_uint256 expected{1};
+    expected <<= 255;
+    BOOST_CHECK(WorkForCompact<arith_uint256>(0x01010000U) == expected);
+    BOOST_CHECK(GetBitsProof(0x01010000U) == expected);
+    // 0x01030000 decodes to 3; 2^256 / 4 = 2^254.
+    expected >>= 1;
+    BOOST_CHECK(WorkForCompact<arith_uint256>(0x01030000U) == expected);
+    BOOST_CHECK(!DecodeLimitedTarget<arith_uint256>(0x01030000U, arith_uint256{2}));
+    BOOST_CHECK(DecodeLimitedTarget<arith_uint256>(0x01030000U, arith_uint256{3}).has_value());
+    for (const auto bits : {0U, 0x01810000U, 0x23010000U}) {
+        BOOST_CHECK(!DecodePositiveTarget<arith_uint256>(bits));
+        BOOST_CHECK(WorkForCompact<arith_uint256>(bits) == 0);
+        BOOST_CHECK(GetBitsProof(bits) == 0);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()
