@@ -167,3 +167,10 @@ production flag is chosen. Before using a real wallet: independently
 review authenticated metadata, KDF/key custody and version compatibility,
 integrate wallet lock, ownership, backup and migration lifecycle.
 No protected receiving, addresses, real funds or mainnet activation.
+
+F3A–F3C correction: run 46887184868 failed to compile the trailing-byte
+negative fixture because DatabaseBatch::Write cannot serialize a
+DataStream value. Use the existing pair serializer (first then second,
+no length prefix) to append exactly one byte. Strict record decoding
+and all negative assertions retained. No wallet adapter or production
+code change. Replacement targeted qualification pending.

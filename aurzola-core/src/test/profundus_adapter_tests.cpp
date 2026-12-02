@@ -239,8 +239,10 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
         BOOST_REQUIRE(batch->TxnAbort());
         BOOST_REQUIRE(batch->TxnBegin());
         // Raw serialized record with trailing data must not silently decode.
-        DataStream extended;
-        extended << wallet_lab::Record{1,created->encrypted} << std::uint8_t{0};
+        // DatabaseBatch::Write serializes its value; DataStream itself is
+        // not a serializable value. A pair writes the record then one byte
+        // without adding a container length prefix.
+        const auto extended=std::make_pair(wallet_lab::Record{1,created->encrypted},std::uint8_t{0});
         BOOST_REQUIRE(batch->Write(record_key,extended,true));
         BOOST_CHECK(!wallet_lab::ReadEncrypted(*batch,chain,commitment).has_value());
         BOOST_REQUIRE(batch->TxnAbort());
