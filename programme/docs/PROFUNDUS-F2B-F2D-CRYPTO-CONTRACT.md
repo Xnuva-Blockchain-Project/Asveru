@@ -20,3 +20,30 @@ to consensus-invalid by assumption. Actual fault injection, peer-controlled
 input classification and synchronous/queued native error propagation
 remain necessary. F2D arithmetic fixtures are not block-wide enforcement.
 No production output version, native enforcement, activation or release.
+
+## Continuation checkpoint — F2C/F2E (2 December 2026)
+
+F2C extends the existing vector harness at 69a8db9487d7077eb3caf7817a4793df2753ea6c
+with full-length alternate-key probes and test-only import fault injection.
+Execution evidence is not yet verified. Import ambiguity remains open.
+
+F2E reuses the native adapter and CCheckQueue. Source review established
+that the legacy queue stops after its first error, and ConnectBlock maps
+script failures to consensus-invalid. Do not route candidate operational
+faults through that path. The isolated candidate disposition reducer
+preserves local deferral over candidate rejection, irrespective of order.
+The existing native fixture tests missing-provider handling; the queue
+contract tests 49 ordered pairs with zero and three worker threads,
+using only synthetic outcomes and independent result slots. The native
+Error state is demonstrated without modifying its live callers.
+No candidate disposition proves whole-transaction or block validity.
+
+The existing core workflow now has an R5-specific job limited to the
+affected native adapter suite. The full integrated workflow on the
+consolidated branch remains unchanged. Compilation and execution are
+unverified at this checkpoint. The next unfinished task is actual bounded
+cryptographic work dispatch with immutable authenticated prevouts and
+per-worker provider ownership, followed by native state/cache/peer error
+propagation and activation qualification. No mainnet, Phoenix, witness
+version, wallet or monetary changes. Do not merge or activate on this
+evidence alone.
