@@ -26,7 +26,11 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 #=============================
 # Project / Package metadata
 #=============================
-set(CLIENT_NAME "Aurzola Core")
+set(XNUVA_IDENTITY_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/localisation/identity/aurzola.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XNUVA_IDENTITY_MANIFEST}")
+include(cmake/XnuvaIdentity.cmake)
+xnuva_read_identity("${XNUVA_IDENTITY_MANIFEST}")
+set(CLIENT_NAME "${XNUVA_ID_application_name}")
 set(CLIENT_VERSION_MAJOR 31)
 set(CLIENT_VERSION_MINOR 1)
 set(CLIENT_VERSION_BUILD 0)
