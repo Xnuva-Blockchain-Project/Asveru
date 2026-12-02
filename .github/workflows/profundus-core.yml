@@ -60,6 +60,8 @@ jobs:
           /tmp/prf-tx-value-contract
           c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/merkle_contract.cpp -o /tmp/prf-merkle-contract
           /tmp/prf-merkle-contract
+          c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/merkle_path_contract.cpp -o /tmp/prf-merkle-path-contract
+          /tmp/prf-merkle-path-contract
           python3 programme/qualification/profundus-identity/audit.py --root . --output /tmp/profundus-identity.json
           python3 - <<'PY'
           import json, subprocess
