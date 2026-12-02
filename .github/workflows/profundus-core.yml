@@ -58,6 +58,8 @@ jobs:
           /tmp/prf-tx-locks-contract
           c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/tx_value_contract.cpp -o /tmp/prf-tx-value-contract
           /tmp/prf-tx-value-contract
+          c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/merkle_contract.cpp -o /tmp/prf-merkle-contract
+          /tmp/prf-merkle-contract
           python3 programme/qualification/profundus-identity/audit.py --root . --output /tmp/profundus-identity.json
           python3 - <<'PY'
           import json, subprocess
@@ -74,7 +76,7 @@ jobs:
           cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin profundus_pq_provider_tests profundus_protected_tx_tests profundus_validation_tests profundus_wallet_keys_tests
       - name: Qualify affected native PoW, chain and amount regressions
         run: |
-          ctest --test-dir /tmp/prf-build -R '^(pow_tests|chain_tests|amount_tests|util_tests|feefrac_tests|transaction_tests)$' --output-on-failure --no-tests=error
+          ctest --test-dir /tmp/prf-build -R '^(pow_tests|chain_tests|amount_tests|util_tests|feefrac_tests|transaction_tests|merkle_tests)$' --output-on-failure --no-tests=error
       - name: Execute exact new test inventory
         run: |
           python3 - <<'PY'
