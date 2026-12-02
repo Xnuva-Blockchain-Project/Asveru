@@ -39,3 +39,8 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m unittest discover -s programme/qualification/profundus-identity -p test_operator_tooling.py -v
+
+      - name: Exercise new manual generation fixture
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s programme/qualification/profundus-identity -p test_manual_generation.py -v
