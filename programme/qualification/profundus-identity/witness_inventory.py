@@ -50,6 +50,43 @@ def outpoint(txid, index):
     return txid, index
 
 
+def candidate_digest(rows):
+    """Canonical SHA256 of sorted outpoint/script tuples; not a chainstate hash."""
+    digest = hashlib.sha256()
+    for (txid, index), raw in sorted(rows.items()):
+        digest.update((txid + ":" + str(index) + ":" + raw.hex() + "\n").encode("ascii"))
+    return digest.hexdigest()
+
+
+def compare_native_scan(report, scan):
+    """Compare a complete native raw-descriptor scan at the same pinned tip."""
+    contract = report["candidate_scan_contract"]
+    scripts = set(contract["script_hex"])
+    if not scripts:
+        raise ValueError("empty historical candidate script inventory; no native scan comparison")
+    if (scan.get("success") is not True or type(scan.get("height")) is not int or
+            scan["height"] != report["height"] or scan.get("bestblock") != report["tip"]):
+        raise ValueError("native scan incomplete or wrong snapshot")
+    if type(scan.get("txouts")) is not int or scan["txouts"] < 0 or not isinstance(scan.get("unspents"), list):
+        raise ValueError("malformed native scan")
+    rows = {}
+    for entry in scan["unspents"]:
+        point = outpoint(entry["txid"], entry["vout"])
+        raw = script(entry["scriptPubKey"])
+        if raw.hex() not in scripts or point in rows:
+            raise ValueError("unexpected script or duplicate native outpoint")
+        rows[point] = raw
+    if len(rows) > scan["txouts"]:
+        raise ValueError("inconsistent native scan count")
+    matched = len(rows) == contract["expected_outpoints"] and candidate_digest(rows) == contract["expected_sha256"]
+    if not matched:
+        raise ValueError("native chainstate candidate set differs from historical replay")
+    return {"status": "candidate_sets_match", "height": report["height"],
+            "tip": report["tip"], "matched_outpoints": len(rows),
+            "sha256": candidate_digest(rows),
+            "scope": "same-tip trusted-node comparison for observed scripts only; not independent consensus validation"}
+
+
 def inventory(lines, genesis, tip, height, bind_prevouts=False, track_unspent=False):
     if track_unspent and not bind_prevouts:
         raise ValueError("unspent inventory requires prevout evidence")
@@ -57,6 +94,7 @@ def inventory(lines, genesis, tip, height, bind_prevouts=False, track_unspent=Fa
     # database or consensus replay. Ambiguous duplicate outpoints fail closed.
     tracked = {}
     revealed = {}
+    historical_scripts = set()
 
     native, wrapped = collections.Counter(), collections.Counter()
     bound, nonmatching = collections.Counter(), collections.Counter()
@@ -134,8 +172,10 @@ def inventory(lines, genesis, tip, height, bind_prevouts=False, track_unspent=Fa
                     point = outpoint(txid, i)
                     if point in tracked:
                         raise ValueError("ambiguous duplicate unspent outpoint")
-                    if h != 0 and (witness(raw) or p2sh(raw)):
-                        tracked[point] = raw
+                    if witness(raw) or p2sh(raw):
+                        historical_scripts.add(raw.hex())
+                        if h != 0:
+                            tracked[point] = raw
         previous = block_hash
         seen += 1
     if seen != height + 1 or previous != tip:
@@ -175,6 +215,12 @@ def inventory(lines, genesis, tip, height, bind_prevouts=False, track_unspent=Fa
             "scope": "trusted history replay of candidate scripts only; not node UTXO proof",
         }
         report["limitations"][2] = "candidate-only unspent replay; no independent UTXO or activation proof"
+        report["candidate_scan_contract"] = {
+            "script_hex": sorted(historical_scripts),
+            "scan_objects": ["raw(" + raw + ")" for raw in sorted(historical_scripts)],
+            "expected_outpoints": len(tracked),
+            "expected_sha256": candidate_digest(tracked),
+        }
     return report
 
 def export_snapshot(rpc, directory, genesis, tip, height, chain, bind_prevouts=False):
@@ -274,6 +320,7 @@ def verify_capture(directory, genesis, tip, height, chain, track_unspent=False):
         raise ValueError("capture integrity mismatch")
     comparison = dict(report)
     comparison.pop("candidate_unspent_evidence", None)
+    comparison.pop("candidate_scan_contract", None)
     if track_unspent:
         comparison["limitations"] = list(comparison["limitations"])
         comparison["limitations"][2] = "does not classify unspent outputs or establish safe activation"
@@ -308,6 +355,7 @@ def main():
     mode.add_argument("--export-dir", type=pathlib.Path)
     mode.add_argument("--verify-dir", type=pathlib.Path)
     p.add_argument("--track-unspent", action="store_true")
+    p.add_argument("--native-scan", type=pathlib.Path, help="compare saved native scantxoutset JSON, never execute RPC")
     p.add_argument("--cli", type=pathlib.Path)
     p.add_argument("--datadir", type=pathlib.Path)
     p.add_argument("--conf", type=pathlib.Path)
@@ -318,10 +366,15 @@ def main():
     p.add_argument("--height", required=True, type=int)
     p.add_argument("--output", type=pathlib.Path)
     a = p.parse_args()
+    if a.native_scan is not None and (a.verify_dir is None or not a.track_unspent):
+        p.error('--native-scan requires --verify-dir and --track-unspent')
     if a.verify_dir is not None:
         if a.output is None or a.cli is not None or a.datadir is not None or a.conf is not None or a.bind_prevouts:
             p.error("--verify-dir requires --output and uses capture manifest mode")
         report = verify_capture(a.verify_dir, a.genesis, a.tip, a.height, a.chain, a.track_unspent)
+        if a.native_scan is not None:
+            with a.native_scan.open(encoding="utf-8") as native:
+                report["native_scan_comparison"] = compare_native_scan(report, json.load(native))
         with a.output.open("x", encoding="utf-8") as out:
             json.dump(report, out, indent=2)
             out.write("\n")

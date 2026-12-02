@@ -111,3 +111,38 @@ python3 programme/qualification/profundus-identity/witness_inventory.py \
 Keep source capture private and immutable. Hashes detect byte changes
 relative to the supplied manifest, not a maliciously replaced manifest.
 No live capture, independent validation, activation or release.
+
+## F2L — offline native chainstate candidate comparison
+
+F2K run 46865788227 passed five historical fixtures at exact
+1e2a1a0089629f447debe8b1bc855144c6d6c0ee (10:54:01 UTC).
+Pre-batch tree and source inspection established existing native
+scantxoutset supports exact raw(script) descriptors and returns
+success, height, bestblock and outpoint/script tuples. Reuse it.
+No new RPC or node implementation.
+
+The replay now records the set of ALL observed native witness/P2SH
+scripts, including spent scripts and genesis shapes, and a sorted
+outpoint/script SHA256 commitment for the apparent unspent set.
+A later operator can extract candidate_scan_contract.scan_objects
+as the descriptor array for native scantxoutset start, then save the
+complete JSON result. Only use an isolated archival chainstate copy:
+the native RPC can flush chainstate and scan the entire UTXO database.
+Do not run it automatically against a production node or assume a
+large descriptor array fits CLI argument limits. Plan the operator
+invocation after measuring descriptor count. Empty inventories do not
+authorize a successful native comparison.
+
+Rerun the local offline --verify-dir ... --track-unspent command
+with --native-scan /path/to/saved-scan.json and a fresh --output.
+It rejects incomplete/wrong-tip results, unexpected scripts,
+duplicates and missing/extra or altered outpoints. Compare only
+same-tip results. This is trusted-node corroboration for the
+observed script set, not independent UTXO completeness, history
+authentication, monetary reconciliation or activation authorization.
+No scan executed here. New synthetic comparison fixtures pending CI.
+
+Full-suite regression remains reserved for the final frozen candidate
+on the T620, with a fresh development-machine build first, isolated
+from production services and wallets. Keep targeted GitHub checks
+during development; do not claim release qualification from fixtures.

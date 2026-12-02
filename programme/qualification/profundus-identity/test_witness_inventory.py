@@ -4,7 +4,7 @@ import unittest
 import tempfile
 import hashlib
 from pathlib import Path
-from witness_inventory import inventory, witness, single_push, export_snapshot, verify_capture
+from witness_inventory import inventory, witness, single_push, export_snapshot, verify_capture, compare_native_scan
 
 class WitnessInventoryTests(unittest.TestCase):
     def test_shapes(self):
@@ -153,6 +153,38 @@ class WitnessInventoryTests(unittest.TestCase):
                     "p2sh_without_matching_revealed_witness_shape":1,"tracked_outpoints":3,
                     "scope":"trusted history replay of candidate scripts only; not node UTXO proof"}
         self.assertEqual(scan()["candidate_unspent_evidence"],expected)
+        report = scan()
+        contract = report["candidate_scan_contract"]
+        self.assertEqual(set(contract["scan_objects"]),
+                         {"raw("+raw+")" for raw in (native,wrapped,unknown)})
+        native_result = {"success":True,"height":2,"bestblock":tip,"txouts":10,
+                         "unspents":[{"txid":x,"vout":2,"scriptPubKey":wrapped},
+                                     {"txid":x,"vout":3,"scriptPubKey":unknown},
+                                     {"txid":y,"vout":0,"scriptPubKey":native}]}
+        result = compare_native_scan(report,native_result)
+        self.assertEqual(result["matched_outpoints"],3)
+        self.assertEqual(result["status"],"candidate_sets_match")
+        native_result["unspents"].reverse()
+        self.assertEqual(compare_native_scan(report,native_result),result)
+        native_result["success"] = False
+        self.assertRaises(ValueError,compare_native_scan,report,native_result)
+        native_result["success"] = True
+        native_result["bestblock"] = g
+        self.assertRaises(ValueError,compare_native_scan,report,native_result)
+        native_result["bestblock"] = tip
+        row = native_result["unspents"].pop()
+        self.assertRaises(ValueError,compare_native_scan,report,native_result)
+        native_result["unspents"].append(row)
+        native_result["unspents"].append(row)
+        self.assertRaises(ValueError,compare_native_scan,report,native_result)
+        native_result["unspents"].pop()
+        old = row["scriptPubKey"]
+        row["scriptPubKey"] = "51"
+        self.assertRaises(ValueError,compare_native_scan,report,native_result)
+        row["scriptPubKey"] = old
+        row["vout"] += 100
+        self.assertRaises(ValueError,compare_native_scan,report,native_result)
+
         b2["tx"][0]["vin"][0]["vout"] = 99
         self.assertRaises(ValueError,scan)
         b2["tx"][0]["vin"][0]["vout"] = 0
