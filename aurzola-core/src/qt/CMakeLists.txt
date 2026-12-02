@@ -295,7 +295,7 @@ if(XNUVA_SHARED_LOCALISATION)
   xnuva_add_localisation(
     xnuva_core_gui
     IDENTITY
-      "${PROJECT_SOURCE_DIR}/localisation/identity/aurzola.json"
+      "${XNUVA_IDENTITY_MANIFEST}"
     SOURCE_INVENTORY
       "${PROJECT_SOURCE_DIR}/localisation/source-inventory.ts"
   )

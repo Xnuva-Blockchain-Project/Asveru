@@ -635,7 +635,9 @@ add_subdirectory(src)
 # Linux desktop integration; do not register URI handlers until qualified.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_GUI)
   include(GNUInstallDirs)
-  install(FILES share/applications/aurzola.desktop
+  configure_file(share/applications/xnuva-wallet.desktop.in
+    "${PROJECT_BINARY_DIR}/${XNUVA_ID_project_id}.desktop" @ONLY)
+  install(FILES "${PROJECT_BINARY_DIR}/${XNUVA_ID_project_id}.desktop"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT bitcoin-qt)
   # Size-independent freedesktop fallback; verify icon display during packaging tests.
   install(FILES src/qt/res/icons/aurzola-app.png
