@@ -42,6 +42,8 @@ jobs:
           /tmp/prf-pow-contract
           c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/seed_tracker_contract.cpp -o /tmp/prf-seed-contract
           /tmp/prf-seed-contract
+          c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/ancestry_contract.cpp -o /tmp/prf-ancestry-contract
+          /tmp/prf-ancestry-contract
           python3 programme/qualification/profundus-identity/audit.py --root . --output /tmp/profundus-identity.json
           python3 - <<'PY'
           import json, subprocess
@@ -57,7 +59,7 @@ jobs:
         run: |
           cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin profundus_pq_provider_tests profundus_protected_tx_tests profundus_validation_tests profundus_wallet_keys_tests
       - name: Qualify affected native proof-of-work regressions
-        run: ctest --test-dir /tmp/prf-build -R '^pow_tests$' --output-on-failure --no-tests=error
+        run: ctest --test-dir /tmp/prf-build -R '^(pow_tests|chain_tests)$' --output-on-failure --no-tests=error
       - name: Execute exact new test inventory
         run: |
           python3 - <<'PY'

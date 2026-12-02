@@ -38,4 +38,24 @@ int main()
     // Exercise parent-only traversal without a skip pointer.
     const Index child{256, &main.back(), nullptr};
     assert(GetAncestor(&child, 0) == &main.front());
+    const auto check = [](bool ok) { assert(ok); };
+    assert(LastCommonAncestor(&main.back(), &fork.back(), check) == &main[127]);
+    assert(LastCommonAncestor(&fork.back(), &main[100], check) == &main[100]);
+    assert(LastCommonAncestor(&fork[20], &fork[20], check) == &fork[20]);
+    assert(LastCommonAncestor(&main[200], &fork[3], check) == &main[127]);
+    // Give branches different IDs, retaining identical IDs on shared ancestry.
+    const auto hash_of = [&](const Index& node) {
+        return GetAncestor(&main.back(), node.nHeight) == &node
+            ? node.nHeight : node.nHeight + 1000;
+    };
+    const auto locator = LocatorEntries<int>(&main.back(), hash_of);
+    const std::vector<int> expected{255,254,253,252,251,250,249,248,247,246,245,244,242,238,230,214,182,118,0};
+    assert(locator == expected);
+    const auto fork_locator = LocatorEntries<int>(&fork.back(), hash_of);
+    assert(fork_locator.size() == expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        assert(fork_locator[i] == expected[i] + (expected[i] >= 128 ? 1000 : 0));
+    }
+    assert(LocatorEntries<int>(static_cast<const Index*>(nullptr), hash_of).empty());
+    assert(LocatorEntries<int>(&main.front(), hash_of) == std::vector<int>{0});
 }
