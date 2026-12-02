@@ -1,7 +1,7 @@
 name: Profundus F2 standalone cryptographic contract
 on:
   push:
-    branches: [development/profundus-r5-independence]
+    branches: [development/profundus-r5-independence, development/profundus-f2m-resources]
     paths:
       - 'programme/modules/profundus-pq-provider/**'
       - 'programme/modules/profundus-protected-tx/**'
@@ -34,3 +34,32 @@ jobs:
           t=programme/modules/profundus-protected-tx
           c++ -std=c++20 -O2 -DPROFUNDUS_TEST_IMPORT_FAULT -I "$p" -I "$t" "$p/provider.cpp" "$t/protected_tx.cpp" programme/qualification/profundus-identity/pq_vector_contract.cpp -Wl,--wrap=EVP_PKEY_fromdata -lcrypto -o /tmp/prf-vectors
           /tmp/prf-vectors /tmp/prf-vectors.txt
+
+  resource-observation:
+    if: github.ref == 'refs/heads/development/profundus-f2m-resources'
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git g++ python3 libssl-dev pkgconf time
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Observe pinned provider verification resources
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD
+          uname -m
+          cat /etc/os-release
+          c++ --version
+          pkgconf --modversion openssl
+          pkgconf --atleast-version=3.5 openssl
+          dpkg-query -W libssl-dev g++
+          python3 programme/qualification/profundus-identity/fetch_pq_vectors.py /tmp/prf-vectors.txt
+          sha256sum /tmp/prf-vectors.txt
+          p=programme/modules/profundus-pq-provider
+          t=programme/modules/profundus-protected-tx
+          c++ -std=c++20 -O2 -pthread -I "$p" -I "$t" "$p/provider.cpp" "$t/protected_tx.cpp" programme/qualification/profundus-identity/pq_vector_contract.cpp -lcrypto -o /tmp/prf-resource
+          /usr/bin/time -v /tmp/prf-resource --benchmark /tmp/prf-vectors.txt

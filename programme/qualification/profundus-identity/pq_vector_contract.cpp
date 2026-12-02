@@ -7,6 +7,12 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <chrono>
+#include <thread>
+#include <array>
+#include <exception>
+#include <iomanip>
 #ifdef PROFUNDUS_TEST_IMPORT_FAULT
 #include <openssl/evp.h>
 // GNU ld wrapping is restricted to this qualification executable.
@@ -44,8 +50,94 @@ std::vector<std::uint8_t> hex(const std::string& s) {
         out.push_back(static_cast<std::uint8_t>((nibble(s[i])<<4)|nibble(s[i+1])));
     return out;
 }
+// Observational resource measurements only, on the existing pinned
+// vectors. No timing-dependent correctness or consensus decisions.
+using Clock = std::chrono::steady_clock;
+struct Probe {
+    std::string label;
+    std::vector<std::uint8_t> key, msg, sig;
+    pq::Result expected;
+};
+void benchmark(const char* path) {
+    std::ifstream f(path);
+    require(bool(f),"benchmark vectors unavailable");
+    std::vector<Probe> probes;
+    std::string label,k,m,s;
+    int valid=0;
+    while(f>>label>>valid>>k>>m>>s) {
+        require(valid==0||valid==1,"unexpected expected result");
+        probes.push_back({label,hex(k),hex(m),hex(s),
+                          valid?pq::Result::valid:pq::Result::invalid});
+    }
+    require(f.eof()&&probes.size()==3,"incomplete benchmark vectors");
+    constexpr unsigned warm_count=200, cold_count=30;
+    auto verify=[&](pq::Provider& provider,const Probe& probe) {
+        require(provider.verify(probe.key,probe.msg,probe.sig)==probe.expected,
+                "benchmark verification mismatch");
+    };
+    auto summary=[](const std::string& label,std::vector<double> times) {
+        require(!times.empty(),"no timing samples");
+        std::sort(times.begin(),times.end());
+        const auto p95=(times.size()*95+99)/100-1;
+        std::cout<<std::fixed<<std::setprecision(3)
+                 <<"BENCH "<<label<<" samples="<<times.size()
+                 <<" median_us="<<times[times.size()/2]
+                 <<" p95_us="<<times[p95]<<" max_us="<<times.back()<<'\n';
+    };
+    for(const auto& probe:probes) {
+        pq::Provider provider;
+        require(provider.ready(),"benchmark provider unavailable");
+        for(unsigned i=0;i<10;++i) verify(provider,probe);
+        std::vector<double> warm,cold;
+        warm.reserve(warm_count); cold.reserve(cold_count);
+        for(unsigned i=0;i<warm_count;++i) {
+            auto start=Clock::now();
+            verify(provider,probe);
+            warm.push_back(std::chrono::duration<double,std::micro>(Clock::now()-start).count());
+        }
+        for(unsigned i=0;i<cold_count;++i) {
+            auto start=Clock::now();
+            {
+                pq::Provider fresh;
+                require(fresh.ready(),"fresh provider unavailable");
+                verify(fresh,probe);
+            }
+            cold.push_back(std::chrono::duration<double,std::micro>(Clock::now()-start).count());
+        }
+        summary(probe.label+"-warm",warm);
+        summary(probe.label+"-create-verify-destroy",cold);
+    }
+    for(unsigned workers:{1U,4U}) {
+        std::array<std::exception_ptr,4> errors{};
+        const auto start=Clock::now();
+        std::vector<std::jthread> threads;
+        threads.reserve(workers);
+        for(unsigned i=0;i<workers;++i) {
+            threads.emplace_back([&,i] {
+                try {
+                    pq::Provider provider;
+                    require(provider.ready(),"worker provider unavailable");
+                    for(unsigned j=0;j<warm_count;++j)
+                        verify(provider,probes[(i+j)%probes.size()]);
+                } catch(...) { errors[i]=std::current_exception(); }
+            });
+        }
+        for(auto& thread:threads) thread.join();
+        for(unsigned i=0;i<workers;++i) if(errors[i]) std::rethrow_exception(errors[i]);
+        const auto seconds=std::chrono::duration<double>(Clock::now()-start).count();
+        require(seconds>0,"invalid observed elapsed time");
+        std::cout<<"BENCH mixed-workers="<<workers<<" verifications="<<workers*warm_count
+                 <<" elapsed_s="<<seconds<<" observed_per_s="<<workers*warm_count/seconds<<'\n';
+    }
+    std::cout<<"BENCH COMPLETE (observational only; no consensus limits selected)\n";
+}
+
 int main(int argc,char** argv) {
     try {
+        if(argc==3 && std::string(argv[1])=="--benchmark") {
+            benchmark(argv[2]);
+            return 0;
+        }
         require(argc==2,"vector path required");
         pq::Provider provider;
         require(provider.ready(),"provider unavailable");

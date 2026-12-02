@@ -158,3 +158,35 @@ existing witness inventory and Phoenix's read-only verbosity-3 RPC
 to bind candidate redeem scripts to the supplied undo-derived P2SH
 commitment. See PROFUNDUS-R5H-F2A.md for limitations. No native source
 changes. Actual chain evidence and independent review remain open.
+
+## F2M — observational provider resource benchmarking (2 December 2026)
+
+F2L historical workflow 46866298706 passed five fixtures at exact
+e4c2aed132db7d5bb14ed436dc8cad327517ddb6 (10:57:12 UTC).
+F2J native smoke remained running when this batch was prepared.
+Use a descendant development/profundus-f2m-resources branch so
+neither the ongoing R5 build nor historical qualification is cancelled.
+
+Pre-batch inspection found existing native general benchmarks,
+independent pinned vectors, provider implementation and work arithmetic,
+but no candidate-provider resource harness in the inspected tree.
+Default-branch search of Xnuva-QuantumShield returned no equivalent;
+this is not proof of absence from every external repository.
+Reuse the existing vector harness in an optional --benchmark mode,
+without repeating the existing vector/arithmetic qualification job.
+Observe valid and invalid pinned cases, warm verification (200 samples
+per case), create/verify/destroy (30 per case), and one/four independent
+provider workers (200 checks per worker). All measured calls must return
+the expected verdict. Record compiler/provider versions, architecture,
+input SHA256, median/p95/max elapsed time, aggregate throughput and
+process peak RSS/CPU time. GitHub uses a separate lightweight job;
+no full node compilation, native consensus change or local machine work.
+
+CI timings are observational, variable and not worst-case evidence.
+Process peak RSS is not a per-worker allocation measurement. The
+worker mix includes context creation and scheduling, and does not prove
+simultaneous execution. No calibrated consensus resource constants,
+cross-architecture equivalence, adversarial coverage, or complete hybrid
+pipeline costs are inferred. Native hybrid/end-to-end resource calibration,
+independent review and T620 measurements remain required.
+Pending execution evidence.
