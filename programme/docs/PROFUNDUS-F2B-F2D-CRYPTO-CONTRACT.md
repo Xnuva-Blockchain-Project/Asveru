@@ -280,3 +280,12 @@ entered and completed, fault injection enabled. F2W–F2Y remove candidate
 record limits from legacy-only checks, extend native mixed/dependent
 block dry-run and verify native legacy checks and callback fault
 transport. See D3. No new module or production rule. Targeted tests pending.
+
+## F3A–F3C checkpoint
+
+F2W–F2Y verified 2/2 affected tests at f87cc5a, run 46884460158.
+F3A–F3C extract native laboratory wallet record storage, strict read,
+authenticated recovery and signing from the already qualified SQLite
+fixture, with negative cases in the same targeted native build. See
+D4. No production wallet schema, flag, KDF or consensus change.
+Pending qualification.

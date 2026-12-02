@@ -3,6 +3,7 @@
 #include <wallet_keys.hpp>
 #include <wallet/sqlite.h>
 #include <wallet/crypter.h>
+#include <wallet/profundus_records.h>
 #include <validation.h>
 #include <consensus/consensus.h>
 #include <util/translation.h>
@@ -84,7 +85,7 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     options.use_unsafe_sync=false;
     ::wallet::DatabaseStatus status{};
     bilingual_str error;
-    const std::string record_key="profundus-fixture-envelope";
+    const auto record_key=wallet_lab::Key(chain,commitment);
     const std::string aborted_key="profundus-fixture-uncommitted";
     const std::string wrap_record_key="profundus-fixture-wrapped-key";
     const SecureString passphrase{"disposable Profundus fixture passphrase"};
@@ -104,10 +105,15 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
         auto db=::wallet::MakeSQLiteDatabase(source_dir,options,status,error);
         BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
         auto batch=db->MakeBatch();
+        BOOST_CHECK(!wallet_lab::Store(*batch,chain,commitment,wrapping.bytes,created->encrypted));
         BOOST_REQUIRE(batch->TxnBegin());
         BOOST_REQUIRE(batch->Write(wrap_record_key,wrapped,false));
-        const std::vector<std::uint8_t> envelope(created->encrypted.begin(),created->encrypted.end());
-        BOOST_REQUIRE(batch->Write(record_key,envelope,false));
+        auto wrong_chain=chain;
+        wrong_chain[0]^=1;
+        BOOST_CHECK(!wallet_lab::Store(*batch,wrong_chain,commitment,wrapping.bytes,created->encrypted));
+        BOOST_REQUIRE(wallet_lab::Store(*batch,chain,commitment,wrapping.bytes,created->encrypted));
+        BOOST_CHECK(!wallet_lab::Store(*batch,chain,commitment,wrapping.bytes,created->encrypted));
+        BOOST_REQUIRE(wallet_lab::Recover(*batch,chain,commitment,wrapping.bytes).has_value());
         BOOST_REQUIRE(batch->TxnCommit());
     }
     // Explicitly clear the original plaintext wrapping buffer; all subsequent
@@ -120,12 +126,12 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
     {
         auto batch=db->MakeBatch();
-        BOOST_REQUIRE(!batch->Write(record_key,original,false));
+        BOOST_REQUIRE(!batch->Write(record_key,wallet_lab::Record{1,created->encrypted},false));
         BOOST_REQUIRE(batch->Exists(wrap_record_key));
         BOOST_REQUIRE(batch->TxnBegin());
-        auto modified=original;
+        auto modified=created->encrypted;
         modified.back()^=1;
-        BOOST_REQUIRE(batch->Write(record_key,modified,true));
+        BOOST_REQUIRE(batch->Write(record_key,wallet_lab::Record{1,modified},true));
         BOOST_REQUIRE(batch->Write(aborted_key,modified,false));
         // Destruction of an uncommitted native batch must roll back.
     }
@@ -137,9 +143,9 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
     {
         auto batch=db->MakeBatch();
-        std::vector<std::uint8_t> readback;
-        BOOST_REQUIRE(batch->Read(record_key,readback));
-        BOOST_CHECK(readback==original);
+        const auto readback=wallet_lab::ReadEncrypted(*batch,chain,commitment);
+        BOOST_REQUIRE(readback.has_value());
+        BOOST_CHECK(readback->encrypted==created->encrypted);
         BOOST_CHECK(!batch->Exists(aborted_key));
     }
     const auto backup_path=::wallet::SQLiteDataFile(backup_dir);
@@ -153,7 +159,9 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
         auto restored_db=::wallet::MakeSQLiteDatabase(backup_dir,options,status,error);
         BOOST_REQUIRE(restored_db && status==::wallet::DatabaseStatus::SUCCESS);
         auto batch=restored_db->MakeBatch();
-        BOOST_REQUIRE(batch->Read(record_key,restored_envelope));
+        const auto restored_record=wallet_lab::ReadEncrypted(*batch,chain,commitment);
+        BOOST_REQUIRE(restored_record.has_value());
+        restored_envelope.assign(restored_record->encrypted.begin(),restored_record->encrypted.end());
         BOOST_REQUIRE(batch->Read(wrap_record_key,restored_wrap));
         BOOST_CHECK(!batch->Exists(aborted_key));
         BOOST_REQUIRE(restored_envelope==original);
@@ -211,7 +219,43 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     tx::Digest digest{},spending{};
     BOOST_REQUIRE(tx::transaction_commitment(chain,2,prevouts,outputs,0,digest)==tx::Result::ok);
     BOOST_REQUIRE(tx::spending_commitment(digest,0,1,spending)==tx::Result::ok);
-    const auto witness=profundus::wallet::sign_candidate(chain,commitment,spending,wrapping.bytes,restored_envelope);
+    // The primary spend now signs directly from the reopened native record.
+    auto restored_db=::wallet::MakeSQLiteDatabase(backup_dir,options,status,error);
+    BOOST_REQUIRE(restored_db && status==::wallet::DatabaseStatus::SUCCESS);
+    auto stored_witness=[&]() {
+        auto batch=restored_db->MakeBatch();
+        BOOST_CHECK(!wallet_lab::Sign(*batch,chain,commitment,spending,{}).has_value());
+        auto wrong=wrapping.bytes;
+        wrong[0]^=1;
+        BOOST_CHECK(!wallet_lab::Sign(*batch,chain,commitment,spending,wrong).has_value());
+        OPENSSL_cleanse(wrong.data(),wrong.size());
+        auto other=commitment;
+        other[0]^=1;
+        BOOST_CHECK(!wallet_lab::ReadEncrypted(*batch,chain,other).has_value());
+        BOOST_CHECK(!wallet_lab::Sign(*batch,chain,other,spending,wrapping.bytes).has_value());
+        BOOST_REQUIRE(batch->TxnBegin());
+        BOOST_REQUIRE(batch->Write(record_key,wallet_lab::Record{2,created->encrypted},true));
+        BOOST_CHECK(!wallet_lab::ReadEncrypted(*batch,chain,commitment).has_value());
+        BOOST_REQUIRE(batch->TxnAbort());
+        BOOST_REQUIRE(batch->TxnBegin());
+        // Raw serialized record with trailing data must not silently decode.
+        DataStream extended;
+        extended << wallet_lab::Record{1,created->encrypted} << std::uint8_t{0};
+        BOOST_REQUIRE(batch->Write(record_key,extended,true));
+        BOOST_CHECK(!wallet_lab::ReadEncrypted(*batch,chain,commitment).has_value());
+        BOOST_REQUIRE(batch->TxnAbort());
+        BOOST_REQUIRE(batch->TxnBegin());
+        auto damaged=created->encrypted;
+        damaged.back()^=1;
+        BOOST_REQUIRE(batch->Write(record_key,wallet_lab::Record{1,damaged},true));
+        BOOST_CHECK(!wallet_lab::Recover(*batch,chain,commitment,wrapping.bytes).has_value());
+        BOOST_CHECK(!wallet_lab::Sign(*batch,chain,commitment,spending,wrapping.bytes).has_value());
+        BOOST_REQUIRE(batch->TxnAbort());
+        BOOST_REQUIRE(wallet_lab::Recover(*batch,chain,commitment,wrapping.bytes).has_value());
+        return wallet_lab::Sign(*batch,chain,commitment,spending,wrapping.bytes);
+    };
+    const auto witness=stored_witness();
+    restored_db.reset();
     BOOST_REQUIRE(witness.has_value());
     const auto parsed=tx::parse_witness(*witness);
     BOOST_REQUIRE(parsed.has_value());

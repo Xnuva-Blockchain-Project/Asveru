@@ -138,3 +138,32 @@ a fresh-process/power-loss test; explicit cleansing does not establish
 complete erasure of all memory copies. Production authenticated
 metadata, KDF review, wallet locking, old-client refusal and independent
 restore-to-spend remain open. Targeted CI pending.
+
+## F3A–F3C — reusable native laboratory wallet records
+
+F2W–F2Y exact f87cc5a947c478a5d76789181d34f2b66962f076 passed
+2/2 affected suites in run 46884460158 at 12:57:59 UTC. The F3 audit
+found the existing encrypted envelope and F2O/F2P SQLite fixture,
+but no reusable native database record adapter. Extract record storage,
+strict read, authenticated recovery and candidate signing into
+wallet/profundus_records.{h,cpp}; compile only into the existing
+candidate test executable, not the production wallet library.
+No new cryptographic or database engine. Fixed-size v1 laboratory
+record keyed by chain and commitment; reject unknown version and
+trailing bytes. Caller owns the native transaction; no overwrite,
+no automatic commit, check authenticated key ownership before store.
+Reading ciphertext is not ownership. No retained unlock state.
+The existing fixture now writes and reads the adapter record in its
+native transaction and signs its primary candidate spend directly
+from the reopened backup. Add negative cases: no transaction,
+wrong chain, duplicate, absent/wrong key, missing record, unsupported
+version, trailing bytes, altered authenticated ciphertext, rollback
+and successful recovery. Existing wrapping-key compatibility fixture
+is retained, not a production KDF choice. Targeted execution pending.
+
+This is a laboratory database, not a CWallet record schema. Native
+wallet loader's unknown non-tolerable flag rejection exists, but no
+production flag is chosen. Before using a real wallet: independently
+review authenticated metadata, KDF/key custody and version compatibility,
+integrate wallet lock, ownership, backup and migration lifecycle.
+No protected receiving, addresses, real funds or mainnet activation.
