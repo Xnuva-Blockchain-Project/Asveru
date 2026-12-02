@@ -97,6 +97,12 @@
 /* Define to the full name of this package. */
 #define CLIENT_NAME "@CLIENT_NAME@"
 
+/* Currency-owned display and advertised identity; not consensus policy. */
+#define XNUVA_CURRENCY_NAME "@XNUVA_ID_project_name@"
+#define XNUVA_CURRENCY_TICKER "@XNUVA_ID_ticker@"
+#define XNUVA_CURRENCY_ATOM "@XNUVA_ID_base_unit_singular@"
+#define XNUVA_CURRENCY_ATOMS "@XNUVA_ID_base_unit_plural@"
+
 /* Define to the home page for this package. */
 #define CLIENT_URL "@PROJECT_HOMEPAGE_URL@"
 

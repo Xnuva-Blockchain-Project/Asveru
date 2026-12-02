@@ -23,3 +23,12 @@ foreach(pair IN ITEMS "bitcoin|aurzola" "bitcoind|aurzolad" "bitcoin-cli|aurzola
   expect("${actual}" "${expected}")
 endforeach()
 message(STATUS "Aurzola build identity compatibility contract passed")
+
+# Values used by generated native identity macros must match existing output.
+if(NOT XNUVA_ID_project_name STREQUAL "Aurzola" OR
+   NOT XNUVA_ID_ticker STREQUAL "AUZV" OR
+   NOT XNUVA_ID_base_unit_singular STREQUAL "Princeps" OR
+   NOT XNUVA_ID_base_unit_plural STREQUAL "Principes" OR
+   NOT XNUVA_ID_payment_uri_label STREQUAL "aurzola:")
+  message(FATAL_ERROR "Aurzola native identity compatibility mismatch")
+endif()
