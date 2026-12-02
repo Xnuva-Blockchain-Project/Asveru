@@ -324,3 +324,21 @@ Runner availability and execution pending. This is cross-architecture
 evidence for the same OpenSSL provider, not independent implementation
 agreement or exhaustive adversarial proof. Production review remains
 open. No activation selected.
+
+## F3O corrective — context schema and corpus scope
+
+Run 46918296463 at 5e9faf96 failed on wycheproof-3 on both x86-64
+and ARM64. Inspection of the exact pinned Wycheproof JSON identified
+its optional context field as ctx, not context. Cases 3 and 4 are valid
+with 7- and 255-byte contexts; cases 5 and 153–156 are invalid with
+256-byte contexts. The provider intentionally accepts only empty
+context. The previous assertion that all 210 cases had empty context
+was incorrect. The corrected loader accounts for every original ID,
+checks exact excluded IDs, context lengths and verdicts, retains the
+203 applicable Wycheproof cases plus NIST 40 (204), and separately
+checks cases 3 and 4 as derived empty-context rejection probes (206
+executed checks: 77 valid, 122 invalid, 7 malformed). Five overlength
+context tests are outside the API and are not claimed as executed.
+The runner checks both derived IDs and logs expected/actual result on
+failure. No provider, consensus, wallet or activation change. Pending
+fresh cross-architecture execution; no success inferred from this fix.
