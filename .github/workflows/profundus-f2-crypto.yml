@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify pinned external vectors and arithmetic
+      - name: Verify pinned vectors, provider import failure and arithmetic
         run: |
           pkgconf --modversion openssl
           pkgconf --atleast-version=3.5 openssl
@@ -32,5 +32,5 @@ jobs:
           sha256sum /tmp/prf-vectors.txt
           p=programme/modules/profundus-pq-provider
           t=programme/modules/profundus-protected-tx
-          c++ -std=c++20 -O2 -I "$p" -I "$t" "$p/provider.cpp" "$t/protected_tx.cpp" programme/qualification/profundus-identity/pq_vector_contract.cpp -lcrypto -o /tmp/prf-vectors
+          c++ -std=c++20 -O2 -DPROFUNDUS_TEST_IMPORT_FAULT -I "$p" -I "$t" "$p/provider.cpp" "$t/protected_tx.cpp" programme/qualification/profundus-identity/pq_vector_contract.cpp -Wl,--wrap=EVP_PKEY_fromdata -lcrypto -o /tmp/prf-vectors
           /tmp/prf-vectors /tmp/prf-vectors.txt
