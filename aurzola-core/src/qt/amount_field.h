@@ -82,4 +82,7 @@ private Q_SLOTS:
 
 };
 
+// Neutral source interface; retain Qt metaobject and translation identity.
+using AmountField = BitcoinAmountField;
+
 #endif // BITCOIN_QT_BITCOINAMOUNTFIELD_H

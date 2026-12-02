@@ -6,6 +6,7 @@ on:
       - 'aurzola-core/**'
       - 'programme/modules/profundus-*/**'
       - '.github/workflows/profundus-core.yml'
+      - 'programme/qualification/profundus-identity/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +36,21 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse HEAD
           cmake -S aurzola-core -B /tmp/prf-build -DCMAKE_BUILD_TYPE=Release -DAURZOLA_ENABLE_QUANTUMSHIELD=ON -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
+      - name: Qualify neutral PoW transition contract and collect identity evidence
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/pow_transition_contract.cpp -o /tmp/prf-pow-contract
+          /tmp/prf-pow-contract
+          python3 programme/qualification/profundus-identity/audit.py --root . --output /tmp/profundus-identity.json
+          python3 - <<'PY'
+          import json, subprocess
+          with open('/tmp/profundus-identity.json') as f:
+              report = json.load(f)
+          assert report['commit'] == subprocess.check_output(['git','rev-parse','HEAD'], text=True).strip()
+          print('Identity review candidates:', len(report['review_candidates']))
+          print('Legacy Qt contexts:', report['legacy_qt_context_message_counts'])
+          print('Unreadable or invalid XML:', report['unreadable_or_invalid_xml'])
+          print('Inventory only; no identity gate closed.')
+          PY
       - name: Build integrated candidate and core test
         run: |
           cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin profundus_pq_provider_tests profundus_protected_tx_tests profundus_validation_tests profundus_wallet_keys_tests

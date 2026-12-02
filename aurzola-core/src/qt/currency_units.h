@@ -113,4 +113,8 @@ typedef BitcoinUnits::Unit BitcoinUnit;
 QDataStream& operator<<(QDataStream& out, const BitcoinUnit& unit);
 QDataStream& operator>>(QDataStream& in, BitcoinUnit& unit);
 
+// Neutral source interface; retain Qt metaobject and translation identity.
+using CurrencyUnits = BitcoinUnits;
+using CurrencyUnit = BitcoinUnit;
+
 #endif // BITCOIN_QT_BITCOINUNITS_H

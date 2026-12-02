@@ -4,7 +4,9 @@
 
 #include <qt/test/uritests.h>
 
+#include <qt/address_validator.h>
 #include <qt/guiutil.h>
+#include <type_traits>
 #include <qt/walletmodel.h>
 
 #include <QUrl>
@@ -107,4 +109,23 @@ void URITests::uriTests()
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.amount == 10000000000LL);
     QVERIFY(rv.label == QString("%3F"));
+}
+
+void URITests::addressValidatorIdentity()
+{
+    static_assert(std::is_same_v<AddressEntryValidator, BitcoinAddressEntryValidator>);
+    static_assert(std::is_same_v<AddressCheckValidator, BitcoinAddressCheckValidator>);
+    AddressEntryValidator entry(nullptr);
+    AddressCheckValidator check(nullptr);
+    QCOMPARE(QString::fromLatin1(entry.metaObject()->className()), QStringLiteral("AddressEntryValidator"));
+    QCOMPARE(QString::fromLatin1(check.metaObject()->className()), QStringLiteral("AddressCheckValidator"));
+    int pos{0};
+    QString input;
+    QCOMPARE(entry.validate(input, pos), QValidator::Intermediate);
+    input = QStringLiteral(" 123 ");
+    QCOMPARE(entry.validate(input, pos), QValidator::Acceptable);
+    QCOMPARE(input, QStringLiteral("123"));
+    input = QStringLiteral("I");
+    QCOMPARE(entry.validate(input, pos), QValidator::Invalid);
+    QCOMPARE(check.validate(input, pos), QValidator::Invalid);
 }
