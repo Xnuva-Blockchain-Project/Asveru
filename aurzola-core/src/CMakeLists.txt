@@ -235,14 +235,14 @@ if(ENABLE_WALLET)
   add_subdirectory(wallet)
 
   if(BUILD_WALLET_TOOL)
-    add_executable(bitcoin-wallet
+    add_executable(xnuva_wallet_tool
       wallet_tool_main.cpp
       init/wallet_tool.cpp
       wallet/wallettool.cpp
     )
     add_windows_resources(xnuva_wallet_tool bitcoin-wallet-res.rc)
     add_windows_application_manifest(xnuva_wallet_tool)
-    target_link_libraries(bitcoin-wallet
+    target_link_libraries(xnuva_wallet_tool
       core_interface
       xnuva_core_wallet
       xnuva_core_common
@@ -434,13 +434,13 @@ endif()
 
 # Bitcoin Core bitcoind.
 if(BUILD_DAEMON)
-  add_executable(bitcoind
+  add_executable(xnuva_daemon
     daemon_main.cpp
     init/daemon.cpp
   )
   add_windows_resources(xnuva_daemon bitcoind-res.rc)
   add_windows_application_manifest(xnuva_daemon)
-  target_link_libraries(bitcoind
+  target_link_libraries(xnuva_daemon
     core_interface
     xnuva_core_node
     $<TARGET_NAME_IF_EXISTS:xnuva_core_wallet>
@@ -448,11 +448,11 @@ if(BUILD_DAEMON)
   install_binary_component(bitcoind TARGET xnuva_daemon HAS_MANPAGE)
 endif()
 if(ENABLE_IPC AND BUILD_DAEMON)
-  add_executable(bitcoin-node
+  add_executable(xnuva_node_ipc
     daemon_main.cpp
     init/node_ipc.cpp
   )
-  target_link_libraries(bitcoin-node
+  target_link_libraries(xnuva_node_ipc
     core_interface
     xnuva_core_node
     bitcoin_ipc
@@ -481,7 +481,7 @@ if(BUILD_CLI)
   add_executable(xnuva_rpc_cli rpc_cli_main.cpp)
   add_windows_resources(xnuva_rpc_cli bitcoin-cli-res.rc)
   add_windows_application_manifest(xnuva_rpc_cli)
-  target_link_libraries(bitcoin-cli
+  target_link_libraries(xnuva_rpc_cli
     core_interface
     xnuva_core_cli
     xnuva_core_common
@@ -497,7 +497,7 @@ if(BUILD_TX)
   add_executable(xnuva_transaction_tool transaction_tool_main.cpp)
   add_windows_resources(xnuva_transaction_tool bitcoin-tx-res.rc)
   add_windows_application_manifest(xnuva_transaction_tool)
-  target_link_libraries(bitcoin-tx
+  target_link_libraries(xnuva_transaction_tool
     core_interface
     xnuva_core_common
     xnuva_core_util
@@ -511,7 +511,7 @@ if(BUILD_UTIL)
   add_executable(xnuva_utility utility_main.cpp)
   add_windows_resources(xnuva_utility bitcoin-util-res.rc)
   add_windows_application_manifest(xnuva_utility)
-  target_link_libraries(bitcoin-util
+  target_link_libraries(xnuva_utility
     core_interface
     xnuva_core_common
     xnuva_core_util
@@ -531,11 +531,11 @@ if(BUILD_KERNEL_LIB)
     add_subdirectory(test/kernel)
   endif()
   if(BUILD_UTIL_CHAINSTATE)
-    add_executable(bitcoin-chainstate
+    add_executable(xnuva_chainstate_tool
       chainstate_tool_main.cpp
     )
     add_windows_application_manifest(xnuva_chainstate_tool)
-    target_link_libraries(bitcoin-chainstate
+    target_link_libraries(xnuva_chainstate_tool
       PRIVATE
         core_interface
         bitcoinkernel
