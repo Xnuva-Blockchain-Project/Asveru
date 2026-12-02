@@ -21,6 +21,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 #ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
 #include <atomic>
 #include <openssl/core_names.h>
@@ -664,10 +665,10 @@ BOOST_FIXTURE_TEST_CASE(regtest_block_dry_run, TestChain100Setup)
     const CScript program(script_bytes.begin(),script_bytes.end());
     const CScript destination{OP_TRUE};
     const auto cb=m_coinbase_txns.front();
-    const CAmount value=cb->vout[0].nValue-1000;
+    const CAmount value=cb->vout[0].nValue-2000;
     BOOST_REQUIRE(value>2000);
     auto funding=CreateValidTransaction({cb},{COutPoint(cb->GetHash(),0)},1,
-        {coinbaseKey},{CTxOut{value,program}},std::nullopt,std::nullopt).first;
+        {coinbaseKey},{CTxOut{value,program},CTxOut{1000,destination}},std::nullopt,std::nullopt).first;
     const auto funded=CreateAndProcessBlock({funding},destination);
     auto& cs=m_node.chainman->ActiveChainstate();
     const CTransaction parent(funding);
@@ -703,7 +704,7 @@ BOOST_FIXTURE_TEST_CASE(regtest_block_dry_run, TestChain100Setup)
     corrupt.vin[0].scriptWitness.stack[3][0]^=1;
     const auto invalid_block=CreateBlock({corrupt},destination,cs);
     core_adapter::CandidateQueue queue(2,3);
-    auto dry_run=[&](const CBlock& block,std::uint64_t limit,bool inject) {
+    auto dry_run=[&](const CBlock& block,std::uint64_t limit,bool inject,unsigned expected_checks=1) {
         core_adapter::CandidateBlockSession session(5,limit,validation::LabEncoding::regtest_v2);
         unsigned checked=0;
         RegtestDryRunCheck check=[&](const CTransaction& txn,const CCoinsViewCache& view,BlockValidationState& state) {
@@ -727,8 +728,9 @@ BOOST_FIXTURE_TEST_CASE(regtest_block_dry_run, TestChain100Setup)
             state=TestBlockValidity(cs,block,true,true,&check);
         }
         (void)inject;
-        BOOST_CHECK_EQUAL(checked,1U);
+        BOOST_CHECK_EQUAL(checked,expected_checks);
         BOOST_CHECK(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+        BOOST_CHECK(cs.CoinsTip().HaveCoin(COutPoint(parent.GetHash(),1)));
         BOOST_CHECK(cs.CoinsTip().HaveCoin(point));
         BOOST_CHECK(!cs.CoinsTip().HaveCoin(COutPoint(CTransaction(spend).GetHash(),0)));
         return state;
@@ -747,5 +749,93 @@ BOOST_FIXTURE_TEST_CASE(regtest_block_dry_run, TestChain100Setup)
     BOOST_CHECK(deferred.IsError() && !deferred.IsInvalid());
 #endif
     BOOST_CHECK(dry_run(valid_block,5,false).IsValid());
+
+    // F2W: use the actual regtest view for ordinary and protected bounds.
+    CMutableTransaction legacy;
+    legacy.version=2;
+    legacy.vin.emplace_back(COutPoint(parent.GetHash(),1));
+    legacy.vout.emplace_back(900,destination);
+    {
+        LOCK(cs_main);
+        auto large=legacy;
+        large.vout.resize(tx::MAX_RECORDS+1,CTxOut{0,destination});
+        auto outcome=core_adapter::CheckCandidate(CTransaction(large),cs.CoinsTip(),
+            genesis,true,{0,5,10},nullptr,nullptr,&queue,validation::LabEncoding::regtest_v2);
+        BOOST_CHECK(outcome.result==R::no_protected_inputs && outcome.charged==0);
+        large.vin[0].prevout=point;
+        outcome=core_adapter::CheckCandidate(CTransaction(large),cs.CoinsTip(),
+            genesis,true,{0,5,10},nullptr,nullptr,&queue,validation::LabEncoding::regtest_v2);
+        BOOST_CHECK(outcome.result==R::malformed && outcome.charged==0);
+    }
+
+    // F2X: dependent protected spends and a separate legacy transaction
+    // in one actual native block dry run. The earlier output exists only
+    // in the native staging view.
+    auto sign_spend=[&](CMutableTransaction& item,const COutPoint& source,
+                        CAmount amount,const CScript& target) {
+        item.vin[0].prevout=source;
+        item.vout[0].scriptPubKey=target;
+        item.vout[0].nValue=amount-1000;
+        tx::Digest id{},digest{},bound{};
+        const auto hash=source.hash.ToUint256();
+        std::copy(hash.begin(),hash.end(),id.begin());
+        const std::array ins{tx::Prevout{id,source.n,static_cast<std::uint64_t>(amount),
+                                         script_bytes,item.vin[0].nSequence}};
+        const std::array outs{tx::Output{static_cast<std::uint64_t>(amount-1000),
+                                        tx::Bytes(target.data(),target.size())}};
+        BOOST_REQUIRE(tx::transaction_commitment(chain,item.version,ins,outs,item.nLockTime,digest)==tx::Result::ok);
+        BOOST_REQUIRE(tx::spending_commitment(digest,0,1,bound)==tx::Result::ok);
+        const auto bytes=profundus::wallet::sign_candidate(chain,pair->public_pair.commitment,
+            bound,secret.bytes,pair->encrypted);
+        BOOST_REQUIRE(bytes.has_value());
+        const auto fields=tx::parse_witness(*bytes);
+        BOOST_REQUIRE(fields.has_value());
+        auto& stack=item.vin[0].scriptWitness.stack;
+        stack.clear();
+        for(const auto field:{fields->classical_key,fields->pq_key,fields->classical_signature,fields->pq_signature})
+            stack.emplace_back(field.begin(),field.end());
+    };
+    auto first=spend;
+    sign_spend(first,point,value,program);
+    const COutPoint middle(CTransaction(first).GetHash(),0);
+    auto second=spend;
+    sign_spend(second,middle,value-1000,destination);
+    const COutPoint final_output(CTransaction(second).GetHash(),0);
+    const auto mixed=CreateBlock({first,legacy,second},destination,cs);
+    BOOST_CHECK(dry_run(mixed,10,false,3).IsValid());
+    BOOST_CHECK(dry_run(mixed,9,false,3).IsInvalid());
+    auto second_bad=second;
+    second_bad.vin[0].scriptWitness.stack[2][0]^=1;
+    const auto bad_hybrid=CreateBlock({first,legacy,second_bad},destination,cs);
+    BOOST_CHECK(dry_run(bad_hybrid,10,false,3).IsInvalid());
+
+    // F2Y: prove that candidate success does not bypass ordinary legacy
+    // script checks. The callback itself returns success for this legacy
+    // spend; native script verification must still reject it.
+    auto bad_legacy=legacy;
+    bad_legacy.vin[0].scriptSig=CScript{OP_RETURN};
+    const auto bad_mixed=CreateBlock({first,bad_legacy},destination,cs);
+    const auto legacy_failure=dry_run(bad_mixed,10,false,2);
+    BOOST_CHECK(legacy_failure.IsInvalid());
+    BOOST_CHECK_NE(legacy_failure.GetRejectReason(),"profundus-regtest-candidate-rejected");
+    {
+        LOCK(cs_main);
+        BOOST_CHECK(cs.CoinsTip().HaveCoin(point));
+        BOOST_CHECK(!cs.CoinsTip().HaveCoin(middle));
+        BOOST_CHECK(!cs.CoinsTip().HaveCoin(final_output));
+        RegtestDryRunCheck incomplete=[](const CTransaction&,const CCoinsViewCache&,BlockValidationState&) {
+            return false;
+        };
+        const auto missing=TestBlockValidity(cs,valid_block,true,true,&incomplete);
+        BOOST_CHECK(missing.IsError() && !missing.IsInvalid());
+        BOOST_CHECK_EQUAL(missing.GetRejectReason(),"profundus-dry-run-incomplete");
+        RegtestDryRunCheck throwing=[](const CTransaction&,const CCoinsViewCache&,BlockValidationState&)->bool {
+            throw std::runtime_error("fixture callback failure");
+        };
+        const auto fault=TestBlockValidity(cs,valid_block,true,true,&throwing);
+        BOOST_CHECK(fault.IsError() && !fault.IsInvalid());
+        BOOST_CHECK_EQUAL(fault.GetRejectReason(),"profundus-dry-run-local-error");
+    }
+    BOOST_CHECK(dry_run(mixed,10,false,3).IsValid());
 }
 BOOST_AUTO_TEST_SUITE_END()

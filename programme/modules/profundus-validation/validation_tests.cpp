@@ -115,4 +115,10 @@ int main() {
     require(run().result==Result::protected_inputs_valid,"recovered original fixture");
     inputs[0].script=legacy;
     require(run().result==Result::no_protected_inputs,"not applicable, not transaction-valid");
+    std::vector<tx::Output> many(tx::MAX_RECORDS+1,outputs[0]);
+    require(validation::check_protected_inputs(true,chain,2,inputs,many,0,auth,
+        budget,ctx.get(),&provider).result==Result::no_protected_inputs,"large legacy output set not subject to candidate bounds");
+    inputs[0].script=fixture;
+    require(validation::check_protected_inputs(true,chain,2,inputs,many,0,auth,
+        budget,ctx.get(),&provider).result==Result::malformed,"large protected output set bounded");
 }

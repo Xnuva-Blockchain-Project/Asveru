@@ -67,12 +67,27 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
     const pq::Provider* provider,CandidateQueue* queue,validation::LabEncoding encoding) noexcept {
     using validation::Result;
     auto fail=[&](Result result){return validation::Outcome{result,budget.used};};
-    if(transaction.IsCoinBase() || transaction.vin.empty() || transaction.vout.empty() ||
-       transaction.vin.size()>tx::MAX_RECORDS || transaction.vout.size()>tx::MAX_RECORDS)
+    if(transaction.IsCoinBase() || transaction.vin.empty() || transaction.vout.empty())
         return fail(Result::malformed);
     if(!validation::known_encoding(encoding) || !budget.cost_per_protected_input || budget.used>budget.limit)
         return fail(Result::local_error);
     try {
+        // Candidate transcript bounds must not reject an otherwise valid
+        // ordinary legacy transaction. For oversized transactions inspect
+        // authenticated prevouts without copying scripts or allocating a
+        // candidate transcript. Legacy input checks remain a prerequisite.
+        if(transaction.vin.size()>tx::MAX_RECORDS || transaction.vout.size()>tx::MAX_RECORDS) {
+            bool protected_input=false;
+            for(const auto& input:transaction.vin) {
+                if(input.prevout.IsNull()) return fail(Result::malformed);
+                const auto coin=coins.GetCoin(input.prevout);
+                if(!coin || coin->IsSpent() || !MoneyRange(coin->out.nValue))
+                    return fail(Result::local_error);
+                protected_input |= IsProtected(coin->out.scriptPubKey,encoding);
+            }
+            if(!protected_input) return fail(Result::no_protected_inputs);
+            return fail(lab_active?Result::malformed:Result::inactive);
+        }
         std::set<COutPoint> seen;
         std::vector<CTxOut> prevouts;
         prevouts.reserve(transaction.vin.size());

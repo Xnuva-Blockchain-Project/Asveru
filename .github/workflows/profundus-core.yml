@@ -162,13 +162,8 @@ jobs:
           git rev-parse HEAD
           cmake -S aurzola-core -B /tmp/prf-build -DCMAKE_BUILD_TYPE=Release -DAURZOLA_ENABLE_QUANTUMSHIELD=ON -DPROFUNDUS_TEST_QUEUED_IMPORT_FAULT=ON -DXNUVA_ENABLE_RANDOMX=ON -DENABLE_IPC=OFF -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=OFF -DWITH_CCACHE=OFF
           grep -Fx 'PROFUNDUS_TEST_QUEUED_IMPORT_FAULT:BOOL=ON' /tmp/prf-build/CMakeCache.txt
-          cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin
+          cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin profundus_validation_tests
       - name: Execute affected native adapter suite only
-        env:
-          PROFUNDUS_RESOURCE_OBSERVE: '1'
         run: |
-          uname -m
-          c++ --version
-          pkgconf --modversion openssl
-          ctest --test-dir /tmp/prf-build -R '^profundus_adapter_tests$' --verbose --output-on-failure --no-tests=error
+          ctest --test-dir /tmp/prf-build -R '^(profundus_adapter_tests|profundus\.validation_candidate)$' --verbose --output-on-failure --no-tests=error
           echo 'Candidate adapter and result transport only; no live consensus qualification.'

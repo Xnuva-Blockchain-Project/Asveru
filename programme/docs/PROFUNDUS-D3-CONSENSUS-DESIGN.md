@@ -51,3 +51,26 @@ budget, local Error on injected provider fault and successful retry;
 chain tip and UTXO ownership must remain unchanged. Actual production
 block connection/peer/cache/reorg handling remains open. Targeted CI
 pending. Do not fund this encoding on any real network.
+
+## F2W–F2Y — mixed-block compatibility and legacy safeguards
+
+F2T–F2V at fd22add95c1b7ba1f2c23460cc06fb7de507503c passed native
+dry-run qualification (run 46881284265, 12:39:24 UTC). Reuse the actual
+regtest block fixture rather than create a new chain or parallel validator.
+The inspected native and module adapters applied laboratory transcript
+record-count limits before identifying whether a transaction had protected
+inputs. F2W moves that limit to the protected-input path. An oversized
+legacy-only transaction is not judged by candidate transcript limits;
+authenticated prevout prerequisites and ordinary native checks still apply.
+The oversized native path avoids allocating a candidate transcript.
+The isolated module test and native fixture exercise both branches.
+
+F2X exercises two dependent protected spends with an intervening ordinary
+transaction in one real native regtest block dry run, exact cumulative
+budget and one-under rejection, corrupted second authorization and no
+committed coins. F2Y proves legacy script failure still rejects the mixed
+block despite candidate success, and that incomplete/throwing callbacks
+return local Error. Fresh retry must succeed. Targeted native and changed
+module suite in one build. Repeated resource timing disabled in this batch
+because that code has not changed. No production activation, wire format
+selection, mempool or actual block enforcement; dry-run only. Pending CI.

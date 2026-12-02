@@ -271,3 +271,12 @@ explicit regtest-only checks and a disposable-chain fixture. See D3.
 No production output identifier, resource limit, rule activation or
 wallet address selected. Pending execution; historical evidence remains
 mandatory before any production encoding decision.
+
+## F2T–F2V verified; F2W–F2Y combined checkpoint
+
+Run 46881284265 exact fd22add95c1b7ba1f2c23460cc06fb7de507503c passed
+native adapter suite at 12:39:24 UTC; real disposable regtest fixture
+entered and completed, fault injection enabled. F2W–F2Y remove candidate
+record limits from legacy-only checks, extend native mixed/dependent
+block dry-run and verify native legacy checks and callback fault
+transport. See D3. No new module or production rule. Targeted tests pending.

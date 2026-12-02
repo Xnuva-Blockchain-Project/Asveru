@@ -60,9 +60,7 @@ Outcome check_protected_inputs(bool active, const Digest& chain,
     const VerificationExecutor& executor, LabEncoding encoding) noexcept {
     auto used = budget.used;
     auto fail = [&](Result r) { return Outcome{r, used}; };
-    if (inputs.empty() || inputs.size() > tx::MAX_RECORDS ||
-        outputs.empty() || outputs.size() > tx::MAX_RECORDS ||
-        inputs.size() != authorizations.size())
+    if (inputs.empty() || outputs.empty() || inputs.size() != authorizations.size())
         return fail(Result::malformed);
     if (!known_encoding(encoding) || !budget.cost_per_protected_input || budget.used > budget.limit)
         return fail(Result::local_error);
@@ -70,6 +68,8 @@ Outcome check_protected_inputs(bool active, const Digest& chain,
     for (const auto& input : inputs) if (protected_script(input.script,encoding)) ++count;
     if (!count) return fail(Result::no_protected_inputs);
     if (!active) return fail(Result::inactive);
+    if (inputs.size()>tx::MAX_RECORDS || outputs.size()>tx::MAX_RECORDS)
+        return fail(Result::malformed);
     const auto charged = tx::charge(used, count, budget.cost_per_protected_input, budget.limit);
     if (!charged) return fail(Result::over_budget);
     used = *charged;
