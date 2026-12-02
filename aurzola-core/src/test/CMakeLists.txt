@@ -173,6 +173,16 @@ target_link_libraries(test_bitcoin
 if(AURZOLA_ENABLE_QUANTUMSHIELD AND ENABLE_WALLET)
   target_sources(test_bitcoin PRIVATE profundus_adapter_tests.cpp)
   target_link_libraries(test_bitcoin profundus_validation profundus_wallet_keys OpenSSL::Crypto)
+  # Linux/GNU-compatible linker qualification only; never applied to a node
+  # or wallet executable. Off by default for ordinary test builds.
+  option(PROFUNDUS_TEST_QUEUED_IMPORT_FAULT "Inject ML-DSA import failures in candidate tests" OFF)
+  if(PROFUNDUS_TEST_QUEUED_IMPORT_FAULT)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      message(FATAL_ERROR "Queued import fault fixture requires Linux linker wrapping")
+    endif()
+    target_compile_definitions(test_bitcoin PRIVATE PROFUNDUS_TEST_QUEUED_IMPORT_FAULT=1)
+    target_link_options(test_bitcoin PRIVATE "LINKER:--wrap=EVP_PKEY_fromdata")
+  endif()
 endif()
 
 if(AURZOLA_NATIVE_CPU_MINING)
