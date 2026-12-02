@@ -235,7 +235,7 @@ def main():
             report["model_tests_passed"] = models(evidence)
         if args.native:
             report["native_tests_passed"] = native(evidence)
-        else:
+        elif not args.core:
             report["native_tests"] = "NOT_RUN"
         after = run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
                     evidence / "source-after.log").strip()

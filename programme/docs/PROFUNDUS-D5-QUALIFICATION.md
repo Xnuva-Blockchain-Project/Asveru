@@ -90,3 +90,8 @@ No live data or peers. Headless explicitly omits GUI and requires
 separate GUI evidence. Missing, failed, skipped or unrun tests require
 review, never silent acceptance. No actual machine campaign or production
 gate pass claimed; runner implementation still needs qualification.
+
+Workflow correction: the first grouped push (047d073) failed during
+workflow parsing before any build. Corrected the native CTest command
+and added a lightweight runner entrypoint/required-arguments check.
+No native qualification credited to that failed workflow.
