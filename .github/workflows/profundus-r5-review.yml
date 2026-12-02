@@ -34,3 +34,8 @@ jobs:
 
       - name: Inspect effective configured module pins
         run: python3 programme/qualification/profundus-identity/module_pin_inventory.py --root .
+
+      - name: Exercise new operator tooling fixtures
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s programme/qualification/profundus-identity -p test_operator_tooling.py -v
