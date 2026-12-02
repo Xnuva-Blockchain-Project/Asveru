@@ -276,13 +276,68 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
         BOOST_CHECK(run().result==R::protected_inputs_valid);
     }
 
+    // Use real adapter results, not a synthetic Error() demonstration.
+    // These tests exercise the isolated native transport only.
+    auto transport=[&](validation::Result result,D expected) {
+        TxValidationState tx_state;
+        BlockValidationState block_state;
+        BOOST_CHECK(core_adapter::TransportCandidate(result,tx_state)==expected);
+        BOOST_CHECK(core_adapter::TransportCandidate(result,block_state)==expected);
+        BOOST_CHECK(!tx_state.IsInvalid() && !block_state.IsInvalid());
+        BOOST_CHECK(tx_state.GetResult()==TxValidationResult::TX_RESULT_UNSET);
+        BOOST_CHECK(block_state.GetResult()==BlockValidationResult::BLOCK_RESULT_UNSET);
+        BOOST_CHECK(tx_state.IsError()==(expected==D::defer_local));
+        BOOST_CHECK(block_state.IsError()==(expected==D::defer_local));
+    };
+    transport(check(),D::continue_legacy);
+    transport(unavailable.result,D::defer_local);
+    transport(check(false),D::defer_local);
+    transport(check(true,{0,5,4}),D::reject_candidate);
+    transport(check(true,{0,0,5}),D::defer_local);
+    transport(check(true,{6,5,5}),D::defer_local);
+    const auto bad_legacy_budget=core_adapter::CheckCandidate(CTransaction(legacy),coins,genesis,
+        true,{0,0,5},ctx.get(),&provider);
+    transport(bad_legacy_budget.result,D::defer_local);
+    {
+        TxValidationState prior;
+        prior.Invalid(TxValidationResult::TX_MISSING_INPUTS,"legacy-missing-input");
+        BOOST_CHECK(core_adapter::TransportCandidate(unavailable.result,prior)==D::reject_candidate);
+        BOOST_CHECK(prior.IsInvalid() && prior.GetResult()==TxValidationResult::TX_MISSING_INPUTS);
+        BOOST_CHECK_EQUAL(prior.GetRejectReason(),"legacy-missing-input");
+        BlockValidationState failed;
+        failed.Error("existing-local-error");
+        BOOST_CHECK(core_adapter::TransportCandidate(check(),failed)==D::defer_local);
+        BOOST_CHECK(failed.IsError());
+        BOOST_CHECK_EQUAL(failed.GetRejectReason(),"existing-local-error");
+    }
+    // Missing coin evidence must defer before entering any PQ verification.
+    mtx.vin[0].prevout.n=1;
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+    {
+        ImportFaultScope fault;
+        core_adapter::CandidateQueue queue(2,3);
+        const auto missing=core_adapter::CheckCandidate(CTransaction(mtx),coins,genesis,true,
+            {0,5,5},nullptr,nullptr,&queue);
+        transport(missing.result,D::defer_local);
+        BOOST_CHECK_EQUAL(missing.charged,0U);
+        BOOST_CHECK_EQUAL(injected_pq_imports.load(),0U);
+    }
+#endif
+    transport(check(),D::defer_local);
+    mtx.vin[0].prevout=outpoint;
+    transport(check(),D::continue_legacy);
+
     mtx.vout[0].nValue--;
     BOOST_CHECK(check()==validation::Result::invalid_signature_or_key);
     mtx.vout[0].nValue++;
     mtx.vin[0].scriptWitness.stack.pop_back();
     BOOST_CHECK(check()==validation::Result::malformed);
+    transport(check(),D::reject_candidate);
     mtx.vin[0].prevout.n=1;
-    BOOST_CHECK(check()==validation::Result::malformed);
+    BOOST_CHECK(check()==validation::Result::local_error);
+    mtx.vin[0].prevout=outpoint;
+    BOOST_REQUIRE(coins.SpendCoin(outpoint));
+    transport(check(),D::defer_local);
 }
 
 BOOST_AUTO_TEST_CASE(candidate_queue_disposition_contract)

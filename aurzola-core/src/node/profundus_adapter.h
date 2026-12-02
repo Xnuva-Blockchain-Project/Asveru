@@ -5,6 +5,8 @@
 #include <uint256.h>
 class CTransaction;
 class CCoinsView;
+class TxValidationState;
+class BlockValidationState;
 namespace profundus::core_adapter {
 // Isolated candidate queue: at most four chunks per transaction. This is
 // a laboratory scheduling bound, not a consensus limit. Each chunk owns
@@ -48,6 +50,16 @@ enum class CandidateDisposition { continue_legacy, reject_candidate, defer_local
     }
     return D::defer_local;
 }
+
+// Transport actual candidate deferrals to native Error state. A rejection
+// remains a candidate verdict, not native consensus-invalid: no production
+// rules have been selected. Callers MUST branch on the returned disposition;
+// IsValid() alone never proves candidate or legacy validity.
+// A preexisting non-valid native state must not be overwritten.
+[[nodiscard]] CandidateDisposition TransportCandidate(validation::Result result,
+    TxValidationState& state);
+[[nodiscard]] CandidateDisposition TransportCandidate(validation::Result result,
+    BlockValidationState& state);
 
 // Combine completed candidate results without order dependence. A local
 // fault takes precedence over rejection until a retry can establish validity.

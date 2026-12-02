@@ -1,7 +1,7 @@
 name: Profundus integrated core smoke
 on:
   push:
-    branches: [development/aurzola-profundus, development/profundus-r5-independence]
+    branches: [development/aurzola-profundus, development/profundus-r5-independence, development/profundus-f2n-native]
     paths:
       - 'aurzola-core/**'
       - 'programme/modules/profundus-*/**'
@@ -135,7 +135,7 @@ jobs:
           PY
 
   r5-native-candidate:
-    if: github.ref == 'refs/heads/development/profundus-r5-independence'
+    if: github.ref == 'refs/heads/development/profundus-r5-independence' || github.ref == 'refs/heads/development/profundus-f2n-native'
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 45

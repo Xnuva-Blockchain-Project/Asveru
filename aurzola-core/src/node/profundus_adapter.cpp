@@ -2,6 +2,7 @@
 #include <node/profundus_adapter.h>
 #include <coins.h>
 #include <consensus/amount.h>
+#include <consensus/validation.h>
 #include <primitives/transaction.h>
 #include <algorithm>
 #include <set>
@@ -69,6 +70,8 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
     if(transaction.IsCoinBase() || transaction.vin.empty() || transaction.vout.empty() ||
        transaction.vin.size()>tx::MAX_RECORDS || transaction.vout.size()>tx::MAX_RECORDS)
         return fail(Result::malformed);
+    if(!budget.cost_per_protected_input || budget.used>budget.limit)
+        return fail(Result::local_error);
     try {
         std::set<COutPoint> seen;
         std::vector<CTxOut> prevouts;
@@ -77,16 +80,18 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
         for(const auto& input:transaction.vin){
             if(input.prevout.IsNull() || !seen.insert(input.prevout).second)
                 return fail(Result::malformed);
+            // The caller promises an authenticated view after legacy input
+            // availability/monetary checks. A missing, spent or out-of-range
+            // coin here is a failed prerequisite, not a candidate verdict
+            // about peer-supplied signatures. Defer rather than poison state.
             const auto coin=coins.GetCoin(input.prevout);
             if(!coin || coin->IsSpent() || !MoneyRange(coin->out.nValue))
-                return fail(Result::malformed);
+                return fail(Result::local_error);
             prevouts.push_back(coin->out);
             if(IsFixture(coin->out.scriptPubKey)) ++count;
         }
         if(!count) return fail(Result::no_protected_inputs);
         if(!lab_active) return fail(Result::inactive);
-        if(!budget.cost_per_protected_input || budget.used>budget.limit)
-            return fail(Result::local_error);
         if(!tx::charge(budget.used,count,budget.cost_per_protected_input,budget.limit))
             return fail(Result::over_budget);
         std::vector<tx::Prevout> inputs;
@@ -127,6 +132,28 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
     } catch(...) {
         return fail(Result::local_error);
     }
+}
+
+namespace {
+template<typename State>
+CandidateDisposition Transport(validation::Result result,State& state) {
+    const auto disposition=ClassifyCandidate(result);
+    if(!state.IsValid()) {
+        // Never mutate an existing native failure or continue validation
+        // merely because the candidate check was successful.
+        return state.IsError()?CandidateDisposition::defer_local:
+                               CandidateDisposition::reject_candidate;
+    }
+    if(disposition==CandidateDisposition::defer_local)
+        state.Error("profundus-candidate-local-error");
+    return disposition;
+}
+}
+CandidateDisposition TransportCandidate(validation::Result result,TxValidationState& state) {
+    return Transport(result,state);
+}
+CandidateDisposition TransportCandidate(validation::Result result,BlockValidationState& state) {
+    return Transport(result,state);
 }
 
 validation::Outcome CandidateBlockSession::CheckNext(

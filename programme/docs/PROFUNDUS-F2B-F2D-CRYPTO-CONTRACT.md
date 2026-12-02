@@ -190,3 +190,44 @@ cross-architecture equivalence, adversarial coverage, or complete hybrid
 pipeline costs are inferred. Native hybrid/end-to-end resource calibration,
 independent review and T620 measurements remain required.
 Pending execution evidence.
+
+## F2M verified; F2N candidate native deferral boundary (2 December 2026)
+
+F2J native run 46864813939 passed adapter suite 1/1 at 11:03:39 UTC,
+exact 37c7218ee796cede1ca9bfce086abccc58aa4c53, fault injection ON.
+F2M run 46866982606 passed at exact dc13bc51ff052dd7b9a70de533310fa4a0e0f4fe
+at 11:01:27 UTC. Warm valid median 127.307/127.298 us; p95
+133.547/133.947 us. Fresh provider valid median 484.723/487.458 us.
+Mixed 1/4 worker throughput 10865.785/23892.907 checks/s, process
+peak RSS 10476 KiB, user CPU 0.24 s, system CPU 0.00 s.
+These are observations, not worst-case or complete hybrid evidence.
+
+Pre-batch audit of the consolidated descendant tree, existing
+adapter, typed result reducer and actual native ValidationState found
+an unhandled prerequisite: the candidate adapter mapped missing/spent
+or out-of-range coins to malformed despite requiring an authenticated
+view. F2N defers on those local prerequisites, and rejects invalid
+caller budget configuration before examining a candidate. Legacy
+input availability and monetary checks remain the caller's responsibility.
+No change to live input validity or missing-input policy.
+
+Reuse ClassifyCandidate and native Error, not another result enum.
+TransportCandidate overloads report an actual candidate deferral on a
+fresh TxValidationState or BlockValidationState without setting a native
+invalid code; preserve a preexisting native failure. Candidate rejection
+is still only a disposition, never a new consensus rule. Callers must
+branch on the disposition and must not rely on IsValid alone.
+Extend the existing signed native fixture: actual provider unavailable,
+inactive, budget misconfiguration, missing and spent coin evidence,
+recovery, zero queued imports on missing coin, candidate rejection and
+preexisting native state preservation. Existing targeted native job
+runs on descendant development/profundus-f2n-native. Pending execution.
+
+Source review: validation.cpp CheckInputScripts (2063), ConnectBlock
+(2575-2582, 2651), ConnectTip (3114-3120) and InvalidBlockFound (1990)
+at F2M confirm legacy synchronous/queued failure paths are not ready
+for production PQ operational faults. No live call-site, cache,
+peer handling or index mutation changed; actual propagation through
+block connection, mempool, mining, reorg and restart remains open.
+No witness identifier or activation selected. Native hybrid resource
+measurements, real history and wallet persistence remain open.
