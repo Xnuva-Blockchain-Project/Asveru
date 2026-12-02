@@ -112,3 +112,28 @@ constants. Tests not yet executed/verified at this checkpoint.
 Block-wide accounting, actual native state/cache/peer propagation,
 resource calibration and authenticated historical collision evidence
 remain open. No activation, merge or release authorised.
+
+## F2G verified; F2H block-scoped candidate accounting (2 December 2026)
+
+F2G run 46857206968, exact source a5e400c235b660bbe5d40ceb04ae62207a693078,
+passed the native adapter suite 1/1 at 10:14:28 UTC. Log confirms
+PROFUNDUS_TEST_QUEUED_IMPORT_FAULT:BOOL=ON. Scope remains candidate-only.
+
+Pre-batch inspection: full R5 tree at 1c39fe36607068171690ee398c2454bd9b8a3a02
+and D3 design, reference arithmetic, existing native adapter and vector
+fixtures inspected. Arithmetic and transaction budgets already exist;
+no native block-scoped candidate accumulator found. F2H adds a serial
+attempt-scoped session around CheckCandidate, preserving its checked
+arithmetic. It carries charged work across caller-supplied non-coinbase
+transactions, stops on failure/deferral and requires a fresh instance
+for retry. Legacy inputs do not consume PQ work. It neither validates a
+block nor updates UTXO state. The caller must supply the correct view at
+each transaction including in-block spends; no live callers added.
+
+The existing native suite adds distinct protected prevouts and a legacy
+input, exact aggregate budget, one-over before imports, terminal
+rejection, local fault and fresh recovery. No new module, chosen
+consensus costs or activation parameters. Pending targeted CI.
+Production block-wide enforcement, resource calibration, mixed block
+connection/reorg, historical collisions, state/cache/peer propagation
+and activation remain open. No production changes.

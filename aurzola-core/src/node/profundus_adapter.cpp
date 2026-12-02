@@ -128,4 +128,29 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
         return fail(Result::local_error);
     }
 }
+
+validation::Outcome CandidateBlockSession::CheckNext(
+    const CTransaction& transaction,const CCoinsView& coins,
+    const uint256& genesis,bool lab_active,const secp256k1_context* classical,
+    const pq::Provider* provider,CandidateQueue* queue) noexcept {
+    using R=validation::Result;
+    if(m_terminal) return {*m_terminal,m_budget.used};
+    if(!m_budget.cost_per_protected_input) {
+        m_terminal=R::local_error;
+        return {*m_terminal,m_budget.used};
+    }
+    const auto outcome=CheckCandidate(transaction,coins,genesis,lab_active,
+        m_budget,classical,provider,queue);
+    // Fail closed on inconsistent accounting; no arithmetic reimplementation.
+    if(outcome.charged<m_budget.used || outcome.charged>m_budget.limit ||
+       (outcome.result==R::no_protected_inputs && outcome.charged!=m_budget.used) ||
+       (outcome.result==R::protected_inputs_valid && outcome.charged==m_budget.used)) {
+        m_terminal=R::local_error;
+        return {*m_terminal,m_budget.used};
+    }
+    m_budget.used=outcome.charged;
+    if(ClassifyCandidate(outcome.result)!=CandidateDisposition::continue_legacy)
+        m_terminal=outcome.result;
+    return outcome;
+}
 }

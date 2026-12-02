@@ -65,4 +65,27 @@ enum class CandidateDisposition { continue_legacy, reject_candidate, defer_local
         return D::reject_candidate;
     return D::continue_legacy;
 }
+
+// Laboratory block-scoped session: serial caller, fresh instance per block
+// attempt. Caller supplies the authenticated view at each non-coinbase
+// transaction in block order (including earlier in-block effects). This
+// session never updates coins, skips legacy validation, or establishes
+// block validity. No consensus constants or live call sites.
+class CandidateBlockSession {
+    validation::WorkBudget m_budget;
+    std::optional<validation::Result> m_terminal;
+public:
+    CandidateBlockSession(std::uint64_t cost,std::uint64_t limit) noexcept
+        : m_budget{0,cost,limit} {}
+    CandidateBlockSession(const CandidateBlockSession&)=delete;
+    CandidateBlockSession& operator=(const CandidateBlockSession&)=delete;
+    [[nodiscard]] std::uint64_t Used() const noexcept { return m_budget.used; }
+    [[nodiscard]] bool Stopped() const noexcept { return m_terminal.has_value(); }
+    // A rejected/deferred attempt is terminal. Retry with a fresh session,
+    // never refund and continue the partially evaluated block.
+    [[nodiscard]] validation::Outcome CheckNext(
+        const CTransaction& transaction,const CCoinsView& coins,
+        const uint256& genesis,bool lab_active,const secp256k1_context* classical,
+        const pq::Provider* provider,CandidateQueue* queue=nullptr) noexcept;
+};
 }

@@ -133,6 +133,85 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
             stack.emplace_back(item.begin(),item.end());
     }
     using R=validation::Result;
+    // Two distinct single-input spends for a block-scoped accounting
+    // fixture; do not count the same prevout twice. Legacy input is
+    // independent and is NOT approved by this candidate session.
+    CMutableTransaction second=mtx;
+    second.vin[0].prevout=outpoint2;
+    const std::array second_prevouts{tx::Prevout{raw_txid2,0,1000,fixture,1}};
+    tx::Digest second_digest{},second_spending{};
+    BOOST_REQUIRE(tx::transaction_commitment(chain,2,second_prevouts,outputs,0,second_digest)==tx::Result::ok);
+    BOOST_REQUIRE(tx::spending_commitment(second_digest,0,1,second_spending)==tx::Result::ok);
+    const auto second_witness=wallet::sign_candidate(chain,commitment,second_spending,wrapping.bytes,created->encrypted);
+    BOOST_REQUIRE(second_witness.has_value());
+    const auto second_fields=tx::parse_witness(*second_witness);
+    BOOST_REQUIRE(second_fields.has_value());
+    second.vin[0].scriptWitness.stack.clear();
+    for(const auto item:{second_fields->classical_key,second_fields->pq_key,second_fields->classical_signature,second_fields->pq_signature})
+        second.vin[0].scriptWitness.stack.emplace_back(item.begin(),item.end());
+    uint256 legacy_id=txid;
+    legacy_id.begin()[0]=11;
+    const COutPoint legacy_outpoint(Txid::FromUint256(legacy_id),0);
+    coins.AddCoin(legacy_outpoint,Coin{CTxOut{1000,CScript(destination.begin(),destination.end())},1,false},false);
+    CMutableTransaction legacy=mtx;
+    legacy.vin[0].prevout=legacy_outpoint;
+    legacy.vin[0].scriptWitness.stack.clear();
+    for(const int workers:{0,3}) {
+        core_adapter::CandidateQueue queue(2,workers);
+        auto next=[&](core_adapter::CandidateBlockSession& session,const CMutableTransaction& input) {
+            return session.CheckNext(CTransaction(input),coins,genesis,true,nullptr,nullptr,&queue);
+        };
+        core_adapter::CandidateBlockSession exact(5,10);
+        BOOST_CHECK(next(exact,mtx).result==R::protected_inputs_valid);
+        BOOST_CHECK_EQUAL(exact.Used(),5U);
+        BOOST_CHECK(next(exact,legacy).result==R::no_protected_inputs);
+        BOOST_CHECK_EQUAL(exact.Used(),5U);
+        BOOST_CHECK(next(exact,second).result==R::protected_inputs_valid);
+        BOOST_CHECK_EQUAL(exact.Used(),10U);
+        BOOST_CHECK(!exact.Stopped());
+        core_adapter::CandidateBlockSession short_budget(5,9);
+        BOOST_CHECK(next(short_budget,mtx).result==R::protected_inputs_valid);
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+        {
+            ImportFaultScope fault;
+            BOOST_CHECK(next(short_budget,second).result==R::over_budget);
+            BOOST_CHECK_EQUAL(injected_pq_imports.load(),0U);
+        }
+#else
+        BOOST_CHECK(next(short_budget,second).result==R::over_budget);
+#endif
+        BOOST_CHECK(short_budget.Stopped());
+        BOOST_CHECK_EQUAL(short_budget.Used(),5U);
+        BOOST_CHECK(next(short_budget,legacy).result==R::over_budget);
+        core_adapter::CandidateBlockSession invalid_cost(0,10);
+        BOOST_CHECK(next(invalid_cost,legacy).result==R::local_error);
+        BOOST_CHECK(invalid_cost.Stopped());
+        core_adapter::CandidateBlockSession rejected(5,10);
+        second.vin[0].scriptWitness.stack[2][0]^=1;
+        BOOST_CHECK(next(rejected,second).result==R::invalid_signature_or_key);
+        second.vin[0].scriptWitness.stack[2][0]^=1;
+        BOOST_CHECK(rejected.Stopped());
+        BOOST_CHECK_EQUAL(rejected.Used(),5U);
+        BOOST_CHECK(next(rejected,mtx).result==R::invalid_signature_or_key);
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+        core_adapter::CandidateBlockSession deferred(5,10);
+        BOOST_CHECK(next(deferred,mtx).result==R::protected_inputs_valid);
+        {
+            ImportFaultScope fault;
+            BOOST_CHECK(next(deferred,second).result==R::local_error);
+            BOOST_CHECK_EQUAL(injected_pq_imports.load(),1U);
+        }
+        BOOST_CHECK_EQUAL(deferred.Used(),10U);
+        BOOST_CHECK(deferred.Stopped());
+        BOOST_CHECK(next(deferred,legacy).result==R::local_error);
+        // A fresh attempt after recovery starts at zero, not stale work.
+        core_adapter::CandidateBlockSession retry(5,10);
+        BOOST_CHECK_EQUAL(retry.Used(),0U);
+        BOOST_CHECK(next(retry,mtx).result==R::protected_inputs_valid);
+        BOOST_CHECK(next(retry,second).result==R::protected_inputs_valid);
+        BOOST_CHECK_EQUAL(retry.Used(),10U);
+#endif
+    }
     for(const int workers:{0,3}) {
         core_adapter::CandidateQueue queue(2,workers);
         auto run=[&](validation::WorkBudget budget={0,5,10},bool queued=true,bool active=true) {
