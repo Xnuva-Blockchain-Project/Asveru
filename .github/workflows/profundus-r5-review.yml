@@ -44,3 +44,10 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m unittest discover -s programme/qualification/profundus-identity -p test_manual_generation.py -v
+
+      - name: Check development version and witness inventory fixtures
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 -m unittest discover -s programme/qualification/profundus-identity -p test_release_identity.py -v
+          python3 -m unittest discover -s programme/qualification/profundus-identity -p test_witness_inventory.py -v
