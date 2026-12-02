@@ -244,3 +244,12 @@ for candidate signing. See PROFUNDUS-D4-WALLET-DESIGN.md for scope.
 Only test and documentation files changed; no production record,
 wrapping-key persistence or native consensus integration selected.
 Targeted execution pending.
+
+## F2O verified; F2P complete disposable key recovery
+
+Exact F2O e4505828339d944f83e285959941d721b2b794d3, run 46871444656,
+native suite 1/1 passed 11:39:17 UTC; fault injection ON.
+F2P closes a fixture evidence gap by recovering the wrapping key from
+the backup using the native wallet crypter, not simply retaining the
+original key. See D4 design for caveats. No production wallet record or
+KDF selected. Targeted native execution pending.

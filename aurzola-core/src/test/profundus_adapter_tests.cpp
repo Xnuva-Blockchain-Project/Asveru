@@ -2,6 +2,7 @@
 #include <node/profundus_adapter.h>
 #include <wallet_keys.hpp>
 #include <wallet/sqlite.h>
+#include <wallet/crypter.h>
 #include <util/translation.h>
 #include <coins.h>
 #include <checkqueue.h>
@@ -63,7 +64,9 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     const auto& commitment=created->public_pair.commitment;
     // F2O: exercise the real wallet DB backend on disposable fixture
     // directories only. These keys are test labels, not wallet record
-    // names or a production schema. The wrapping key stays in memory.
+    // names or a production schema. F2P wraps the disposable wrapping key
+    // through the existing native wallet crypter, for a laboratory recovery
+    // exercise only. No production KDF or record format is chosen.
     const auto source_dir=m_path_root/"profundus-fixture-source";
     const auto backup_dir=m_path_root/"profundus-fixture-backup";
     BOOST_REQUIRE(fs::create_directory(source_dir));
@@ -76,15 +79,42 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     bilingual_str error;
     const std::string record_key="profundus-fixture-envelope";
     const std::string aborted_key="profundus-fixture-uncommitted";
+    const std::string wrap_record_key="profundus-fixture-wrapped-key";
+    const SecureString passphrase{"disposable Profundus fixture passphrase"};
+    const SecureString wrong_passphrase{"different disposable fixture passphrase"};
+    {
+        ::wallet::CMasterKey wrapped;
+        wrapped.vchSalt.resize(::wallet::WALLET_CRYPTO_SALT_SIZE);
+        BOOST_REQUIRE(RAND_bytes(wrapped.vchSalt.data(),wrapped.vchSalt.size())==1);
+        ::wallet::CCrypter crypter;
+        BOOST_REQUIRE(crypter.SetKeyFromPassphrase(passphrase,wrapped.vchSalt,
+            wrapped.nDeriveIterations,wrapped.nDerivationMethod));
+        ::wallet::CKeyingMaterial secret(wrapping.bytes.begin(),wrapping.bytes.end());
+        BOOST_REQUIRE(crypter.Encrypt(secret,wrapped.vchCryptedKey));
+        // Use the native serialization for the test-only outer wrapping
+        // record. The encrypted hybrid envelope authenticates the recovered
+        // key; successful CBC padding alone is never recovery evidence.
+        auto db=::wallet::MakeSQLiteDatabase(source_dir,options,status,error);
+        BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
+        auto batch=db->MakeBatch();
+        BOOST_REQUIRE(batch->TxnBegin());
+        BOOST_REQUIRE(batch->Write(wrap_record_key,wrapped,false));
+        const std::vector<std::uint8_t> envelope(created->encrypted.begin(),created->encrypted.end());
+        BOOST_REQUIRE(batch->Write(record_key,envelope,false));
+        BOOST_REQUIRE(batch->TxnCommit());
+    }
+    // Explicitly clear the original plaintext wrapping buffer; all subsequent
+    // signing must use a key reconstructed from the reopened backup.
+    OPENSSL_cleanse(wrapping.bytes.data(),wrapping.bytes.size());
+    options.require_create=false;
+    options.require_existing=true;
     const std::vector<std::uint8_t> original(created->encrypted.begin(),created->encrypted.end());
     auto db=::wallet::MakeSQLiteDatabase(source_dir,options,status,error);
     BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
     {
         auto batch=db->MakeBatch();
-        BOOST_REQUIRE(batch->TxnBegin());
-        BOOST_REQUIRE(batch->Write(record_key,original,false));
-        BOOST_REQUIRE(batch->TxnCommit());
         BOOST_REQUIRE(!batch->Write(record_key,original,false));
+        BOOST_REQUIRE(batch->Exists(wrap_record_key));
         BOOST_REQUIRE(batch->TxnBegin());
         auto modified=original;
         modified.back()^=1;
@@ -111,14 +141,44 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     db.reset();
     BOOST_REQUIRE(fs::exists(backup_path));
     std::vector<std::uint8_t> restored_envelope;
+    ::wallet::CMasterKey restored_wrap;
     {
         auto restored_db=::wallet::MakeSQLiteDatabase(backup_dir,options,status,error);
         BOOST_REQUIRE(restored_db && status==::wallet::DatabaseStatus::SUCCESS);
         auto batch=restored_db->MakeBatch();
         BOOST_REQUIRE(batch->Read(record_key,restored_envelope));
+        BOOST_REQUIRE(batch->Read(wrap_record_key,restored_wrap));
         BOOST_CHECK(!batch->Exists(aborted_key));
         BOOST_REQUIRE(restored_envelope==original);
     }
+    // Check bounded known fixture parameters before invoking the legacy
+    // crypter. Do not treat untrusted KDF metadata as safe work parameters.
+    BOOST_REQUIRE_EQUAL(restored_wrap.nDerivationMethod,0U);
+    BOOST_REQUIRE_EQUAL(restored_wrap.nDeriveIterations,::wallet::CMasterKey::DEFAULT_DERIVE_ITERATIONS);
+    BOOST_REQUIRE_EQUAL(restored_wrap.vchSalt.size(),::wallet::WALLET_CRYPTO_SALT_SIZE);
+    BOOST_REQUIRE(restored_wrap.vchOtherDerivationParameters.empty());
+    BOOST_REQUIRE_EQUAL(restored_wrap.vchCryptedKey.size(),48U);
+    auto recover_wrap=[&](const SecureString& password,const ::wallet::CMasterKey& record,
+                          ::wallet::CKeyingMaterial& output) {
+        ::wallet::CCrypter crypter;
+        return crypter.SetKeyFromPassphrase(password,record.vchSalt,
+            record.nDeriveIterations,record.nDerivationMethod) &&
+            crypter.Decrypt(record.vchCryptedKey,output) && output.size()==32 &&
+            profundus::wallet::recover_public(chain,commitment,output,restored_envelope).has_value();
+    };
+    {
+        ::wallet::CKeyingMaterial wrong;
+        BOOST_CHECK(!recover_wrap(wrong_passphrase,restored_wrap,wrong));
+        auto damaged=restored_wrap;
+        // Alter the first CBC ciphertext block (not padding-only bytes).
+        damaged.vchCryptedKey[0]^=1;
+        ::wallet::CKeyingMaterial tampered;
+        BOOST_CHECK(!recover_wrap(passphrase,damaged,tampered));
+    }
+    ::wallet::CKeyingMaterial recovered;
+    BOOST_REQUIRE(recover_wrap(passphrase,restored_wrap,recovered));
+    BOOST_REQUIRE_EQUAL(recovered.size(),wrapping.bytes.size());
+    std::copy(recovered.begin(),recovered.end(),wrapping.bytes.begin());
     const auto restored_pair=profundus::wallet::recover_public(chain,commitment,
         wrapping.bytes,restored_envelope);
     BOOST_REQUIRE(restored_pair.has_value());
@@ -189,7 +249,7 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     for(std::uint32_t i=0;i<2;++i) {
         tx::Digest bound{};
         BOOST_REQUIRE(tx::spending_commitment(two_digest,i,2,bound)==tx::Result::ok);
-        const auto signed_input=profundus::wallet::sign_candidate(chain,commitment,bound,wrapping.bytes,created->encrypted);
+        const auto signed_input=profundus::wallet::sign_candidate(chain,commitment,bound,wrapping.bytes,restored_envelope);
         BOOST_REQUIRE(signed_input.has_value());
         const auto fields=tx::parse_witness(*signed_input);
         BOOST_REQUIRE(fields.has_value());
@@ -208,7 +268,7 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     tx::Digest second_digest{},second_spending{};
     BOOST_REQUIRE(tx::transaction_commitment(chain,2,second_prevouts,outputs,0,second_digest)==tx::Result::ok);
     BOOST_REQUIRE(tx::spending_commitment(second_digest,0,1,second_spending)==tx::Result::ok);
-    const auto second_witness=profundus::wallet::sign_candidate(chain,commitment,second_spending,wrapping.bytes,created->encrypted);
+    const auto second_witness=profundus::wallet::sign_candidate(chain,commitment,second_spending,wrapping.bytes,restored_envelope);
     BOOST_REQUIRE(second_witness.has_value());
     const auto second_fields=tx::parse_witness(*second_witness);
     BOOST_REQUIRE(second_fields.has_value());

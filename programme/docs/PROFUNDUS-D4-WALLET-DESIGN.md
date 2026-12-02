@@ -113,3 +113,28 @@ prove independent recovery of the wrapping key, process/power-loss
 durability, wallet format compatibility, KDF integration or restored
 production wallet ownership. No activation or release. Targeted
 native fixture execution pending.
+
+## F2P — recovery of the disposable wrapping key from native backup
+
+F2O exact e4505828339d944f83e285959941d721b2b794d3 passed native
+adapter suite 1/1 in run 46871444656 at 11:39:17 UTC.
+The F2P audit inspected the existing encrypted envelope, native SQLite
+backend, CMasterKey serialization and CCrypter. Reuse these rather than
+introduce another wallet storage engine, KDF or cryptographic primitive.
+
+The extended test-only fixture commits the encrypted wrapping key and
+hybrid envelope in one SQLite transaction. It explicitly cleanses the
+original wrapping buffer, reopens the backup, checks bounded fixture
+metadata, rejects a wrong passphrase and altered wrapped ciphertext,
+and reconstructs the wrapping key and both signing keys from the backup.
+All candidate signatures use the recovered envelope and wrapping key.
+The authenticated inner envelope is the recovery check, not CBC padding.
+Passphrases and keys are disposable, with no secrets logged. Native
+legacy passphrase derivation and CBC wrapping are reused only to test
+recovery compatibility, not chosen as a production PQ key-management
+scheme. No production wallet record names, encryption format, KDF,
+wallet loader, or live consensus changes. Same-process fixture, not
+a fresh-process/power-loss test; explicit cleansing does not establish
+complete erasure of all memory copies. Production authenticated
+metadata, KDF review, wallet locking, old-client refusal and independent
+restore-to-spend remain open. Targeted CI pending.
