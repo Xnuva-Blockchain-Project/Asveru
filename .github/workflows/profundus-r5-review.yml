@@ -1,0 +1,33 @@
+name: Profundus R5 identity review inventory
+on:
+  push:
+    branches: [development/profundus-r5-independence]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.ref == 'refs/heads/development/profundus-r5-independence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Exercise new review contract only
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 -m unittest discover -s programme/qualification/profundus-identity -p test_review_queue.py -v
+          python3 programme/qualification/profundus-identity/review_queue.py --root . --output /tmp/profundus-r5.json
+          python3 - <<'PY'
+          import json, subprocess
+          with open('/tmp/profundus-r5.json') as f:
+              report = json.load(f)
+          assert report['commit'] == subprocess.check_output(['git','rev-parse','HEAD'], text=True).strip()
+          assert not report['dirty'] and not report['gate_closed']
+          assert all(row['disposition'] == 'OPEN' for row in report['review_candidates'])
+          print('Provisional categories:', report['category_counts'])
+          print('Unreadable/invalid:', report['unreadable_or_invalid_xml'])
+          print('Review inventory only; no release gate closed.')
+          PY
