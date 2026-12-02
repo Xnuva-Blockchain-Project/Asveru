@@ -4,7 +4,9 @@ import unittest
 import tempfile
 import hashlib
 from pathlib import Path
-from witness_inventory import inventory, witness, single_push, export_snapshot, verify_capture, compare_native_scan
+from witness_inventory import (inventory, witness, single_push, export_snapshot, verify_capture,
+    compare_native_scan, native_scan_plan, write_native_scan_plan, compare_native_batches, candidate_digest)
+from unittest.mock import patch
 
 class WitnessInventoryTests(unittest.TestCase):
     def test_shapes(self):
@@ -217,6 +219,68 @@ class WitnessInventoryTests(unittest.TestCase):
             manifest["inventory"]["outputs"] += 1
             (directory/"manifest.json").write_text(json.dumps(manifest))
             self.assertRaises(ValueError,verify_capture,directory,g,tip,2,"main")
+
+    def test_partitioned_native_scan_plan(self):
+        scripts = sorted(["5220"+"ab"*32,"5220"+"bc"*32,"a914"+"11"*20+"87"])
+        x,y = "1"*64,"2"*64
+        rows = {(x,0):bytes.fromhex(scripts[0]),(y,1):bytes.fromhex(scripts[2])}
+        report = {"genesis":"a"*64,"tip":"b"*64,"height":9,
+                  "candidate_scan_contract":{"script_hex":scripts,
+                      "expected_outpoints":2,"expected_sha256":candidate_digest(rows)}}
+        expected,chunks = native_scan_plan(report,max_bytes=128,max_descriptors=1)
+        self.assertEqual(len(chunks),3)
+        self.assertTrue(all(len(payload)<=128 for _,payload in chunks))
+        self.assertEqual([item for _,payload in chunks for item in json.loads(payload)],
+                         ["raw("+raw+")" for raw in scripts])
+        with tempfile.TemporaryDirectory() as tmp:
+            plan,results = Path(tmp)/"plan",Path(tmp)/"results"
+            results.mkdir()
+            # Force multiple partitions in the fixture only. Operator
+            # defaults are intentionally larger to minimize UTXO scans.
+            with patch("witness_inventory.native_scan_plan",return_value=(expected,chunks)):
+                self.assertEqual(write_native_scan_plan(report,plan),expected)
+                self.assertRaises(FileExistsError,write_native_scan_plan,report,plan)
+                scans = []
+                for metadata,payload in chunks:
+                    allowed = {item[4:-1] for item in json.loads(payload)}
+                    value = {"success":True,"height":9,"bestblock":report["tip"],"txouts":100,
+                             "unspents":[{"txid":point[0],"vout":point[1],"scriptPubKey":raw.hex()}
+                                         for point,raw in rows.items() if raw.hex() in allowed]}
+                    file = results/metadata["result_file"]
+                    file.write_text(json.dumps(value))
+                    scans.append((file,value))
+                result=compare_native_batches(report,plan,results)
+                self.assertEqual(result["matched_outpoints"],2)
+                self.assertEqual(len(result["batches"]),3)
+                def invalid(index,key,value):
+                    file,original=scans[index]
+                    altered=dict(original)
+                    altered[key]=value
+                    file.write_text(json.dumps(altered))
+                    self.assertRaises(ValueError,compare_native_batches,report,plan,results)
+                    file.write_text(json.dumps(original))
+                invalid(0,"bestblock","c"*64)
+                invalid(0,"success",False)
+                invalid(0,"txouts",101)
+                invalid(1,"unspents",scans[0][1]["unspents"])
+                invalid(2,"unspents",[])
+                file,original=scans[0]
+                file.unlink()
+                self.assertRaises(ValueError,compare_native_batches,report,plan,results)
+                file.write_text(json.dumps(original))
+                descriptor=plan/chunks[0][0]["descriptor_file"]
+                payload=descriptor.read_bytes()
+                descriptor.write_bytes(payload+b" ")
+                self.assertRaises(ValueError,compare_native_batches,report,plan,results)
+                descriptor.write_bytes(payload)
+                manifest=plan/"scan-plan.json"
+                changed=dict(expected)
+                changed["tip"]="c"*64
+                manifest.write_text(json.dumps(changed))
+                self.assertRaises(ValueError,compare_native_batches,report,plan,results)
+        empty=dict(report)
+        empty["candidate_scan_contract"]=dict(report["candidate_scan_contract"],script_hex=[])
+        self.assertRaises(ValueError,native_scan_plan,empty)
 
 if __name__ == "__main__":
     unittest.main()

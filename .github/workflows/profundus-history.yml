@@ -1,0 +1,27 @@
+name: Profundus historical scan preparation
+on:
+  push:
+    branches: [development/profundus-f3-consolidation]
+    paths:
+      - 'programme/qualification/profundus-identity/witness_inventory.py'
+      - 'programme/qualification/profundus-identity/test_witness_inventory.py'
+      - '.github/workflows/profundus-history.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical-scan:
+    if: github.ref == 'refs/heads/development/profundus-f3-consolidation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify affected historical capture and scan contracts
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          git rev-parse HEAD
+          python3 -m unittest discover -s programme/qualification/profundus-identity -p test_witness_inventory.py -v
+          python3 programme/qualification/profundus-identity/witness_inventory.py --help

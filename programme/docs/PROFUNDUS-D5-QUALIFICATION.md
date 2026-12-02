@@ -95,3 +95,11 @@ Workflow correction: the first grouped push (047d073) failed during
 workflow parsing before any build. Corrected the native CTest command
 and added a lightweight runner entrypoint/required-arguments check.
 No native qualification credited to that failed workflow.
+
+### Historical scan preparation
+
+F3G–F3I extend the existing witness inventory with bounded descriptor
+files and same-tip partitioned native comparison. See R5H-F2A for exact
+operator instructions. Python-only checks are qualified separately.
+Actual archival capture and native UTXO scan require isolated chain
+data; do not confuse prepared tooling with the D5-04 evidence gate.

@@ -146,3 +146,42 @@ Full-suite regression remains reserved for the final frozen candidate
 on the T620, with a fresh development-machine build first, isolated
 from production services and wallets. Keep targeted GitHub checks
 during development; do not claim release qualification from fixtures.
+
+## F3G–F3I — bounded native historical scan preparation
+
+The F3 consolidated tree at 5ef6067be4ff131f20a6629b80e02092c471ac51
+already contains the complete F2I–F2L history tooling. Reuse the existing
+scanner, not a second chain parser or RPC transport. F3D–F3F passed
+2/2 targeted native suites at that revision (run 46911544229, 15:28:06 UTC).
+
+F3G writes deterministic bounded raw-descriptor JSON argument files
+from the verified captured history (512 KiB / 4096 descriptors per file,
+operational bounds only). F3H verifies the exact plan and descriptor
+bytes, requires every saved native result at the same tip and height,
+checks partition membership and consistent native txouts, rejects duplicate,
+missing or extra results, and reuses the original complete candidate
+outpoint/script digest comparison. F3I tests the negative paths in the
+existing Python suite, using path-scoped CI without native compilation.
+No new native module. No RPC execution by the tool.
+
+On a verified historical capture, append
+`--prepare-scan-plan /path/to/new-plan` to the existing
+`--verify-dir ... --track-unspent --output NEW_REPORT` invocation.
+The scan-plan.json lists descriptor and result filenames and hashes.
+On a separately isolated archival copy at exactly the pinned tip,
+the existing CLI supports -stdin (rpc_cli_main.cpp:1251).
+Each descriptor file contains one JSON line, so it can be supplied
+without putting a large JSON argument in the operating system argv:
+
+    /path/to/aurzola-cli -datadir=/path/to/isolated-copy -stdin scantxoutset start < descriptors-000001.json > scan-000001.json
+
+Run sequentially, not concurrently. Use explicit local configuration
+and verify node identity before any scan. Each partition requires a
+full native UTXO scan and can flush chainstate; do not run on live
+production nodes. Empty inventories are not successful native comparisons.
+After all complete scans, use the existing verify invocation with
+`--scan-plan /path/to/plan --native-batches /path/to/results` and a
+fresh output. Preserve scan evidence privately. This compares only
+observed candidate scripts at a trusted snapshot, not independent
+historical validation or complete monetary/UTXO reconciliation.
+No actual chain data captured or scanned, no production witness decision.
