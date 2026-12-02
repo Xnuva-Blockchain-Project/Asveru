@@ -1230,6 +1230,30 @@ BOOST_AUTO_TEST_CASE(checktxinputs_invalid_transactions_test)
                   TxValidationResult::TX_PREMATURE_SPEND, /*expected_reason=*/"bad-txns-premature-spend-of-coinbase");
 }
 
+BOOST_AUTO_TEST_CASE(checked_input_value_conservation)
+{
+    CCoinsView coins_dummy;
+    CCoinsViewCache inputs(&coins_dummy);
+    const COutPoint first{Txid::FromUint256(uint256::ONE), 0};
+    const COutPoint second{Txid::FromUint256(uint256::ONE), 1};
+    inputs.AddCoin(first, Coin{{MAX_MONEY - 1, CScript() << OP_TRUE}, 1, false}, false);
+    inputs.AddCoin(second, Coin{{2, CScript() << OP_TRUE}, 1, false}, false);
+
+    CMutableTransaction mtx;
+    mtx.vin.emplace_back(first);
+    mtx.vout.emplace_back(MAX_MONEY - 2, CScript() << OP_TRUE);
+    TxValidationState valid;
+    CAmount fee{123};
+    BOOST_REQUIRE(Consensus::CheckTxInputs(CTransaction{mtx}, valid, inputs, 2, fee));
+    BOOST_CHECK_EQUAL(fee, 1);
+    mtx.vin.emplace_back(second);
+    TxValidationState invalid;
+    fee = 123;
+    BOOST_CHECK(!Consensus::CheckTxInputs(CTransaction{mtx}, invalid, inputs, 2, fee));
+    BOOST_CHECK_EQUAL(invalid.GetRejectReason(), "bad-txns-inputvalues-outofrange");
+    BOOST_CHECK_EQUAL(fee, 123);
+}
+
 BOOST_AUTO_TEST_CASE(getvalueout_out_of_range_throws)
 {
     CMutableTransaction mtx;

@@ -4,6 +4,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <primitives/transaction.h>
+#include <consensus/tx_value.h>
 
 #include <consensus/amount.h>
 #include <crypto/hex_base.h>
@@ -97,14 +98,13 @@ CTransaction::CTransaction(CMutableTransaction&& tx) : vin(std::move(tx.vin)), v
 
 CAmount CTransaction::GetValueOut() const
 {
-    CAmount nValueOut = 0;
+    xnuva::tx::ValueAccumulator output_value(MAX_MONEY);
     for (const auto& tx_out : vout) {
-        if (!MoneyRange(tx_out.nValue) || !MoneyRange(nValueOut + tx_out.nValue))
+        if (!output_value.Add(tx_out.nValue))
             throw std::runtime_error(std::string(__func__) + ": value out of range");
-        nValueOut += tx_out.nValue;
     }
-    assert(MoneyRange(nValueOut));
-    return nValueOut;
+    assert(MoneyRange(output_value.Total()));
+    return output_value.Total();
 }
 
 unsigned int CTransaction::ComputeTotalSize() const
