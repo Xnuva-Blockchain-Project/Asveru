@@ -26,27 +26,44 @@ def case(label, key, message, sig, valid):
     return f"{label} {int(valid)} {key} {message or '-'} {sig}\n"
 
 def expanded_rows(nist_row, w):
-    # The exact pinned file was audited: all 210 cases have empty
-    # context and messages within the candidate limit. Seven invalid
-    # cases have noncanonical key/signature lengths.
+    # Wycheproof uses "ctx", not "context". Retain the exact
+    # empty-context suite and explicitly account for every other case.
+    # Valid nonempty-context signatures are also tested as derived
+    # negative probes against our fixed empty-context verifier.
     if w["algorithm"] != "ML-DSA-65" or w["numberOfTests"] != 210:
         raise ValueError("unexpected Wycheproof suite")
     rows = [nist_row]
     seen = set()
     counts = collections.Counter({0:1})
+    out_of_scope = {}
+    expected_contexts = {3:(7,"valid"), 4:(255,"valid"), 5:(256,"invalid"),
+                         153:(256,"invalid"), 154:(256,"invalid"),
+                         155:(256,"invalid"), 156:(256,"invalid")}
     for group in w["testGroups"]:
         if group["type"] != "MlDsaVerify":
             raise ValueError("unsupported vector type")
         key = group["publicKey"]
         for t in group["tests"]:
             i = t["tcId"]
-            if type(i) is not int or i in seen or t.get("context"):
-                raise ValueError("duplicate or unsupported test")
+            if type(i) is not int or i in seen or "context" in t:
+                raise ValueError("duplicate or unexpected context schema")
+            ctx = t.get("ctx", "")
+            if not isinstance(ctx, str):
+                raise ValueError("invalid context encoding")
+            context_length = len(bytes.fromhex(ctx))
             seen.add(i)
             msg,sig = t["msg"],t["sig"]
             if len(bytes.fromhex(msg)) > 4096 or t["result"] not in ("valid","invalid"):
                 raise ValueError("unsupported vector")
             canonical = len(bytes.fromhex(key))==1952 and len(bytes.fromhex(sig))==3309
+            if context_length:
+                out_of_scope[i] = (context_length, t["result"])
+                if t["result"] == "valid":
+                    if not canonical or context_length > 255:
+                        raise ValueError("unexpected context-bearing positive")
+                    counts[0] += 1
+                    rows.append(case(f"empty-context-reject-wycheproof-{i}",key,msg,sig,False))
+                continue
             if t["result"]=="valid":
                 if not canonical:
                     raise ValueError("valid vector outside candidate dimensions")
@@ -55,8 +72,10 @@ def expanded_rows(nist_row, w):
                 status=0 if canonical else 2
             counts[status]+=1
             rows.append(f"wycheproof-{i} {status} {key or '-'} {msg or '-'} {sig or '-'}\n")
-    if len(seen)!=210 or counts!={0:125,1:79,2:7}:
-        raise ValueError("unexpected expanded vector inventory")
+    if len(seen)!=210 or out_of_scope!=expected_contexts or counts!={0:122,1:77,2:7}:
+        raise ValueError("unexpected expanded vector or context inventory")
+    print("Source cases with nonempty ctx excluded from original verdicts:",sorted(out_of_scope))
+    print("Derived empty-context rejection probes: 3, 4")
     print("Expanded corpus:",dict(sorted(counts.items())))
     return rows
 
@@ -79,7 +98,7 @@ def main():
     else:
         for i in (1,2):
             g,t = next((g,t) for g in w["testGroups"] for t in g["tests"] if t["tcId"] == i)
-            assert t["result"] == "valid" and not t.get("context")
+            assert t["result"] == "valid" and not t.get("ctx") and "context" not in t
             rows.append(case(f"wycheproof-{i}",g["publicKey"],t["msg"],t["sig"],True))
     with args.output.open("x", encoding="ascii") as f:
         f.writelines(rows)
