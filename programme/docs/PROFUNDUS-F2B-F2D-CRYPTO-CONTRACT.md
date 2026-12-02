@@ -289,3 +289,12 @@ authenticated recovery and signing from the already qualified SQLite
 fixture, with negative cases in the same targeted native build. See
 D4. No production wallet schema, flag, KDF or consensus change.
 Pending qualification.
+
+## F3A–F3C verified; F3D–F3F combined checkpoint
+
+Exact 444ce30ead46266b34412ff8518e654e6d41e703 passed run 46893561765,
+2/2 at 13:49:49 UTC. F3D–F3F bind native laboratory signing to a fresh
+authenticated spend preview and fee cap, with all-or-nothing return
+and negative/recovery fixtures. Reuse existing native value checks
+and hybrid commitment, no new production rules or wallet schema.
+See D4. Pending targeted qualification.

@@ -208,6 +208,9 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     CCoinsView base;
     CCoinsViewCache coins(&base);
     coins.AddCoin(outpoint,Coin{CTxOut{1000,previous_script},1,false},false);
+    uint256 approved_tip=genesis;
+    approved_tip.begin()[0]^=1;
+    coins.SetBestBlock(approved_tip);
     CMutableTransaction mtx;
     mtx.version=2;mtx.nLockTime=0;
     mtx.vin.emplace_back(outpoint);
@@ -259,10 +262,62 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     const auto witness=stored_witness();
     restored_db.reset();
     BOOST_REQUIRE(witness.has_value());
-    const auto parsed=tx::parse_witness(*witness);
-    BOOST_REQUIRE(parsed.has_value());
-    for(const auto item:{parsed->classical_key,parsed->pq_key,parsed->classical_signature,parsed->pq_signature})
-        mtx.vin[0].scriptWitness.stack.emplace_back(item.begin(),item.end());
+    // F3D-F3F: bind approval to a complete native transaction and the
+    // authenticated coins view, not a digest supplied to the raw signer.
+    const CTransaction unsigned_one(mtx);
+    const auto preview=wallet_lab::PreviewSpend(unsigned_one,coins,genesis,2,commitment,
+        validation::LabEncoding::synthetic);
+    BOOST_REQUIRE(preview.has_value());
+    BOOST_CHECK(preview->transaction_digest==digest);
+    BOOST_CHECK(preview->tip==approved_tip);
+    BOOST_CHECK_EQUAL(preview->fee,100);
+    {
+        auto db=::wallet::MakeSQLiteDatabase(backup_dir,options,status,error);
+        BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
+        auto batch=db->MakeBatch();
+        auto sign=[&](const CTransaction& item,const CCoinsViewCache& view,
+                     const wallet_lab::SpendPreview& approval,CAmount cap,tx::Bytes key) {
+            return wallet_lab::SignApprovedSpend(*batch,item,view,genesis,2,approval,cap,key);
+        };
+        BOOST_CHECK(!sign(unsigned_one,coins,*preview,99,wrapping.bytes));
+        BOOST_CHECK(!sign(unsigned_one,coins,*preview,-1,wrapping.bytes));
+        BOOST_CHECK(!sign(unsigned_one,coins,*preview,100,{}));
+        auto wrong_key=wrapping.bytes;
+        wrong_key[0]^=1;
+        BOOST_CHECK(!sign(unsigned_one,coins,*preview,100,wrong_key));
+        OPENSSL_cleanse(wrong_key.data(),wrong_key.size());
+        auto altered=mtx;
+        altered.vout[0].nValue--;
+        BOOST_CHECK(!sign(CTransaction(altered),coins,*preview,1000,wrapping.bytes));
+        altered=mtx;
+        altered.vin[0].nSequence++;
+        BOOST_CHECK(!sign(CTransaction(altered),coins,*preview,100,wrapping.bytes));
+        altered=mtx;
+        altered.vin[0].scriptWitness.stack.emplace_back(1,0);
+        BOOST_CHECK(!sign(CTransaction(altered),coins,*preview,100,wrapping.bytes));
+        altered=mtx;
+        altered.vin.push_back(altered.vin.front());
+        BOOST_CHECK(!wallet_lab::PreviewSpend(CTransaction(altered),coins,genesis,2,commitment,
+            validation::LabEncoding::synthetic));
+        auto wrong_approval=*preview;
+        wrong_approval.chain[0]^=1;
+        BOOST_CHECK(!sign(unsigned_one,coins,wrong_approval,100,wrapping.bytes));
+        CCoinsViewCache stale(&coins);
+        stale.SetBestBlock(genesis);
+        BOOST_CHECK(!sign(unsigned_one,stale,*preview,100,wrapping.bytes));
+        CCoinsViewCache missing(&coins);
+        BOOST_REQUIRE(missing.SpendCoin(outpoint));
+        BOOST_CHECK(!sign(unsigned_one,missing,*preview,100,wrapping.bytes));
+        CCoinsViewCache changed_amount(&coins);
+        BOOST_REQUIRE(changed_amount.SpendCoin(outpoint));
+        changed_amount.AddCoin(outpoint,Coin{CTxOut{1001,previous_script},1,false},true);
+        BOOST_CHECK(!sign(unsigned_one,changed_amount,*preview,1000,wrapping.bytes));
+        const auto signed_tx=sign(unsigned_one,coins,*preview,100,wrapping.bytes);
+        BOOST_REQUIRE(signed_tx.has_value());
+        BOOST_CHECK(unsigned_one.vin[0].scriptWitness.IsNull());
+        BOOST_CHECK(signed_tx->vin[0].scriptWitness.stack.size()==4);
+        mtx=*signed_tx;
+    }
     std::unique_ptr<secp256k1_context,decltype(&secp256k1_context_destroy)>
         ctx(secp256k1_context_create(SECP256K1_CONTEXT_NONE),secp256k1_context_destroy);
     pq::Provider provider;
@@ -299,17 +354,31 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     const std::array two_outputs{tx::Output{1900,destination}};
     tx::Digest two_digest{};
     BOOST_REQUIRE(tx::transaction_commitment(chain,2,two_prevouts,two_outputs,0,two_digest)==tx::Result::ok);
-    for(std::uint32_t i=0;i<2;++i) {
-        tx::Digest bound{};
-        BOOST_REQUIRE(tx::spending_commitment(two_digest,i,2,bound)==tx::Result::ok);
-        const auto signed_input=profundus::wallet::sign_candidate(chain,commitment,bound,wrapping.bytes,restored_envelope);
-        BOOST_REQUIRE(signed_input.has_value());
-        const auto fields=tx::parse_witness(*signed_input);
-        BOOST_REQUIRE(fields.has_value());
-        auto& stack=two.vin[i].scriptWitness.stack;
-        stack.clear();
-        for(const auto item:{fields->classical_key,fields->pq_key,fields->classical_signature,fields->pq_signature})
-            stack.emplace_back(item.begin(),item.end());
+    // Two inputs are signed as one atomic return value. A later failure
+    // never changes the original unsigned transaction.
+    for(auto& input:two.vin) input.scriptWitness.stack.clear();
+    const CTransaction unsigned_two(two);
+    const auto approved_two=wallet_lab::PreviewSpend(unsigned_two,coins,genesis,2,commitment,
+        validation::LabEncoding::synthetic);
+    BOOST_REQUIRE(approved_two.has_value());
+    BOOST_CHECK(approved_two->transaction_digest==two_digest);
+    {
+        auto db=::wallet::MakeSQLiteDatabase(backup_dir,options,status,error);
+        BOOST_REQUIRE(db && status==::wallet::DatabaseStatus::SUCCESS);
+        auto batch=db->MakeBatch();
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+        {
+            ImportFaultScope fault;
+            BOOST_CHECK(!wallet_lab::SignApprovedSpend(*batch,unsigned_two,coins,genesis,2,
+                *approved_two,100,wrapping.bytes));
+        }
+#endif
+        BOOST_CHECK(unsigned_two.vin[0].scriptWitness.IsNull());
+        BOOST_CHECK(unsigned_two.vin[1].scriptWitness.IsNull());
+        const auto signed_two=wallet_lab::SignApprovedSpend(*batch,unsigned_two,coins,genesis,2,
+            *approved_two,100,wrapping.bytes);
+        BOOST_REQUIRE(signed_two.has_value());
+        two=*signed_two;
     }
     using R=validation::Result;
     // Two distinct single-input spends for a block-scoped accounting

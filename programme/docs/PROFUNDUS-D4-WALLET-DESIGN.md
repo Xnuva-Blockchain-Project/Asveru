@@ -174,3 +174,31 @@ DataStream value. Use the existing pair serializer (first then second,
 no length prefix) to append exactly one byte. Strict record decoding
 and all negative assertions retained. No wallet adapter or production
 code change. Replacement targeted qualification pending.
+
+## F3D–F3F — transaction-bound native laboratory signing
+
+F3A–F3C correction 444ce30ead46266b34412ff8518e654e6d41e703 passed
+2/2 targeted suites (run 46893561765, 13:49:49 UTC). The existing
+record adapter accepted a precomputed candidate spending digest; the
+existing migration model is synthetic. Reuse the adapter, shared
+transaction commitment and native CheckTransaction/CheckTxInputs,
+rather than inventing a second signing or monetary engine.
+
+F3D adds PreviewSpend for unsigned native transactions against an
+authenticated coins view: exact chain/tip/height, key commitment,
+transaction digest and native fee. Initial laboratory scope is
+non-coinbase, confirmed inputs belonging to one protected record.
+F3E rechecks the preview, fee cap and dedicated wrapping key before
+signing each input from one recovered encrypted record. The original
+transaction remains unchanged; no partially signed result is returned.
+Recheck the same view before returning. The caller must hold the
+appropriate locks; the snapshot is not a cryptographic approval token
+or authoritative wallet unlock/activation state. F3F extends the
+existing fixture with stale tip, missing input, changed prevout value,
+output/sequence changes, duplicate input, preexisting witness,
+wrong chain approval, fee cap and key failures, successful one/two
+input signing, and injected provider failure with recovery. Existing
+candidate validator checks the returned witness. No new module,
+network parameters, real wallet or broadcast path. Native script,
+sequence/locktime, fee policy, actual CWallet lock and independent
+approval integration remain required. Targeted CI pending.
