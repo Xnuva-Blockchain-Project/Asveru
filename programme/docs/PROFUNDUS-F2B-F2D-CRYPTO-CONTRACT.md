@@ -47,3 +47,36 @@ per-worker provider ownership, followed by native state/cache/peer error
 propagation and activation qualification. No mainnet, Phoenix, witness
 version, wallet or monetary changes. Do not merge or activate on this
 evidence alone.
+
+## F2F — bounded candidate cryptographic dispatch (2 December 2026)
+
+Source checkpoint 6bf64d960fcc62629661481d8096243985081269 descends
+from F2E 44da0741b947cad5c35432fcae22196b4b2896c7. Reused the
+existing native adapter, shared validation module, native check queue,
+authenticated coins fixture and R5 core CI job. No additional module.
+
+The caller authenticates and copies prevouts, encodes witnesses, checks
+structure, charges the caller-supplied work budget and computes one
+transaction commitment before dispatch. Prepared tasks borrow immutable
+witness bytes; the dedicated caller-owned queue is joined before the
+adapter returns. Up to four laboratory chunks each own a separate
+ML-DSA provider and secp256k1 context. Workers do not access the coins
+view or mutate chainstate. Both paths use the same signature routine
+and deterministic signature-result reduction, with local errors taking
+precedence. This changes candidate-only signature-stage short-circuit
+behaviour; no native legacy queue or consensus rule was changed.
+
+The existing native test now builds two independently bound protected
+inputs, compares synchronous and queued verification with zero and
+three additional workers, checks budget/inactive paths, corrupts each
+classical signature and a PQ signature, and checks recovery and output
+binding. CI execution and compilation have not been verified; the
+tests do not prove simultaneous scheduling or worker fault injection.
+
+Still open: F2C executed evidence and import ambiguity, bounded
+resource calibration and block-wide accounting, actual queued provider
+fault injection, native error propagation into mempool/ConnectBlock
+without invalid caching or peer punishment, authenticated historical
+witness collision investigation, production wire/activation design,
+wallet recovery and release qualification. Four chunks is a scheduling
+choice only, not a consensus limit. No release or mainnet activation.
