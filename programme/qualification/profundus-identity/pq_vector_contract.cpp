@@ -154,8 +154,11 @@ void expanded(const char* path) {
         const auto key=hex(k),msg=hex(m),sig=hex(s);
         const auto wanted=expected==1?pq::Result::valid:
             expected==0?pq::Result::invalid:pq::Result::malformed;
-        if(provider.verify(key,msg,sig)!=wanted)
-            throw std::runtime_error("expanded vector mismatch: "+label);
+        const auto actual=provider.verify(key,msg,sig);
+        if(actual!=wanted)
+            throw std::runtime_error("expanded vector mismatch: "+label+
+                " expected="+std::to_string(static_cast<int>(wanted))+
+                " actual="+std::to_string(static_cast<int>(actual)));
         ++counts[expected];
         if(expected==1 && !recovery_checked) {
 #ifdef PROFUNDUS_TEST_IMPORT_FAULT
@@ -170,8 +173,10 @@ void expanded(const char* path) {
             recovery_checked=true;
         }
     }
-    require(f.eof() && counts==std::array<unsigned,3>{125,79,7} &&
-            recovery_checked && seen.count("nist-40")==1,"expanded inventory incomplete");
+    require(f.eof() && counts==std::array<unsigned,3>{122,77,7} &&
+            recovery_checked && seen.count("nist-40")==1 &&
+            seen.count("empty-context-reject-wycheproof-3")==1 &&
+            seen.count("empty-context-reject-wycheproof-4")==1,"expanded inventory incomplete");
     std::cout<<"EXPANDED PASS valid="<<counts[1]<<" invalid="<<counts[0]
              <<" malformed="<<counts[2]<<" total="<<seen.size()<<'\n';
 #ifdef PROFUNDUS_TEST_IMPORT_FAULT
