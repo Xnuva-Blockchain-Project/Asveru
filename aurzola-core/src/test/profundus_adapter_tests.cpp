@@ -74,6 +74,68 @@ BOOST_AUTO_TEST_CASE(native_coins_view_recovery_and_spend)
     BOOST_CHECK(unavailable.result==validation::Result::local_error);
     BOOST_CHECK(ClassifyCandidate(unavailable.result)==D::defer_local);
     BOOST_CHECK(check(true,{0,5,4})==validation::Result::over_budget);
+
+    // Extend the existing authenticated fixture: two protected prevouts
+    // with distinct spending transcripts, exercising two real crypto jobs.
+    uint256 txid2=txid;
+    txid2.begin()[0]=10;
+    tx::Digest raw_txid2{};
+    std::copy(txid2.begin(),txid2.end(),raw_txid2.begin());
+    const COutPoint outpoint2(Txid::FromUint256(txid2),0);
+    coins.AddCoin(outpoint2,Coin{CTxOut{1000,previous_script},1,false},false);
+    CMutableTransaction two=mtx;
+    two.vin.emplace_back(outpoint2);
+    two.vin[1].nSequence=2;
+    two.vout[0].nValue=1900;
+    const std::array two_prevouts{tx::Prevout{raw_txid,0,1000,fixture,1},
+                                 tx::Prevout{raw_txid2,0,1000,fixture,2}};
+    const std::array two_outputs{tx::Output{1900,destination}};
+    tx::Digest two_digest{};
+    BOOST_REQUIRE(tx::transaction_commitment(chain,2,two_prevouts,two_outputs,0,two_digest)==tx::Result::ok);
+    for(std::uint32_t i=0;i<2;++i) {
+        tx::Digest bound{};
+        BOOST_REQUIRE(tx::spending_commitment(two_digest,i,2,bound)==tx::Result::ok);
+        const auto signed_input=wallet::sign_candidate(chain,commitment,bound,wrapping.bytes,created->encrypted);
+        BOOST_REQUIRE(signed_input.has_value());
+        const auto fields=tx::parse_witness(*signed_input);
+        BOOST_REQUIRE(fields.has_value());
+        auto& stack=two.vin[i].scriptWitness.stack;
+        stack.clear();
+        for(const auto item:{fields->classical_key,fields->pq_key,fields->classical_signature,fields->pq_signature})
+            stack.emplace_back(item.begin(),item.end());
+    }
+    using R=validation::Result;
+    for(const int workers:{0,3}) {
+        core_adapter::CandidateQueue queue(2,workers);
+        auto run=[&](validation::WorkBudget budget={0,5,10},bool queued=true,bool active=true) {
+            return core_adapter::CheckCandidate(CTransaction(two),coins,genesis,active,budget,
+                queued?nullptr:ctx.get(),queued?nullptr:&provider,queued?&queue:nullptr);
+        };
+        const auto valid=run();
+        BOOST_CHECK(valid.result==R::protected_inputs_valid && valid.charged==10);
+        const auto sync=run({0,5,10},false);
+        BOOST_CHECK(sync.result==valid.result && sync.charged==valid.charged);
+        BOOST_CHECK(run({0,5,9}).result==R::over_budget);
+        BOOST_CHECK(run({0,5,10},true,false).result==R::inactive);
+        // Corrupt each classical signature independently, then restore.
+        for(unsigned i=0;i<2;++i) {
+            two.vin[i].scriptWitness.stack[2][0]^=1;
+            BOOST_CHECK(run().result==R::invalid_signature_or_key);
+            BOOST_CHECK(run({0,5,10},false).result==R::invalid_signature_or_key);
+            two.vin[i].scriptWitness.stack[2][0]^=1;
+            BOOST_CHECK(run().result==R::protected_inputs_valid);
+        }
+        // Wrong PQ signature also fails, without contaminating the queue.
+        two.vin[1].scriptWitness.stack[3][0]^=1;
+        BOOST_CHECK(run().result==R::invalid_signature_or_key);
+        two.vin[1].scriptWitness.stack[3][0]^=1;
+        BOOST_CHECK(run().result==R::protected_inputs_valid);
+        two.vout[0].nValue--;
+        BOOST_CHECK(run().result==R::invalid_signature_or_key);
+        two.vout[0].nValue++;
+        BOOST_CHECK(run().result==R::protected_inputs_valid);
+    }
+
     mtx.vout[0].nValue--;
     BOOST_CHECK(check()==validation::Result::invalid_signature_or_key);
     mtx.vout[0].nValue++;
