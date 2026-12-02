@@ -79,6 +79,13 @@ jobs:
       - name: Build integrated candidate and core test
         run: |
           cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin profundus_pq_provider_tests profundus_protected_tx_tests profundus_validation_tests profundus_wallet_keys_tests
+      - name: Build canonical command-line executables and verify legacy handles
+        run: |
+          cmake --build /tmp/prf-build --parallel 2 --target xnuva_command xnuva_daemon xnuva_rpc_cli xnuva_wallet_tool xnuva_transaction_tool xnuva_utility
+          cmake --build /tmp/prf-build --parallel 2 --target bitcoin bitcoind bitcoin-cli bitcoin-wallet bitcoin-tx bitcoin-util
+          for name in aurzola aurzolad aurzola-cli aurzola-wallet aurzola-tx aurzola-util; do
+            test -x "/tmp/prf-build/bin/$name"
+          done
       - name: Qualify exact affected native regression inventory
         run: |
           python3 - <<'PY'
