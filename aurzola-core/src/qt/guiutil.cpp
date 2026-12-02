@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <qt/guiutil.h>
+#include <xnuva-build-config.h>
 
 #include <qt/address_validator.h>
 #include <qt/bitcoinunits.h>
@@ -150,7 +151,7 @@ bool parseBitcoinURI(const QUrl &uri, SendCoinsRecipient *out)
 {
     // return if URI is not valid or is neither an aurzola: nor a legacy europa: URI
     if (!uri.isValid() ||
-        (uri.scheme() != QString("aurzola") &&
+        (uri.scheme() != QString::fromUtf8(XNUVA_CURRENCY_URI_SCHEME) &&
          uri.scheme() != QString("europa")))
         return false;
 
@@ -214,7 +215,7 @@ QString formatBitcoinURI(const SendCoinsRecipient &info)
 {
     bool bech_32 = info.address.startsWith(QString::fromStdString(Params().Bech32HRP() + "1"));
 
-    QString ret = QString("aurzola:%1").arg(bech_32 ? info.address.toUpper() : info.address);
+    QString ret = QString::fromUtf8(XNUVA_CURRENCY_URI_PREFIX "%1").arg(bech_32 ? info.address.toUpper() : info.address);
     int paramCount = 0;
 
     if (info.amount)

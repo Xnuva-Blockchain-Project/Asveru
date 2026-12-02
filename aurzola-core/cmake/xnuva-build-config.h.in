@@ -106,6 +106,8 @@
 #define XNUVA_CURRENCY_TICKER "@XNUVA_ID_ticker@"
 #define XNUVA_CURRENCY_ATOM "@XNUVA_ID_base_unit_singular@"
 #define XNUVA_CURRENCY_ATOMS "@XNUVA_ID_base_unit_plural@"
+#define XNUVA_CURRENCY_URI_SCHEME "@XNUVA_ID_project_id@"
+#define XNUVA_CURRENCY_URI_PREFIX "@XNUVA_ID_payment_uri_label@"
 
 /* Define to the home page for this package. */
 #define CLIENT_URL "@PROJECT_HOMEPAGE_URL@"

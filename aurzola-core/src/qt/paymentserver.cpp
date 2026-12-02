@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <qt/paymentserver.h>
+#include <xnuva-build-config.h>
 
 #include <qt/bitcoinunits.h>
 #include <qt/guiutil.h>
@@ -33,7 +34,7 @@
 #include <QUrlQuery>
 
 const int BITCOIN_IPC_CONNECT_TIMEOUT = 1000; // milliseconds
-const QString BITCOIN_IPC_PREFIX("aurzola:");
+const QString BITCOIN_IPC_PREFIX(QString::fromUtf8(XNUVA_CURRENCY_URI_PREFIX));
 const QString LEGACY_EUROPA_IPC_PREFIX("europa:");
 
 //
@@ -191,7 +192,7 @@ void PaymentServer::handleURIOrFile(const QString& s)
         return;
     }
 
-    if (s.startsWith("aurzola://", Qt::CaseInsensitive)
+    if (s.startsWith(QString::fromUtf8(XNUVA_CURRENCY_URI_PREFIX "//"), Qt::CaseInsensitive)
         || s.startsWith("europa://", Qt::CaseInsensitive))
     {
         Q_EMIT message(tr("URI handling"), tr("Payment URIs must not contain '//'. Use 'aurzola:' or the legacy 'europa:' scheme instead."),
