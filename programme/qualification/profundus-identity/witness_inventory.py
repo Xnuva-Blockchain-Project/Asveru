@@ -40,7 +40,24 @@ def single_push(raw):
         return None
     return raw[offset:] if len(raw) == offset + count else None
 
-def inventory(lines, genesis, tip, height, bind_prevouts=False):
+def p2sh(raw):
+    return len(raw) == 23 and raw[:2] == b"\xa9\x14" and raw[-1:] == b"\x87"
+
+
+def outpoint(txid, index):
+    if not isinstance(txid, str) or not HASH.fullmatch(txid) or type(index) is not int or not 0 <= index <= 0xffffffff:
+        raise ValueError("invalid outpoint")
+    return txid, index
+
+
+def inventory(lines, genesis, tip, height, bind_prevouts=False, track_unspent=False):
+    if track_unspent and not bind_prevouts:
+        raise ValueError("unspent inventory requires prevout evidence")
+    # Track only native witness and P2SH outputs. This is not a full UTXO
+    # database or consensus replay. Ambiguous duplicate outpoints fail closed.
+    tracked = {}
+    revealed = {}
+
     native, wrapped = collections.Counter(), collections.Counter()
     bound, nonmatching = collections.Counter(), collections.Counter()
     prevouts_checked = 0
@@ -85,12 +102,40 @@ def inventory(lines, genesis, tip, height, bind_prevouts=False):
                         raise ValueError("missing undo-derived prevout evidence")
                     previous_script = script(prevout["scriptPubKey"]["hex"])
                     prevouts_checked += 1
+                    if track_unspent:
+                        point = outpoint(inp["txid"], inp["vout"])
+                        candidate = witness(previous_script) or p2sh(previous_script)
+                        if candidate:
+                            if tracked.pop(point, None) != previous_script:
+                                raise ValueError("candidate prevout missing, duplicated or mismatched")
+                        elif point in tracked:
+                            raise ValueError("undo script disagrees with tracked output")
                     if key:
                         digest = hashlib.new("ripemd160", hashlib.sha256(push).digest()).digest()
                         if previous_script == b"\xa9\x14" + digest + b"\x87":
                             bound[key] += 1
+                            if track_unspent:
+                                if previous_script in revealed and revealed[previous_script] != key:
+                                    raise ValueError("ambiguous revealed redeem shape")
+                                revealed[previous_script] = key
                         else:
                             nonmatching[key] += 1
+            if track_unspent:
+                # Inputs must be consumed before inserting the current
+                # transaction's outputs; earlier same-block outputs exist.
+                # Native ConnectBlock excludes genesis transactions.
+                txid = tx["txid"]
+                if not isinstance(txid, str) or not HASH.fullmatch(txid):
+                    raise ValueError("invalid transaction id")
+                for i, out in enumerate(tx["vout"]):
+                    if type(out["n"]) is not int or out["n"] != i:
+                        raise ValueError("noncanonical output index")
+                    raw = script(out["scriptPubKey"]["hex"])
+                    point = outpoint(txid, i)
+                    if point in tracked:
+                        raise ValueError("ambiguous duplicate unspent outpoint")
+                    if h != 0 and (witness(raw) or p2sh(raw)):
+                        tracked[point] = raw
         previous = block_hash
         seen += 1
     if seen != height + 1 or previous != tip:
@@ -110,6 +155,26 @@ def inventory(lines, genesis, tip, height, bind_prevouts=False):
             "nonmatching_redeem_candidates": dict(sorted(nonmatching.items())),
         }
         report["limitations"][1] = "P2SH hash matches use trusted RPC undo data; not independent spend validation"
+
+    if track_unspent:
+        native_live, known_p2sh = collections.Counter(), collections.Counter()
+        unknown_p2sh = 0
+        for raw in tracked.values():
+            shape = witness(raw)
+            if shape:
+                native_live[shape] += 1
+            elif raw in revealed:
+                known_p2sh[revealed[raw]] += 1
+            else:
+                unknown_p2sh += 1
+        report["candidate_unspent_evidence"] = {
+            "native_shapes": dict(sorted(native_live.items())),
+            "p2sh_previously_revealed_shapes": dict(sorted(known_p2sh.items())),
+            "p2sh_without_matching_revealed_witness_shape": unknown_p2sh,
+            "tracked_outpoints": len(tracked),
+            "scope": "trusted history replay of candidate scripts only; not node UTXO proof",
+        }
+        report["limitations"][2] = "candidate-only unspent replay; no independent UTXO or activation proof"
     return report
 
 def export_snapshot(rpc, directory, genesis, tip, height, chain, bind_prevouts=False):
@@ -176,6 +241,47 @@ def export_snapshot(rpc, directory, genesis, tip, height, chain, bind_prevouts=F
     return manifest
 
 
+
+def verify_capture(directory, genesis, tip, height, chain, track_unspent=False):
+    """Verify captured bytes and recompute the original report before optional replay."""
+    directory = pathlib.Path(directory)
+    with (directory / "manifest.json").open(encoding="utf-8") as inp:
+        manifest = json.load(inp)
+    if manifest.get("schema") != 1 or manifest.get("status") != "capture_complete":
+        raise ValueError("incomplete or unsupported capture")
+    if manifest["data"]["file"] != "blocks.jsonl":
+        raise ValueError("unexpected capture filename")
+    original = manifest["inventory"]
+    for side in ("node_before", "node_after"):
+        boundary = manifest[side]
+        if (boundary["chain"] != chain or boundary["blocks"] != height or
+                boundary["bestblockhash"] != tip or boundary["pruned"] is not False):
+            raise ValueError("manifest boundary mismatch")
+    bind = "prevout_evidence" in original
+    if track_unspent and not bind:
+        raise ValueError("capture has no prevout evidence")
+    digest = hashlib.sha256()
+    length = 0
+    with (directory / "blocks.jsonl").open("rb") as source:
+        def lines():
+            nonlocal length
+            for line in source:
+                digest.update(line)
+                length += len(line)
+                yield line.decode("utf-8")
+        report = inventory(lines(), genesis, tip, height, bind, track_unspent)
+    if length != manifest["data"]["bytes"] or digest.hexdigest() != manifest["data"]["sha256"]:
+        raise ValueError("capture integrity mismatch")
+    comparison = dict(report)
+    comparison.pop("candidate_unspent_evidence", None)
+    if track_unspent:
+        comparison["limitations"] = list(comparison["limitations"])
+        comparison["limitations"][2] = "does not classify unspent outputs or establish safe activation"
+    if comparison != original:
+        raise ValueError("recomputed inventory differs from manifest")
+    return report
+
+
 def cli_rpc(executable, datadir=None, conf=None):
     command = [str(executable)]
     if datadir is not None:
@@ -200,6 +306,8 @@ def main():
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--input", type=pathlib.Path)
     mode.add_argument("--export-dir", type=pathlib.Path)
+    mode.add_argument("--verify-dir", type=pathlib.Path)
+    p.add_argument("--track-unspent", action="store_true")
     p.add_argument("--cli", type=pathlib.Path)
     p.add_argument("--datadir", type=pathlib.Path)
     p.add_argument("--conf", type=pathlib.Path)
@@ -210,8 +318,16 @@ def main():
     p.add_argument("--height", required=True, type=int)
     p.add_argument("--output", type=pathlib.Path)
     a = p.parse_args()
+    if a.verify_dir is not None:
+        if a.output is None or a.cli is not None or a.datadir is not None or a.conf is not None or a.bind_prevouts:
+            p.error("--verify-dir requires --output and uses capture manifest mode")
+        report = verify_capture(a.verify_dir, a.genesis, a.tip, a.height, a.chain, a.track_unspent)
+        with a.output.open("x", encoding="utf-8") as out:
+            json.dump(report, out, indent=2)
+            out.write("\n")
+        return
     if a.export_dir is not None:
-        if a.cli is None or a.output is not None:
+        if a.cli is None or a.output is not None or a.track_unspent:
             p.error("--export-dir requires --cli, not --output")
         export_snapshot(cli_rpc(a.cli, a.datadir, a.conf), a.export_dir,
                         a.genesis, a.tip, a.height, a.chain, a.bind_prevouts)
@@ -219,7 +335,7 @@ def main():
     if a.output is None or a.cli is not None or a.datadir is not None or a.conf is not None:
         p.error("--input requires --output and no RPC configuration")
     with a.input.open(encoding="utf-8") as f:
-        report = inventory(f, a.genesis, a.tip, a.height, a.bind_prevouts)
+        report = inventory(f, a.genesis, a.tip, a.height, a.bind_prevouts, a.track_unspent)
     with a.output.open("x", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
         f.write("\n")

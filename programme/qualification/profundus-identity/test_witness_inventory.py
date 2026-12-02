@@ -4,7 +4,7 @@ import unittest
 import tempfile
 import hashlib
 from pathlib import Path
-from witness_inventory import inventory, witness, single_push, export_snapshot
+from witness_inventory import inventory, witness, single_push, export_snapshot, verify_capture
 
 class WitnessInventoryTests(unittest.TestCase):
     def test_shapes(self):
@@ -126,6 +126,65 @@ class WitnessInventoryTests(unittest.TestCase):
             self.assertIn(("getblock",(tip,"3")),calls)
             self.assertEqual(manifest["inventory"]["prevout_evidence"]["p2sh_hash_matched_shapes"],
                              {"v2:32":1})
+
+    def test_candidate_unspent_replay_and_manifest(self):
+        g, h1, tip = "a"*64, "b"*64, "c"*64
+        native = "5220" + "ab"*32
+        digest = hashlib.new("ripemd160", hashlib.sha256(bytes.fromhex(native)).digest()).hexdigest()
+        wrapped = "a914" + digest + "87"
+        unknown = "a914" + "11"*20 + "87"
+        x, y, z = "1"*64, "2"*64, "3"*64
+        def out(n, raw):
+            return {"n":n,"scriptPubKey":{"hex":raw}}
+        def spend(n, raw, sig=""):
+            return {"txid":x,"vout":n,"scriptSig":{"hex":sig},
+                    "prevout":{"scriptPubKey":{"hex":raw}}}
+        b0 = {"hash":g,"height":0,"nTx":1,"tx":[{"txid":z,"vin":[{"coinbase":"00"}],"vout":[out(0,native)]}]}
+        b1 = {"hash":h1,"height":1,"previousblockhash":g,"nTx":1,
+              "tx":[{"txid":x,"vin":[{"coinbase":"01"}],"vout":[out(0,native),out(1,wrapped),out(2,wrapped),out(3,unknown)]}]}
+        b2 = {"hash":tip,"height":2,"previousblockhash":h1,"nTx":1,
+              "tx":[{"txid":y,"vin":[spend(0,native),spend(1,wrapped,"22"+native)],
+                     "vout":[out(0,native)]}]}
+        blocks = [b0,b1,b2]
+        def scan():
+            return inventory([json.dumps(b) for b in blocks],g,tip,2,True,True)
+        expected = {"native_shapes":{"v2:32":1},
+                    "p2sh_previously_revealed_shapes":{"v2:32":1},
+                    "p2sh_without_matching_revealed_witness_shape":1,"tracked_outpoints":3,
+                    "scope":"trusted history replay of candidate scripts only; not node UTXO proof"}
+        self.assertEqual(scan()["candidate_unspent_evidence"],expected)
+        b2["tx"][0]["vin"][0]["vout"] = 99
+        self.assertRaises(ValueError,scan)
+        b2["tx"][0]["vin"][0]["vout"] = 0
+        b2["tx"][0]["vin"][0]["prevout"]["scriptPubKey"]["hex"] = "51"
+        self.assertRaises(ValueError,scan)
+        b2["tx"][0]["vin"][0]["prevout"]["scriptPubKey"]["hex"] = native
+        b2["tx"][0]["vin"].append(spend(0,native))
+        self.assertRaises(ValueError,scan)
+        b2["tx"][0]["vin"].pop()
+        def rpc(method,*args):
+            if method == "getblockchaininfo":
+                return json.dumps({"chain":"main","blocks":2,"headers":2,"bestblockhash":tip,
+                    "initialblockdownload":False,"pruned":False})
+            if method == "getblockhash":
+                return [g,h1,tip][int(args[0])]
+            if method == "getblock":
+                return json.dumps(blocks[[g,h1,tip].index(args[0])])
+            self.fail("unexpected RPC")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)/"capture"
+            manifest = export_snapshot(rpc,directory,g,tip,2,"main",True)
+            self.assertEqual(verify_capture(directory,g,tip,2,"main"),manifest["inventory"])
+            self.assertEqual(verify_capture(directory,g,tip,2,"main",True)["candidate_unspent_evidence"],expected)
+            self.assertRaises(ValueError,verify_capture,directory,g,tip,2,"regtest")
+            data = directory/"blocks.jsonl"
+            raw = data.read_bytes()
+            data.write_bytes(raw.replace(b'"height": 1',b'"height": 1 ',1))
+            self.assertRaises(ValueError,verify_capture,directory,g,tip,2,"main")
+            data.write_bytes(raw)
+            manifest["inventory"]["outputs"] += 1
+            (directory/"manifest.json").write_text(json.dumps(manifest))
+            self.assertRaises(ValueError,verify_capture,directory,g,tip,2,"main")
 
 if __name__ == "__main__":
     unittest.main()

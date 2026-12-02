@@ -1,13 +1,13 @@
 name: Profundus R5 identity review inventory
 on:
   push:
-    branches: [development/profundus-r5-independence]
+    branches: [development/profundus-r5-independence, development/profundus-f2k-history]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   inventory:
-    if: github.ref == 'refs/heads/development/profundus-r5-independence'
+    if: github.ref == 'refs/heads/development/profundus-r5-independence' || github.ref == 'refs/heads/development/profundus-f2k-history'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -78,3 +78,36 @@ unrevealed redeem scripts. No witness version or activation selected.
 Synthetic fixtures pending execution. Actual capture requires a
 trusted archival node, and must be undertaken before advancing the
 historical compatibility gate. Do not restart or modify a live node.
+
+## F2K — offline evidence verification and candidate unspent replay
+
+F2J inventory run 46864814004 passed four historical fixtures at exact
+37c7218ee796cede1ca9bfce086abccc58aa4c53. Its automatically triggered
+native job was still running at intake; preserve it on R5. F2K uses a
+separate development/profundus-f2k-history branch, with the existing
+Python inventory job extended to that branch only. No native build
+trigger or production change on this branch.
+
+Reuse the capture, inventory, and undo-derived scripts. New verify mode
+checks manifest boundaries, length and SHA256, recomputes the original
+inventory, and optionally tracks native witness and P2SH unspent
+candidates in transaction order. Genesis outputs excluded, as native
+ConnectBlock skips genesis transactions. Unknown/mismatched candidate
+spends, ambiguous duplicate tracked outpoints and missing undo evidence
+fail closed; historical duplicate exceptions require explicit review,
+not silent rewriting. Previously revealed P2SH commitments are separate
+from unrevealed or unmatched commitments. This is an in-memory
+candidate-only history replay, not a full independently validated UTXO
+set. Resource requirements depend on chain history. A later native
+chainstate comparison and independent history review remain required.
+
+After obtaining the trusted-node capture using --bind-prevouts:
+```sh
+python3 programme/qualification/profundus-identity/witness_inventory.py \
+  --verify-dir /path/to/capture --track-unspent \
+  --genesis VERIFIED_GENESIS --tip VERIFIED_TIP --height VERIFIED_HEIGHT \
+  --chain main --output /path/to/new-unspent-report.json
+```
+Keep source capture private and immutable. Hashes detect byte changes
+relative to the supplied manifest, not a maliciously replaced manifest.
+No live capture, independent validation, activation or release.
