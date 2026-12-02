@@ -44,6 +44,8 @@ jobs:
           /tmp/prf-seed-contract
           c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/ancestry_contract.cpp -o /tmp/prf-ancestry-contract
           /tmp/prf-ancestry-contract
+          c++ -std=c++20 -Wall -Wextra -Werror -I aurzola-core/src programme/qualification/profundus-identity/amount_contract.cpp -o /tmp/prf-amount-contract
+          /tmp/prf-amount-contract
           python3 programme/qualification/profundus-identity/audit.py --root . --output /tmp/profundus-identity.json
           python3 - <<'PY'
           import json, subprocess
@@ -59,7 +61,33 @@ jobs:
         run: |
           cmake --build /tmp/prf-build --parallel 2 --target test_bitcoin profundus_pq_provider_tests profundus_protected_tx_tests profundus_validation_tests profundus_wallet_keys_tests
       - name: Qualify affected native proof-of-work regressions
-        run: ctest --test-dir /tmp/prf-build -R '^(pow_tests|chain_tests)$' --output-on-failure --no-tests=error
+        run: ctest --test-dir /tmp/prf-build -R '^(pow_tests|chain_tests|amount_tests) --output-on-failure --no-tests=error
+      - name: Execute exact new test inventory
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, xml.etree.ElementTree as ET
+          build = '/tmp/prf-build'
+          expected = {'profundus.pq_provider_smoke', 'profundus.protected_tx',
+                      'profundus.validation_candidate', 'profundus.wallet_keys_candidate',
+                      'profundus_adapter_tests'}
+          pattern = r'^(profundus\.|profundus_adapter_tests$)'
+          base = ['ctest', '--test-dir', build, '-R', pattern]
+          inventory = json.loads(subprocess.check_output(base + ['--show-only=json-v1']))
+          names = [x['name'] for x in inventory['tests']]
+          if len(names) != len(expected) or set(names) != expected:
+              raise SystemExit(f'Unexpected inventory: {names}')
+          report = '/tmp/prf-results.xml'
+          subprocess.run(base + ['--output-on-failure', '--no-tests=error',
+                                 '--output-junit', report], check=True)
+          cases = list(ET.parse(report).getroot().iter('testcase'))
+          passed = [c.get('name') for c in cases
+                    if c.get('status', 'run') == 'run'
+                    and not any(c.find(t) is not None for t in ('failure','error','skipped'))]
+          if len(cases) != len(expected) or len(passed) != len(expected) or set(passed) != expected:
+              raise SystemExit(f'Not every required test passed: {passed}')
+          print('Candidate core smoke only; no production QS gate closed.')
+          PY
+ --output-on-failure --no-tests=error
       - name: Execute exact new test inventory
         run: |
           python3 - <<'PY'
