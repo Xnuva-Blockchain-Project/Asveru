@@ -1,0 +1,36 @@
+name: Profundus F2 standalone cryptographic contract
+on:
+  push:
+    branches: [development/profundus-r5-independence]
+    paths:
+      - 'programme/modules/profundus-pq-provider/**'
+      - 'programme/modules/profundus-protected-tx/**'
+      - 'programme/qualification/profundus-identity/fetch_pq_vectors.py'
+      - 'programme/qualification/profundus-identity/pq_vector_contract.cpp'
+      - '.github/workflows/profundus-f2-crypto.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vectors:
+    if: github.ref == 'refs/heads/development/profundus-r5-independence'
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git g++ python3 libssl-dev pkgconf
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify pinned external vectors and arithmetic
+        run: |
+          pkgconf --modversion openssl
+          pkgconf --atleast-version=3.5 openssl
+          python3 programme/qualification/profundus-identity/fetch_pq_vectors.py /tmp/prf-vectors.txt
+          sha256sum /tmp/prf-vectors.txt
+          p=programme/modules/profundus-pq-provider
+          t=programme/modules/profundus-protected-tx
+          c++ -std=c++20 -O2 -I "$p" -I "$t" "$p/provider.cpp" "$t/protected_tx.cpp" programme/qualification/profundus-identity/pq_vector_contract.cpp -lcrypto -o /tmp/prf-vectors
+          /tmp/prf-vectors /tmp/prf-vectors.txt
