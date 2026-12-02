@@ -11,6 +11,16 @@ using tx::Digest;
 // Synthetic fixture marker, NOT a valid assigned native witness program.
 // Never expose it through address generation or production validation.
 inline constexpr std::uint8_t FIXTURE_MARKER = 0xf0;
+// Explicit research encoding. v2/32 is used ONLY for isolated regtest dry runs;
+// it is not assigned, activated, or advertised as a production output type.
+enum class LabEncoding { synthetic, regtest_v2 };
+[[nodiscard]] constexpr bool known_encoding(LabEncoding e) noexcept {
+    return e==LabEncoding::synthetic || e==LabEncoding::regtest_v2;
+}
+[[nodiscard]] constexpr bool protected_script(Bytes script,LabEncoding e) noexcept {
+    return known_encoding(e) && script.size()==34 && script[1]==32 &&
+        script[0]==(e==LabEncoding::synthetic?FIXTURE_MARKER:0x52);
+}
 enum class Result { no_protected_inputs, protected_inputs_valid, inactive,
     malformed, invalid_signature_or_key, over_budget, local_error };
 struct InputAuthorization {
@@ -68,5 +78,5 @@ using VerificationExecutor = std::function<Result(const Digest&, std::span<const
     std::uint32_t locktime, std::span<const InputAuthorization> authorizations,
     WorkBudget budget, const secp256k1_context* classical,
     const pq::Provider* provider,
-    const VerificationExecutor& executor = {}) noexcept;
+    const VerificationExecutor& executor = {}, LabEncoding encoding=LabEncoding::synthetic) noexcept;
 } // namespace profundus::validation

@@ -7,9 +7,6 @@
 
 namespace profundus::validation {
 namespace {
-bool is_fixture(Bytes script) noexcept {
-    return script.size() == 34 && script[0] == FIXTURE_MARKER && script[1] == 32;
-}
 Result map_tx(tx::Result result) noexcept {
     switch (result) {
     case tx::Result::ok: return Result::protected_inputs_valid;
@@ -60,17 +57,17 @@ Outcome check_protected_inputs(bool active, const Digest& chain,
     std::span<const tx::Output> outputs, std::uint32_t locktime,
     std::span<const InputAuthorization> authorizations, WorkBudget budget,
     const secp256k1_context* classical, const pq::Provider* provider,
-    const VerificationExecutor& executor) noexcept {
+    const VerificationExecutor& executor, LabEncoding encoding) noexcept {
     auto used = budget.used;
     auto fail = [&](Result r) { return Outcome{r, used}; };
     if (inputs.empty() || inputs.size() > tx::MAX_RECORDS ||
         outputs.empty() || outputs.size() > tx::MAX_RECORDS ||
         inputs.size() != authorizations.size())
         return fail(Result::malformed);
-    if (!budget.cost_per_protected_input || budget.used > budget.limit)
+    if (!known_encoding(encoding) || !budget.cost_per_protected_input || budget.used > budget.limit)
         return fail(Result::local_error);
     std::uint64_t count = 0;
-    for (const auto& input : inputs) if (is_fixture(input.script)) ++count;
+    for (const auto& input : inputs) if (protected_script(input.script,encoding)) ++count;
     if (!count) return fail(Result::no_protected_inputs);
     if (!active) return fail(Result::inactive);
     const auto charged = tx::charge(used, count, budget.cost_per_protected_input, budget.limit);
@@ -80,7 +77,7 @@ Outcome check_protected_inputs(bool active, const Digest& chain,
         // Authenticate all protected key commitments and structural bounds
         // before expensive signature verification. No caller-supplied program.
         for (std::size_t i = 0; i < inputs.size(); ++i) {
-            if (!is_fixture(inputs[i].script)) continue;
+            if (!protected_script(inputs[i].script,encoding)) continue;
             if (!authorizations[i].empty_script_sig) return fail(Result::malformed);
             const auto match = tx::matches_output(inputs[i].script.subspan(2),
                                                   authorizations[i].witness);
@@ -95,7 +92,7 @@ Outcome check_protected_inputs(bool active, const Digest& chain,
         std::vector<VerificationTask> tasks;
         tasks.reserve(static_cast<std::size_t>(count));
         for (std::size_t i = 0; i < inputs.size(); ++i) {
-            if (!is_fixture(inputs[i].script)) continue;
+            if (!protected_script(inputs[i].script,encoding)) continue;
             const auto w = tx::parse_witness(authorizations[i].witness);
             if (!w) return fail(Result::malformed);
             Digest spending{};

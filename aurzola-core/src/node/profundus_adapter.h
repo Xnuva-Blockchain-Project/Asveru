@@ -31,7 +31,7 @@ using CandidateQueue=CCheckQueue<CandidateCheckJob>;
     const CTransaction& transaction, const CCoinsView& coins,
     const uint256& genesis, bool lab_active, validation::WorkBudget budget,
     const secp256k1_context* classical, const pq::Provider* provider,
-    CandidateQueue* queue=nullptr) noexcept;
+    CandidateQueue* queue=nullptr, validation::LabEncoding encoding=validation::LabEncoding::synthetic) noexcept;
 
 // Candidate-only disposition. Not a consensus validity decision. Inactive
 // means the laboratory check is unavailable, not that an input is invalid.
@@ -86,9 +86,11 @@ enum class CandidateDisposition { continue_legacy, reject_candidate, defer_local
 class CandidateBlockSession {
     validation::WorkBudget m_budget;
     std::optional<validation::Result> m_terminal;
+    validation::LabEncoding m_encoding;
 public:
-    CandidateBlockSession(std::uint64_t cost,std::uint64_t limit) noexcept
-        : m_budget{0,cost,limit} {}
+    CandidateBlockSession(std::uint64_t cost,std::uint64_t limit,
+        validation::LabEncoding encoding=validation::LabEncoding::synthetic) noexcept
+        : m_budget{0,cost,limit},m_encoding(encoding) {}
     CandidateBlockSession(const CandidateBlockSession&)=delete;
     CandidateBlockSession& operator=(const CandidateBlockSession&)=delete;
     [[nodiscard]] std::uint64_t Used() const noexcept { return m_budget.used; }

@@ -262,3 +262,12 @@ hybrid-path timing share a targeted native build. Final integrated
 campaign prepared separately, deferred until source freeze. F2P
 remained pending at intake. No production wallet schema, live
 consensus, cost constants or activation selected. See D5.
+
+## F2T–F2V grouped checkpoint
+
+F2Q–F2S native run 46878053870 passed at exact 0914be4ef136124bd524b7d2f331a52356f82386.
+F2T–F2V reuse the native adapter and actual block dry-run path with
+explicit regtest-only checks and a disposable-chain fixture. See D3.
+No production output identifier, resource limit, rule activation or
+wallet address selected. Pending execution; historical evidence remains
+mandatory before any production encoding decision.

@@ -3,6 +3,8 @@
 #include <wallet_keys.hpp>
 #include <wallet/sqlite.h>
 #include <wallet/crypter.h>
+#include <validation.h>
+#include <consensus/consensus.h>
 #include <util/translation.h>
 #include <coins.h>
 #include <checkqueue.h>
@@ -640,5 +642,110 @@ BOOST_AUTO_TEST_CASE(candidate_queue_disposition_contract)
             }
         }
     }
+}
+BOOST_FIXTURE_TEST_CASE(regtest_block_dry_run, TestChain100Setup)
+{
+    using namespace profundus;
+    using R=validation::Result;
+    using D=core_adapter::CandidateDisposition;
+    struct Secret {
+        std::array<std::uint8_t,32> bytes{};
+        ~Secret(){OPENSSL_cleanse(bytes.data(),bytes.size());}
+    } secret;
+    BOOST_REQUIRE(RAND_priv_bytes(secret.bytes.data(),32)==1);
+    const auto genesis=m_node.chainman->GetConsensus().hashGenesisBlock;
+    tx::Digest chain{};
+    std::copy(genesis.begin(),genesis.end(),chain.begin());
+    const auto pair=profundus::wallet::generate(chain,secret.bytes);
+    BOOST_REQUIRE(pair.has_value());
+    std::array<std::uint8_t,34> script_bytes{};
+    script_bytes[0]=0x52; script_bytes[1]=32;
+    std::copy(pair->public_pair.commitment.begin(),pair->public_pair.commitment.end(),script_bytes.begin()+2);
+    const CScript program(script_bytes.begin(),script_bytes.end());
+    const CScript destination{OP_TRUE};
+    const auto cb=m_coinbase_txns.front();
+    const CAmount value=cb->vout[0].nValue-1000;
+    BOOST_REQUIRE(value>2000);
+    auto funding=CreateValidTransaction({cb},{COutPoint(cb->GetHash(),0)},1,
+        {coinbaseKey},{CTxOut{value,program}},std::nullopt,std::nullopt).first;
+    const auto funded=CreateAndProcessBlock({funding},destination);
+    auto& cs=m_node.chainman->ActiveChainstate();
+    const CTransaction parent(funding);
+    const COutPoint point(parent.GetHash(),0);
+    {
+        LOCK(cs_main);
+        BOOST_REQUIRE(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+        BOOST_REQUIRE(cs.CoinsTip().HaveCoin(point));
+    }
+    CMutableTransaction spend;
+    spend.version=2;
+    spend.vin.emplace_back(point);
+    spend.vin[0].nSequence=1;
+    spend.vout.emplace_back(value-1000,destination);
+    tx::Digest raw{};
+    const auto parent_hash=parent.GetHash().ToUint256();
+    std::copy(parent_hash.begin(),parent_hash.end(),raw.begin());
+    const std::array inputs{tx::Prevout{raw,0,static_cast<std::uint64_t>(value),script_bytes,1}};
+    const std::array outputs{tx::Output{static_cast<std::uint64_t>(value-1000),
+        tx::Bytes(destination.data(),destination.size())}};
+    tx::Digest digest{},bound{};
+    BOOST_REQUIRE(tx::transaction_commitment(chain,2,inputs,outputs,0,digest)==tx::Result::ok);
+    BOOST_REQUIRE(tx::spending_commitment(digest,0,1,bound)==tx::Result::ok);
+    const auto witness=profundus::wallet::sign_candidate(chain,pair->public_pair.commitment,
+        bound,secret.bytes,pair->encrypted);
+    BOOST_REQUIRE(witness.has_value());
+    const auto parsed=tx::parse_witness(*witness);
+    BOOST_REQUIRE(parsed.has_value());
+    for(const auto item:{parsed->classical_key,parsed->pq_key,parsed->classical_signature,parsed->pq_signature})
+        spend.vin[0].scriptWitness.stack.emplace_back(item.begin(),item.end());
+    const auto valid_block=CreateBlock({spend},destination,cs);
+    auto corrupt=spend;
+    corrupt.vin[0].scriptWitness.stack[3][0]^=1;
+    const auto invalid_block=CreateBlock({corrupt},destination,cs);
+    core_adapter::CandidateQueue queue(2,3);
+    auto dry_run=[&](const CBlock& block,std::uint64_t limit,bool inject) {
+        core_adapter::CandidateBlockSession session(5,limit,validation::LabEncoding::regtest_v2);
+        unsigned checked=0;
+        RegtestDryRunCheck check=[&](const CTransaction& txn,const CCoinsViewCache& view,BlockValidationState& state) {
+            ++checked;
+            const auto result=session.CheckNext(txn,view,genesis,true,nullptr,nullptr,&queue);
+            const auto disposition=core_adapter::TransportCandidate(result.result,state);
+            if(disposition==D::reject_candidate)
+                return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,"profundus-regtest-candidate-rejected");
+            return disposition==D::continue_legacy;
+        };
+        LOCK(cs_main);
+        BlockValidationState state;
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+        if(inject) {
+            ImportFaultScope fault;
+            state=TestBlockValidity(cs,block,true,true,&check);
+            BOOST_CHECK_EQUAL(injected_pq_imports.load(),1U);
+        } else
+#endif
+        {
+            state=TestBlockValidity(cs,block,true,true,&check);
+        }
+        (void)inject;
+        BOOST_CHECK_EQUAL(checked,1U);
+        BOOST_CHECK(cs.m_chain.Tip()->GetBlockHash()==funded.GetHash());
+        BOOST_CHECK(cs.CoinsTip().HaveCoin(point));
+        BOOST_CHECK(!cs.CoinsTip().HaveCoin(COutPoint(CTransaction(spend).GetHash(),0)));
+        return state;
+    };
+    // Old rules accept unknown v2 witness. This is intentionally NOT
+    // protection; only the explicit lab callback adds candidate checking.
+    {
+        LOCK(cs_main);
+        BOOST_CHECK(TestBlockValidity(cs,invalid_block,true,true).IsValid());
+    }
+    BOOST_CHECK(dry_run(valid_block,5,false).IsValid());
+    BOOST_CHECK(dry_run(invalid_block,5,false).IsInvalid());
+    BOOST_CHECK(dry_run(valid_block,4,false).IsInvalid());
+#ifdef PROFUNDUS_TEST_QUEUED_IMPORT_FAULT
+    const auto deferred=dry_run(valid_block,5,true);
+    BOOST_CHECK(deferred.IsError() && !deferred.IsInvalid());
+#endif
+    BOOST_CHECK(dry_run(valid_block,5,false).IsValid());
 }
 BOOST_AUTO_TEST_SUITE_END()

@@ -2286,7 +2286,7 @@ script_verify_flags GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
  *  Validity checks that depend on the UTXO set are also done; ConnectBlock()
  *  can fail if those validity checks fail (among other reasons). */
 bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, CBlockIndex* pindex,
-                               CCoinsViewCache& view, bool fJustCheck)
+                               CCoinsViewCache& view, bool fJustCheck, const RegtestDryRunCheck* lab_check)
 {
     AssertLockHeld(cs_main);
     assert(pindex);
@@ -2296,6 +2296,9 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
 
     const auto time_start{SteadyClock::now()};
     const CChainParams& params{m_chainman.GetParams()};
+    if (lab_check && (!fJustCheck || params.GetChainType()!=ChainType::REGTEST)) {
+        return state.Error("profundus-dry-run-regtest-only");
+    }
 
     // Check it again in case a previous version let a bad block in
     // NOTE: We don't currently (re-)invoke ContextualCheckBlock() or
@@ -2485,6 +2488,9 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<MillisecondsDouble>(m_chainman.time_forks) / m_chainman.num_blocks_total);
 
     const bool fScriptChecks{!!script_check_reason};
+    if (lab_check && (!fScriptChecks || !(flags & SCRIPT_VERIFY_WITNESS))) {
+        return state.Error("profundus-dry-run-script-checks-required");
+    }
     const kernel::ChainstateRole role{GetRole()};
     if (script_check_reason != m_last_script_check_reason_logged && role.validated && !role.historical) {
         if (fScriptChecks) {
@@ -2563,6 +2569,18 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
             break;
         }
 
+        // The explicit research callback operates on the authenticated current
+        // view, after native input/lock/sigop checks and before UpdateCoins.
+        // Normal block acceptance, mining and mempool never supply it.
+        if (lab_check && !tx.IsCoinBase()) {
+            try {
+                if (!(*lab_check)(tx,view,state) && state.IsValid())
+                    state.Error("profundus-dry-run-incomplete");
+            } catch (...) {
+                state.Error("profundus-dry-run-local-error");
+            }
+            if (!state.IsValid()) break;
+        }
         if (!tx.IsCoinBase() && fScriptChecks)
         {
             bool fCacheResults = fJustCheck; /* Don't cache results if we're actually connecting blocks (still consult the cache, though) */
@@ -4606,7 +4624,7 @@ BlockValidationState TestBlockValidity(
     Chainstate& chainstate,
     const CBlock& block,
     const bool check_pow,
-    const bool check_merkle_root)
+    const bool check_merkle_root, const RegtestDryRunCheck* lab_check)
 {
     // Lock must be held throughout this function for two reasons:
     // 1. We don't want the tip to change during several of the validation steps
@@ -4664,7 +4682,7 @@ BlockValidationState TestBlockValidity(
     CCoinsViewCache view_dummy(&chainstate.CoinsTip());
 
     // Set fJustCheck to true in order to update, and not clear, validation caches.
-    if(!chainstate.ConnectBlock(block, state, &index_dummy, view_dummy, /*fJustCheck=*/true)) {
+    if(!chainstate.ConnectBlock(block, state, &index_dummy, view_dummy, /*fJustCheck=*/true,lab_check)) {
         if (state.IsValid()) NONFATAL_UNREACHABLE();
         return state;
     }

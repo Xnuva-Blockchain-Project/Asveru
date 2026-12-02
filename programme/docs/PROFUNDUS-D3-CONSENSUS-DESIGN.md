@@ -23,3 +23,31 @@ Status: candidate design plus isolated Python reference; no production changes o
 ## Entry criteria for production implementation
 
 D2 independent vectors and provider fault classification; independent review of proposed D3 encoding and activation compatibility; historical collision inventory; deterministic resource budget and validation failure propagation tests; D4 wallet/treasury recovery and migration evidence; all applicable QS and Golden Standard gates. None is implied satisfied by this document.
+
+## F2T–F2V — explicit regtest block-validation dry run
+
+F2Q–F2S exact 0914be4ef136124bd524b7d2f331a52356f82386, run
+46878053870 passed native suite at 12:21:48 UTC. Two-input candidate
+median serial 454.032 us; queue zero workers 1485.8 us; queue three
+workers 891.069 us. Scheduling overhead dominates this small fixture;
+not worst-case evidence or a consensus resource decision.
+
+F2T reuses the existing protected-input parser/commitments/validator
+with an explicit lab encoding selector: synthetic remains default;
+regtest v2/32 is a test-only encoding, NOT a reserved mainnet version.
+The actual script bytes remain bound in the transaction commitment.
+F2U adds a narrowly scoped optional callback to the existing
+TestBlockValidity/ConnectBlock dry-run path. It is refused outside
+regtest or without fJustCheck, and requires legacy script verification.
+It runs after native input, sequence and sigop checks and before
+UpdateCoins. Ordinary callers pass null. No actual block connection,
+mining, mempool, policy, address, activation or production rule changed.
+The dry-run result cannot establish chain activation. Existing legacy
+script cache is not a candidate-signature cache; candidate checks run
+separately each time. F2V exercises real regtest funding and block
+validation on disposable chainstate: legacy acceptance of an unknown
+witness, explicit lab rejection of corrupted signature and exhausted
+budget, local Error on injected provider fault and successful retry;
+chain tip and UTXO ownership must remain unchanged. Actual production
+block connection/peer/cache/reorg handling remains open. Targeted CI
+pending. Do not fund this encoding on any real network.

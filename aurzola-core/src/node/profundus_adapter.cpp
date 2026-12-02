@@ -15,8 +15,8 @@ tx::Digest RawHash(const uint256& hash) {
     std::copy(hash.begin(),hash.end(),result.begin());
     return result;
 }
-bool IsFixture(const CScript& script) {
-    return script.size()==34 && script[0]==validation::FIXTURE_MARKER && script[1]==32;
+bool IsProtected(const CScript& script,validation::LabEncoding encoding) {
+    return validation::protected_script({script.data(),script.size()},encoding);
 }
 validation::Result DispatchCandidate(CandidateQueue& queue,const tx::Digest& chain,
     std::span<const validation::VerificationTask> tasks) {
@@ -64,13 +64,13 @@ std::optional<int> CandidateCheckJob::operator()() const noexcept {
 validation::Outcome CheckCandidate(const CTransaction& transaction,
     const CCoinsView& coins,const uint256& genesis,bool lab_active,
     validation::WorkBudget budget,const secp256k1_context* classical,
-    const pq::Provider* provider,CandidateQueue* queue) noexcept {
+    const pq::Provider* provider,CandidateQueue* queue,validation::LabEncoding encoding) noexcept {
     using validation::Result;
     auto fail=[&](Result result){return validation::Outcome{result,budget.used};};
     if(transaction.IsCoinBase() || transaction.vin.empty() || transaction.vout.empty() ||
        transaction.vin.size()>tx::MAX_RECORDS || transaction.vout.size()>tx::MAX_RECORDS)
         return fail(Result::malformed);
-    if(!budget.cost_per_protected_input || budget.used>budget.limit)
+    if(!validation::known_encoding(encoding) || !budget.cost_per_protected_input || budget.used>budget.limit)
         return fail(Result::local_error);
     try {
         std::set<COutPoint> seen;
@@ -88,7 +88,7 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
             if(!coin || coin->IsSpent() || !MoneyRange(coin->out.nValue))
                 return fail(Result::local_error);
             prevouts.push_back(coin->out);
-            if(IsFixture(coin->out.scriptPubKey)) ++count;
+            if(IsProtected(coin->out.scriptPubKey,encoding)) ++count;
         }
         if(!count) return fail(Result::no_protected_inputs);
         if(!lab_active) return fail(Result::inactive);
@@ -107,7 +107,7 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
             inputs.push_back({RawHash(input.prevout.hash.ToUint256()),input.prevout.n,
                 static_cast<std::uint64_t>(previous.nValue),
                 tx::Bytes(previous.scriptPubKey.data(),previous.scriptPubKey.size()),input.nSequence});
-            if(IsFixture(previous.scriptPubKey)){
+            if(IsProtected(previous.scriptPubKey,encoding)){
                 const auto& stack=input.scriptWitness.stack;
                 if(stack.size()!=4 || !input.scriptSig.empty()) return fail(Result::malformed);
                 auto encoded=tx::encode_witness({stack[0],stack[1],stack[2],stack[3]});
@@ -128,7 +128,7 @@ validation::Outcome CheckCandidate(const CTransaction& transaction,
             };
         return validation::check_protected_inputs(lab_active,RawHash(genesis),
             transaction.version,inputs,outputs,transaction.nLockTime,authorizations,
-            budget,classical,provider,executor);
+            budget,classical,provider,executor,encoding);
     } catch(...) {
         return fail(Result::local_error);
     }
@@ -167,7 +167,7 @@ validation::Outcome CandidateBlockSession::CheckNext(
         return {*m_terminal,m_budget.used};
     }
     const auto outcome=CheckCandidate(transaction,coins,genesis,lab_active,
-        m_budget,classical,provider,queue);
+        m_budget,classical,provider,queue,m_encoding);
     // Fail closed on inconsistent accounting; no arithmetic reimplementation.
     if(outcome.charged<m_budget.used || outcome.charged>m_budget.limit ||
        (outcome.result==R::no_protected_inputs && outcome.charged!=m_budget.used) ||
