@@ -80,3 +80,35 @@ without invalid caching or peer punishment, authenticated historical
 witness collision investigation, production wire/activation design,
 wallet recovery and release qualification. Four chunks is a scheduling
 choice only, not a consensus limit. No release or mainnet activation.
+
+## Verified evidence and F2G — queued local failure (2 December 2026)
+
+R4 exact commit 3695833ca2507d546994631bd2db9a7ad47024af:
+core run 46841072774 (five affected native and five candidate suites),
+GUI run 46841073089 (localisation on and off) succeeded.
+R5 inventory run 46852771711 succeeded at b1912293c045762ed47197c5dbceb3c316d5ef4d.
+F2B–F2D standalone run 46842679717 succeeded at 314d62af53c81e41032fae4421339d55bf9a4ace.
+F2C run 46851126791 succeeded at 69a8db9487d7077eb3caf7817a4793df2753ea6c:
+NIST-40, Wycheproof-1/2, alternate-key probes, arithmetic and injected
+import failure/recovery passed. This limited evidence does not resolve
+all import ambiguity or exhaust provider faults.
+F2E/F2F native run 46852700791 succeeded at 6bf64d960fcc62629661481d8096243985081269:
+profundus_adapter_tests 1/1 passed at 09:50:02 UTC.
+The superseded intermediate builds were cancelled, not failed.
+
+Pre-batch review confirmed the existing candidate adapter already
+charges a transaction-level budget and handles ordinary queued failures.
+Native validation.cpp has no candidate call site. Do not duplicate
+the verification engine or change live consensus to test this gap.
+
+F2G source checkpoint a5e400c235b660bbe5d40ceb04ae62207a693078 extends
+the existing native fixture and R5 CI job with opt-in Linux linker
+wrapping on test_bitcoin only. Both real queued hybrid inputs encounter
+a simulated EVP_PKEY_fromdata failure; verify invocation counts,
+local-error priority over a classical mismatch in either input,
+recovery, and zero imports for an over-budget transaction. No fault
+injection in production binaries; no new consensus or work-limit
+constants. Tests not yet executed/verified at this checkpoint.
+Block-wide accounting, actual native state/cache/peer propagation,
+resource calibration and authenticated historical collision evidence
+remain open. No activation, merge or release authorised.
