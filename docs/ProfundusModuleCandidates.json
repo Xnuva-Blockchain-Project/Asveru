@@ -1,0 +1,83 @@
+{
+  "status": "candidate-only",
+  "nativeIntegrationVerified": false,
+  "denzuvePinEquivalenceVerified": false,
+  "mainnetActivationApproved": false,
+  "modules": [
+    {
+      "name": "Xnuva-RandomX-Engine",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-RandomX-Engine.git",
+      "commit": "276c6d0a09573f26662e44719f639a761dfc880a"
+    },
+    {
+      "name": "Xnuva-Proof-of-Stake-Engine",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Proof-of-Stake-Engine.git",
+      "commit": "a9908110a2807980ac5326bd1c84efa04b6fe593"
+    },
+    {
+      "name": "Xnuva-QuantumShield",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-QuantumShield.git",
+      "commit": "d35783e57c727fc134aa42080a53d6f47d977ff5"
+    },
+    {
+      "name": "Xnuva-Mining-Module",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Mining-Module.git",
+      "commit": "066ffffc8102117684ea1ed261313d984848e779"
+    },
+    {
+      "name": "Xnuva-PoW-Consensus-Transition",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-PoW-Consensus-Transition.git",
+      "commit": "90a7e24085f518e76ca8c81a8f03dd4260b9423c"
+    },
+    {
+      "name": "Xnuva-Difficulty-Resilience",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Difficulty-Resilience.git",
+      "commit": "b84294fc63fff232b7461d4578853370375a3b82"
+    },
+    {
+      "name": "Xnuva-Contextual-Seed-Tracker",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Contextual-Seed-Tracker.git",
+      "commit": "354fa5a52b104c15d285661640e40156843299df"
+    },
+    {
+      "name": "Xnuva-Blockchain-Ancestry",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Blockchain-Ancestry.git",
+      "commit": "29d6f59c9948460068421066cd9802359dd5e3d3"
+    },
+    {
+      "name": "Xnuva-Transaction-Structure",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Transaction-Structure.git",
+      "commit": "ffe41e3f192659cba361d9f80c8d5b73f87d85f8"
+    },
+    {
+      "name": "Xnuva-Merkle-Commitment",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Merkle-Commitment.git",
+      "commit": "1ca06017b4e6773e5cd6be22668e4781c8d82c14"
+    },
+    {
+      "name": "Xnuva-PoW-Target-Chainwork",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-PoW-Target-Chainwork.git",
+      "commit": "c3b95fd4b83ca7753548ba9e4d702ae5d28c3cf2"
+    },
+    {
+      "name": "Xnuva-Atomic-Amount-Arithmetic",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Atomic-Amount-Arithmetic.git",
+      "commit": "9383bc0d15608cb4a787a8034db15928ae5be907"
+    },
+    {
+      "name": "Xnuva-Difficulty-Retarget-Arithmetic",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Difficulty-Retarget-Arithmetic.git",
+      "commit": "ff8eb84d0fd20b530e46a3ba3daa6b3e355231de"
+    },
+    {
+      "name": "Xnuva-Fee-Ratio-Arithmetic",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Xnuva-Fee-Ratio-Arithmetic.git",
+      "commit": "92035486797f1a3a95850db610d45663dc877ee2"
+    },
+    {
+      "name": "Localisation",
+      "repository": "https://github.com/Xnuva-Blockchain-Project/Localisation.git",
+      "commit": "e78d15a0db30585363ff8e4363e07c20d72c1c45"
+    }
+  ]
+}
