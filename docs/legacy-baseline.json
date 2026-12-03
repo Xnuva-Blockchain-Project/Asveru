@@ -1,0 +1,13 @@
+{
+  "source": "https://github.com/Xnuva-Blockchain-Project/Hopium.git",
+  "commit": "3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb",
+  "branch": "hope-repair-final-20260904",
+  "genesis": "00000270333dc42277a321c31bf0107115d8d6b551279e4c13c187a36ec6e133",
+  "liveGenesisVerified": false,
+  "legacyConsensus": "Hybrid PoW / PoS",
+  "ticker": "ASVR",
+  "maximumIssuanceCoins": 110000000,
+  "activationApproved": false,
+  "sourceImported": false,
+  "referenceBranch": "qualification/denzuve-profundus-t620-01"
+}
