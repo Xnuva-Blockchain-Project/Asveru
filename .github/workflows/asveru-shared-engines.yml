@@ -1,0 +1,63 @@
+name: Asveru Profundus shared engine qualification
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.github/workflows/asveru-shared-engines.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shared-engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify historical source preservation
+        run: |
+          set -euo pipefail
+          legacy=3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb
+          git merge-base --is-ancestor "$legacy" HEAD
+          test "$(git rev-parse HEAD:legacy-source)" = "$(git rev-parse "$legacy^{tree}")"
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libssl-dev libboost-dev
+      - name: Configure shared engines
+        run: cmake -S . -B build -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Verify dependency revisions
+        run: |
+          set -euo pipefail
+          test "$(git -C build/_deps/asveru_shared_randomx-src rev-parse HEAD)" = 908a466710c252cc7f19563018d0924f24658d5c
+          test "$(git -C build/_deps/asveru_shared_pos-src rev-parse HEAD)" = 7349e521f3692ac2b9abad4f5ab13d913dafb8f8
+          test "$(git -C build/_deps/xnuva_randomx_pinned-src rev-parse HEAD)" = 853a3171ece198f60b5125a16dca83d68a8f53c3
+      - name: Compile both engines
+        id: build
+        run: cmake --build build --parallel 2
+      - name: RandomX qualification
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          ctest --test-dir build -R '^(randomx-v2-preparation-cancellation|randomx-v2-concurrent-worker-equivalence|randomx-v2-accelerated-worker-equivalence|randomx-full-memory-v2-equivalence|randomx-foundation-v2-vectors)$' --no-tests=error --output-on-failure --output-junit "$PWD/evidence/randomx.xml" | tee evidence/randomx.log
+          python3 -c 'import xml.etree.ElementTree as E; r=E.parse("evidence/randomx.xml"); assert len(r.findall(".//testcase")) == 5'
+      - name: PoS qualification
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          ctest --test-dir build -R '^pos_tests$' --no-tests=error --output-on-failure --output-junit "$PWD/evidence/pos.xml" | tee evidence/pos.log
+          python3 -c 'import xml.etree.ElementTree as E; assert len(E.parse("evidence/pos.xml").findall(".//testcase")) == 1'
+      - name: Preserve qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asveru-shared-engine-evidence
+          path: |
+            evidence/
+            build/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
