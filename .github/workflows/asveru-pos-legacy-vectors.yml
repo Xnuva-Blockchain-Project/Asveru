@@ -1,0 +1,53 @@
+name: Asveru historical PoS vectors
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - 'tests/asveru_pos_legacy_vectors.cpp'
+      - '.github/workflows/asveru-pos-legacy-vectors.yml'
+      - 'cmake/AsveruProofOfStake.cmake'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  legacy-vectors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify preserved source and pinned staking engine
+        run: |
+          set -euo pipefail
+          legacy=3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb
+          pin=7349e521f3692ac2b9abad4f5ab13d913dafb8f8
+          git merge-base --is-ancestor "$legacy" HEAD
+          test "$(git rev-parse HEAD:legacy-source)" = "$(git rev-parse "$legacy^{tree}")"
+          grep -F "set(ASVERU_POS_REVISION \"$pin\")" cmake/AsveruProofOfStake.cmake
+          git clone --no-checkout https://github.com/Xnuva-Blockchain-Project/Xnuva-Proof-of-Stake-Engine.git "$RUNNER_TEMP/pos"
+          git -C "$RUNNER_TEMP/pos" checkout --detach "$pin"
+          test "$(git -C "$RUNNER_TEMP/pos" rev-parse HEAD)" = "$pin"
+      - name: Install compiler dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libssl-dev libboost-dev
+      - name: Compile shared engine
+        run: |
+          cmake -S "$RUNNER_TEMP/pos" -B pos-build -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
+          cmake --build pos-build --parallel 2
+          c++ -std=c++17 -Wall -Wextra -I"$RUNNER_TEMP/pos/include" tests/asveru_pos_legacy_vectors.cpp pos-build/libxnuva_pos.a -lcrypto -o pos-build/asveru-legacy-vectors
+      - name: Execute legacy vectors
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          pos-build/asveru-legacy-vectors | tee evidence/legacy-vectors.log
+          test "$(grep -c '^PASS:' evidence/legacy-vectors.log)" -eq 15
+      - name: Preserve vector evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asveru-pos-legacy-vectors
+          path: evidence/
+          if-no-files-found: warn
