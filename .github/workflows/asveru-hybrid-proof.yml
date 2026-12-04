@@ -1,0 +1,34 @@
+name: Asveru hybrid proof adapter qualification
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - 'src/asveru/**'
+      - 'tests/hybrid_proof.cpp'
+      - 'qualification/hybrid/**'
+      - '.github/workflows/asveru-hybrid-proof.yml'
+      - 'cmake/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hybrid-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libssl-dev libboost-dev
+      - run: cmake -S qualification/hybrid -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+      - name: Verify exact shared dependency pins
+        run: |
+          set -euo pipefail
+          test "$(git -C build/_deps/asveru_shared_randomx-src rev-parse HEAD)" = 908a466710c252cc7f19563018d0924f24658d5c
+          test "$(git -C build/_deps/asveru_shared_pos-src rev-parse HEAD)" = 7349e521f3692ac2b9abad4f5ab13d913dafb8f8
+          test "$(git -C build/_deps/asveru_pow_transition-src rev-parse HEAD)" = 90a7e24085f518e76ca8c81a8f03dd4260b9423c
+          test "$(git -C build/_deps/xnuva_randomx_pinned-src rev-parse HEAD)" = 853a3171ece198f60b5125a16dca83d68a8f53c3
+      - run: cmake --build build --target asveru-hybrid-proof --parallel 2
+      - run: ctest --test-dir build --output-on-failure --no-tests=error -R '^asveru-hybrid-proof$'
