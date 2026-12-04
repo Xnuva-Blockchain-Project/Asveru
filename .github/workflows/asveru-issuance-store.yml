@@ -1,0 +1,60 @@
+name: Asveru persistent issuance qualification
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - 'src/asveru/issuance_store.hpp'
+      - 'tests/asveru_issuance_store.cpp'
+      - '.github/workflows/asveru-issuance-store.yml'
+      - 'src/asveru/issuance.hpp'
+      - 'cmake/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify ancestry and dependencies
+        run: |
+          set -euo pipefail
+          legacy=3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb
+          git merge-base --is-ancestor "$legacy" HEAD
+          test "$(git rev-parse HEAD:legacy-source)" = "$(git rev-parse "$legacy^{tree}")"
+          pos=7349e521f3692ac2b9abad4f5ab13d913dafb8f8
+          amount=9383bc0d15608cb4a787a8034db15928ae5be907
+          grep -F "set(ASVERU_POS_REVISION \"$pos\")" cmake/AsveruProofOfStake.cmake
+          grep -F "set(XNUVA_AMOUNT_REVISION \"$amount\")" cmake/XnuvaModulePins.cmake
+          git clone --no-checkout https://github.com/Xnuva-Blockchain-Project/Xnuva-Proof-of-Stake-Engine.git "$RUNNER_TEMP/pos"
+          git -C "$RUNNER_TEMP/pos" checkout --detach "$pos"
+          test "$(git -C "$RUNNER_TEMP/pos" rev-parse HEAD)" = "$pos"
+          git clone --no-checkout https://github.com/Xnuva-Blockchain-Project/Xnuva-Atomic-Amount-Arithmetic.git "$RUNNER_TEMP/amount"
+          git -C "$RUNNER_TEMP/amount" checkout --detach "$amount"
+          test "$(git -C "$RUNNER_TEMP/amount" rev-parse HEAD)" = "$amount"
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libssl-dev libboost-dev libsqlite3-dev
+      - name: Compile persistence candidate
+        run: |
+          cmake -S "$RUNNER_TEMP/pos" -B pos-build -G Ninja -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Debug
+          cmake --build pos-build --parallel 2
+          c++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc -I"$RUNNER_TEMP/pos/include" -I"$RUNNER_TEMP/amount/include" tests/asveru_issuance_store.cpp pos-build/libxnuva_pos.a -lcrypto -lsqlite3 -o pos-build/asveru-issuance-store
+      - name: Verify persisted accounting and branch recovery
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          pos-build/asveru-issuance-store "$RUNNER_TEMP/issuance-test.sqlite" | tee evidence/persistence.log
+          test "$(grep -c '^PASS:' evidence/persistence.log)" -eq 21
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asveru-issuance-persistence-evidence
+          path: evidence/
+          if-no-files-found: warn
