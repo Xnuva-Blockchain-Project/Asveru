@@ -44,7 +44,6 @@
 #include <policy/settings.h>
 #include <policy/truc_policy.h>
 #include <pow.h>
-#include <aurzola/subsidy.h>
 #include <aurzola/recovery.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
@@ -1849,9 +1848,14 @@ PackageMempoolAcceptResult ProcessNewPackage(Chainstate& active_chainstate, CTxM
     return result;
 }
 
-CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
+CAmount GetBlockSubsidy(int nHeight, const Consensus::Params&)
 {
-    return aurzola::monetary::GetBlockSubsidy(nHeight, consensusParams);
+    // Preserved Hopium PoW schedule. Genesis has a zero-valued output.
+    // This is the scheduled allowance, not the remaining cumulative issuance
+    // budget; native P05 cap accounting must be integrated before release.
+    if (nHeight <= 0) return 0;
+    if (nHeight == 1) return 10000000LL * COIN;
+    return 10 * COIN;
 }
 
 CoinsViews::CoinsViews(DBParams db_params, CoinsViewOptions options)

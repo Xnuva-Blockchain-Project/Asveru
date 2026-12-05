@@ -4,6 +4,7 @@
 
 #include <chainparams.h>
 #include <consensus/amount.h>
+#include <consensus/consensus.h>
 #include <consensus/merkle.h>
 #include <core_io.h>
 #include <hash.h>
@@ -24,30 +25,6 @@
 
 BOOST_FIXTURE_TEST_SUITE(validation_tests, TestingSetup)
 
-static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
-{
-    int maxHalvings = 64;
-    CAmount nInitialSubsidy = 10 * COIN;
-
-    CAmount nPreviousSubsidy = nInitialSubsidy * 2; // for height == 0
-    BOOST_CHECK_EQUAL(nPreviousSubsidy, nInitialSubsidy * 2);
-    for (int nHalvings = 0; nHalvings < maxHalvings; nHalvings++) {
-        int nHeight = nHalvings * consensusParams.nSubsidyHalvingInterval;
-        CAmount nSubsidy = GetBlockSubsidy(nHeight, consensusParams);
-        BOOST_CHECK(nSubsidy <= nInitialSubsidy);
-        BOOST_CHECK_EQUAL(nSubsidy, nPreviousSubsidy / 2);
-        nPreviousSubsidy = nSubsidy;
-    }
-    BOOST_CHECK_EQUAL(GetBlockSubsidy(maxHalvings * consensusParams.nSubsidyHalvingInterval, consensusParams), 0);
-}
-
-static void TestBlockSubsidyHalvings(int nSubsidyHalvingInterval)
-{
-    Consensus::Params consensusParams;
-    consensusParams.nSubsidyHalvingInterval = nSubsidyHalvingInterval;
-    TestBlockSubsidyHalvings(consensusParams);
-}
-
 BOOST_AUTO_TEST_CASE(aurzola_sync_progress_estimate)
 {
     using aurzola::EstimateSyncProgress;
@@ -61,57 +38,30 @@ BOOST_AUTO_TEST_CASE(aurzola_sync_progress_estimate)
 
 BOOST_AUTO_TEST_CASE(block_subsidy_test)
 {
-    const auto chainParams = CreateChainParams(*m_node.args, ChainType::MAIN);
-    TestBlockSubsidyHalvings(chainParams->GetConsensus()); // As in main
-    TestBlockSubsidyHalvings(150); // As in regtest
-    TestBlockSubsidyHalvings(1000); // Just another interval
+    for (const auto chain : {ChainType::MAIN, ChainType::TESTNET, ChainType::REGTEST}) {
+        const auto params = CreateChainParams(*m_node.args, chain);
+        const auto& consensus = params->GetConsensus();
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(-1, consensus), 0);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(0, consensus), 0);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(1, consensus), 10000000LL * COIN);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(2, consensus), 10 * COIN);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(150, consensus), 10 * COIN);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(210000, consensus), 10 * COIN);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(6300000, consensus), 10 * COIN);
+        BOOST_CHECK_EQUAL(consensus.nRecoveryActivationHeight, -1);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(subsidy_limit_test)
 {
-    const auto chainParams = CreateChainParams(*m_node.args, ChainType::MAIN);
-    const auto& consensus = chainParams->GetConsensus();
-
-    BOOST_REQUIRE_EQUAL(consensus.nSubsidyHalvingInterval, 210000);
-    BOOST_REQUIRE_EQUAL(consensus.nRecoveryActivationHeight, 18000);
-    BOOST_CHECK_EQUAL(MAX_MONEY, 4200000LL * COIN);
-
-    CAmount nSum{0};
-    CAmount nDeductions{0};
-
-    constexpr int first_zero_height{6300000};
-    constexpr CAmount recovery_advance{49310LL * COIN};
-
-    for (int height = 0; height <= first_zero_height; ++height) {
-        const CAmount subsidy = GetBlockSubsidy(height, consensus);
-        const CAmount base = (10 * COIN) >> (height / 210000);
-
-        CAmount expected{base};
-
-        if (height >= 18000 && height < 210000) {
-            expected -= 25682291;
-            if (height - 18000 < 128000) {
-                expected -= 1;
-            }
-        }
-
-        BOOST_REQUIRE_EQUAL(subsidy, expected);
-        BOOST_REQUIRE(MoneyRange(subsidy));
-
-        nDeductions += base - subsidy;
-        nSum += subsidy;
-
-        if (height == 18000) {
-            nSum += recovery_advance;
-        }
-
-        BOOST_REQUIRE(MoneyRange(nSum));
-    }
-
-    BOOST_CHECK_EQUAL(nDeductions, recovery_advance);
-    BOOST_CHECK_EQUAL(nSum, CAmount{419999997270000});
-    BOOST_CHECK_EQUAL(GetBlockSubsidy(6299999, consensus), 1);
-    BOOST_CHECK_EQUAL(GetBlockSubsidy(6300000, consensus), 0);
+    // Transaction sanity checks only. P05 cumulative issuance integration
+    // requires independent connected-chain/reorg evidence.
+    BOOST_CHECK_EQUAL(MAX_MONEY, 110000000LL * COIN);
+    BOOST_CHECK(MoneyRange(10000000LL * COIN));
+    BOOST_CHECK(MoneyRange(MAX_MONEY));
+    BOOST_CHECK(!MoneyRange(MAX_MONEY + 1));
+    BOOST_CHECK(!MoneyRange(-1));
+    BOOST_CHECK_EQUAL(COINBASE_MATURITY, 100);
 }
 
 BOOST_AUTO_TEST_CASE(signet_parse_tests)

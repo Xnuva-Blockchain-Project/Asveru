@@ -433,7 +433,7 @@ TestChain100Setup::TestChain100Setup(
     TestOpts opts)
     : TestingSetup{ChainType::REGTEST, opts}
 {
-    // Deterministic test clock after the pinned Aurzola regtest genesis.
+    // Deterministic test clock after the pinned Hopium regtest genesis.
     SetMockTime(1763856000 + 60);
     constexpr std::array<unsigned char, 32> vchKey = {
         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}};
@@ -450,11 +450,24 @@ TestChain100Setup::TestChain100Setup(
         Assert(chain.Genesis()->GetBlockHash() ==
                m_node.chainman->GetConsensus().hashGenesisBlock);
 
-        // Aurzola deterministic tip reproduced in FOUNDATION-005B.
-        // Retain strict identity checks on every fixture construction.
-        Assert(chain.Tip()->GetBlockHash().ToString() ==
-               "75b043b13a87caf476575dcd80c210e9ebb24a3ab3d621c0e9675397e0b5d1be");
-        std::cerr << "AURZOLA_FIXTURE_TIP="
+        // Each mined block is checked against the active tip in mineBlocks().
+        // Independently verify persisted identities, ancestry and coinbase
+        // transactions rather than importing another network's fixed tip.
+        Assert(m_coinbase_txns.size() == COINBASE_MATURITY);
+        for (int height = 1; height <= COINBASE_MATURITY; ++height) {
+            const auto* index = chain[height];
+            Assert(index && index->pprev == chain[height - 1]);
+            Assert(index->IsValid(BLOCK_VALID_SCRIPTS));
+            CBlock stored;
+            Assert(m_node.chainman->m_blockman.ReadBlock(stored, *index));
+            Assert(stored.GetHash() == index->GetBlockHash());
+            Assert(stored.hashPrevBlock == index->pprev->GetBlockHash());
+            Assert(!stored.vtx.empty());
+            Assert(stored.vtx[0]->GetHash() == m_coinbase_txns[height - 1]->GetHash());
+        }
+        Assert(m_node.chainman->ActiveChainstate().CoinsTip().GetBestBlock() ==
+               chain.Tip()->GetBlockHash());
+        std::cerr << "ASVERU_FIXTURE_TIP="
                   << chain.Tip()->GetBlockHash().ToString()
                   << std::endl;
     }
