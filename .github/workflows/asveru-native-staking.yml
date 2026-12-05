@@ -86,10 +86,18 @@ jobs:
       - name: Compile native staking path and regression before bulk compilation
         run: |
           set -euo pipefail
-          mapfile -t targets < <(ninja -C /tmp/asveru-native -t targets all | awk -F: '/\/(node\/miner\.cpp\.o|node\/interfaces\.cpp\.o|wallet\/rpc\/wallet\.cpp\.o|validation_chainstate_tests\.cpp\.o): / {print $1}')
-          for suffix in node/miner.cpp.o node/interfaces.cpp.o wallet/rpc/wallet.cpp.o validation_chainstate_tests.cpp.o; do
-            printf '%s\n' "${targets[@]}" | grep -F "/$suffix"
+          ninja -C /tmp/asveru-native -t targets all > evidence/ninja-targets.txt
+          targets=()
+          for suffix in '/xnuva_core_node.dir/node/miner.cpp.o' '/xnuva_core_node.dir/node/interfaces.cpp.o' '/xnuva_core_wallet.dir/rpc/wallet.cpp.o' '/validation_chainstate_tests.cpp.o'; do
+            mapfile -t matched < <(awk -F: -v suffix="$suffix" 'length($1)>=length(suffix) && substr($1,length($1)-length(suffix)+1)==suffix {print $1}' evidence/ninja-targets.txt)
+            if [ "${#matched[@]}" -ne 1 ]; then
+              printf 'Expected exactly one object for %s; found %s\n' "$suffix" "${#matched[@]}"
+              grep -F "$(basename "$suffix")" evidence/ninja-targets.txt || true
+              exit 1
+            fi
+            targets+=("${matched[0]}")
           done
+          printf '%s\n' "${targets[@]}" | tee evidence/stake-early-targets.txt
           cmake --build /tmp/asveru-native --parallel 2 --target "${targets[@]}" 2>&1 | tee evidence/early-stake-compile.log
       - name: Compile native staking qualification executable and daemon
         run: |
