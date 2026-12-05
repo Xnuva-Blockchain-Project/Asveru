@@ -1,22 +1,11 @@
-# Native core import checkpoint — NOT an Asveru client
+# Asveru native integration checkpoint — not release qualified
 
-The tree at asveru-core/ is the exact Aurzola core source from
-ce208f007423e7e5b3361796c6b9f96e65bb29df. The full source ancestry is retained.
-All Aurzola parameters, branding and inherited configuration are UNADAPTED.
+P06I applies the previously prepared wire and network identity changes to native source.
+The original source snapshots remain unchanged in ancestry and legacy-source.
+Mainnet and test/regtest genesis hashes and the Merkle root were independently reconstructed with Python SHA256d/Scrypt.
 
-Do not build a production candidate, connect this tree to any public network,
-open existing wallets, or use it for mining before Asveru integration.
+Production qualification build defaults: GUI, wallet, daemon, CLI, tests, native CPU mining, RandomX and Quantum Shield ON. CMake rejects disabled required features in the default qualification profile. Four pinned Aurzola Profundus security module subtrees are imported unchanged because the native build references them.
 
-Required native adaptations include:
-- Historical signed transaction version and conditional nTime serialization,
-  transaction IDs, sighashes, empty outputs and coinstake classification.
-- Historical block signatures, version-dependent block IDs and Scrypt PoW.
-- Asveru main/test/regtest identities, checkpoints and network separation.
-- Branch-context PoS modifiers, separate difficulty, UTXO and signature checks.
-- Native mining and wallet staking; shared PoW/PoS issuance cap in chainstate.
-- Historical issuance audit; no arbitrary anchor or reset.
-- Quantum Shield, shared dependencies, rebranding and genesis regression.
-- Production preflight with required features enabled, then Golden Standard.
+**No production activation or deployment.** These edits are uncompiled. The historical mainnet identity is staged, but the RandomX activation height and seed epoch remain unset pending Asveru-specific approval; inherited Aurzola activation must never be used. Native mining still has inherited Aurzola identity/recovery interlocks. The native hybrid validation, PoS, issuance, wallet staking, CashAddr codec, script-rule compatibility, Quantum Shield consensus/wallet integration and full rebranding are incomplete. Historical chain anchors, live chainwork and issuance must be verified. Do not connect this incomplete client to mainnet, open live wallets, or qualify it on T620. Do not interpret enabled CMake options as operational functionality.
 
-Root CMakeLists.txt remains the existing isolated shared-module harness.
-No production build, consensus change or activation is authorized here.
+No diagnostic or production test result claimed. No change to any live node.

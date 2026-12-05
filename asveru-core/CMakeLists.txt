@@ -110,7 +110,7 @@ include(CMakeDependentOption)
 # When adding a new option, end the <help_text> with a full stop for consistency.
 option(BUILD_BITCOIN_BIN "Build aurzola executable." ON)
 option(BUILD_DAEMON "Build aurzolad executable." ON)
-option(BUILD_GUI "Build aurzola-qt executable." OFF)
+option(BUILD_GUI "Build graphical wallet executable." ON)
 option(BUILD_CLI "Build aurzola-cli executable." ON)
 
 option(XNUVA_LEGACY_ARCHIVE_NAMES "Use historical private static library filenames for external tooling." OFF)
@@ -122,7 +122,10 @@ option(BUILD_UTIL_CHAINSTATE "Build experimental aurzola-chainstate executable."
 option(BUILD_KERNEL_LIB "Build experimental bitcoinkernel library." ${BUILD_UTIL_CHAINSTATE})
 cmake_dependent_option(BUILD_KERNEL_TEST "Build tests for the experimental bitcoinkernel library." ON "BUILD_KERNEL_LIB" OFF)
 
-option(AURZOLA_ENABLE_QUANTUMSHIELD "Build Profundus candidate modules (no consensus activation)" OFF)
+option(AURZOLA_ENABLE_QUANTUMSHIELD "Build Profundus security modules (activation requires native integration)" ON)
+option(AURZOLA_NATIVE_CPU_MINING "Build native shared CPU mining" ON)
+option(XNUVA_ENABLE_RANDOMX "Build pinned RandomX engine" ON)
+option(ASVERU_PRODUCTION_QUALIFICATION "Require all production build features" ON)
 option(ENABLE_WALLET "Enable wallet." ON)
 if(ENABLE_WALLET)
   if(VCPKG_TARGET_TRIPLET)
@@ -195,6 +198,22 @@ endif()
 option(BUILD_BENCH "Build bench_bitcoin executable." OFF)
 option(BUILD_FUZZ_BINARY "Build fuzz binary." OFF)
 option(BUILD_FOR_FUZZING "Build for fuzzing. Enabling this will disable all other targets and override BUILD_FUZZ_BINARY." OFF)
+
+# Qualification must not silently compile away required features.
+# This checks build scope, not mainnet activation or native PoS completeness.
+if(ASVERU_PRODUCTION_QUALIFICATION)
+  if(BUILD_FOR_FUZZING)
+    message(FATAL_ERROR "Fuzz-only configuration is not an Asveru production qualification build")
+  endif()
+  foreach(feature BUILD_DAEMON BUILD_CLI BUILD_GUI ENABLE_WALLET BUILD_TESTS AURZOLA_NATIVE_CPU_MINING XNUVA_ENABLE_RANDOMX AURZOLA_ENABLE_QUANTUMSHIELD)
+    if(NOT ${feature})
+      message(FATAL_ERROR "Asveru production preflight: ${feature} must be ON")
+    endif()
+  endforeach()
+  if(DEFINED TAO_ENABLE_RANDOMX AND NOT TAO_ENABLE_RANDOMX)
+    message(FATAL_ERROR "Asveru production preflight: conflicting disabled legacy RandomX option")
+  endif()
+endif()
 
 option(INSTALL_MAN "Install explicitly prepared currency-specific man pages." OFF)
 set(XNUVA_MANPAGE_DIR "${PROJECT_SOURCE_DIR}/doc/man" CACHE PATH "Directory containing reviewed canonical man pages")

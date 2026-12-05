@@ -12,6 +12,7 @@
 #include <script/script.h>
 #include <serialize.h>
 
+#include <bit>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -162,6 +163,8 @@ public:
         return (nValue == -1);
     }
 
+    bool IsEmpty() const { return nValue == 0 && scriptPubKey.empty(); }
+
     friend bool operator==(const CTxOut& a, const CTxOut& b)
     {
         return (a.nValue       == b.nValue &&
@@ -170,6 +173,12 @@ public:
 
     std::string ToString() const;
 };
+
+// Hopium encoded its version as signed int32; retain that wire predicate.
+constexpr bool HopiumHasTxTime(uint32_t version) noexcept
+{
+    return std::bit_cast<int32_t>(version) < 2;
+}
 
 struct CMutableTransaction;
 
@@ -203,6 +212,8 @@ void UnserializeTransaction(TxType& tx, Stream& s, const TransactionSerParams& p
     const bool fAllowWitness = params.allow_witness;
 
     s >> tx.version;
+    tx.nTime = 0;
+    if (HopiumHasTxTime(tx.version)) s >> tx.nTime;
     unsigned char flags = 0;
     tx.vin.clear();
     tx.vout.clear();
@@ -243,6 +254,7 @@ void SerializeTransaction(const TxType& tx, Stream& s, const TransactionSerParam
     const bool fAllowWitness = params.allow_witness;
 
     s << tx.version;
+    if (HopiumHasTxTime(tx.version)) s << tx.nTime;
     unsigned char flags = 0;
     // Consistency check
     if (fAllowWitness) {
@@ -291,6 +303,7 @@ public:
     const std::vector<CTxIn> vin;
     const std::vector<CTxOut> vout;
     const uint32_t version;
+    const uint32_t nTime;
     const uint32_t nLockTime;
 
 private:
@@ -343,6 +356,11 @@ public:
         return (vin.size() == 1 && vin[0].prevout.IsNull());
     }
 
+    bool IsCoinStake() const
+    {
+        return !vin.empty() && !vin[0].prevout.IsNull() && vout.size() >= 2 && vout[0].IsEmpty();
+    }
+
     friend bool operator==(const CTransaction& a, const CTransaction& b)
     {
         return a.GetWitnessHash() == b.GetWitnessHash();
@@ -359,6 +377,7 @@ struct CMutableTransaction
     std::vector<CTxIn> vin;
     std::vector<CTxOut> vout;
     uint32_t version;
+    uint32_t nTime{0};
     uint32_t nLockTime;
 
     explicit CMutableTransaction();

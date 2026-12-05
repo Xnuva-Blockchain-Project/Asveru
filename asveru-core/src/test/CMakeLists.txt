@@ -113,6 +113,7 @@ add_executable(test_bitcoin
   timeoffsets_tests.cpp
   torcontrol_tests.cpp
   transaction_tests.cpp
+  asveru_wire_tests.cpp
   translation_tests.cpp
   txdownload_tests.cpp
   txgraph_tests.cpp

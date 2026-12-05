@@ -414,8 +414,8 @@ if(XNUVA_ENABLE_RANDOMX)
   )
 endif()
 
-# Native CPU mining is opt-in at build time and regtest-only at runtime.
-option(AURZOLA_NATIVE_CPU_MINING "Build experimental in-process CPU mining" OFF)
+# Native shared CPU mining is mandatory for qualification; runtime identity still needs adaptation.
+option(AURZOLA_NATIVE_CPU_MINING "Build native shared CPU mining" ON)
 if(AURZOLA_NATIVE_CPU_MINING)
   if(NOT XNUVA_ENABLE_RANDOMX)
     message(FATAL_ERROR "Native CPU mining requires pinned RandomX support")

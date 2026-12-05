@@ -18,7 +18,8 @@
 
 uint256 CBlockHeader::GetHash() const
 {
-    // TAO CONSENSUS: block IDs remain standard serialized double-SHA256.
+    // Historical Hopium identity is version-dependent, independent of future PoW.
+    if (nVersion <= 6) return GetPoWHash();
     return (HashWriter{} << *this).GetHash();
 }
 

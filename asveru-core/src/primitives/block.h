@@ -59,8 +59,8 @@ public:
 
     uint256 GetHash() const;
 
-    // TAO CONSENSUS: the chain identifier is the normal serialized block
-    // hash, but Proof-of-Work is checked against Scrypt(80-byte header).
+    // Historical Hopium block IDs use Scrypt through version 6, SHA256d thereafter.
+    // GetPoWHash remains Scrypt; contextual RandomX uses a separate proof path.
     uint256 GetPoWHash() const;
 
     NodeSeconds Time() const
@@ -80,6 +80,7 @@ class CBlock : public CBlockHeader
 public:
     // network and disk
     std::vector<CTransactionRef> vtx;
+    std::vector<unsigned char> vchBlockSig; // Historical Hopium block signature.
 
     // Memory-only flags for caching expensive checks
     mutable bool fChecked;                            // CheckBlock()
@@ -99,17 +100,21 @@ public:
 
     SERIALIZE_METHODS(CBlock, obj)
     {
-        READWRITE(AsBase<CBlockHeader>(obj), obj.vtx);
+        READWRITE(AsBase<CBlockHeader>(obj), obj.vtx, obj.vchBlockSig);
     }
 
     void SetNull()
     {
         CBlockHeader::SetNull();
         vtx.clear();
+        vchBlockSig.clear();
         fChecked = false;
         m_checked_witness_commitment = false;
         m_checked_merkle_root = false;
     }
+
+    bool IsProofOfStake() const { return vtx.size() > 1 && vtx[1]->IsCoinStake(); }
+    bool IsProofOfWork() const { return !IsProofOfStake(); }
 
     std::string ToString() const;
 };

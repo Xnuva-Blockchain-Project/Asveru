@@ -6,4 +6,4 @@ Legacy source: https://github.com/Xnuva-Blockchain-Project/Hopium/tree/hope-repa
 
 Preserve genesis, history, ownership, transaction encoding and historical consensus. Strict 110,000,000 coin total issuance including existing premine; audit historical issuance before defining forward reward rules. No tail emission. No activation until independently qualified. Reuse shared Profundus modules from Denzuve/Aurzola, pinned to verified revisions. Preserve MIT notices and source history. GitHub-first; final native qualification on T620, including real-network acceptance, wallet credit, restart/recovery and 24–48h sustained operation.
 
-Status: source import pending; no production binaries or activation approved.
+Status: historical Hopium and pinned Aurzola source imports completed; native wire and network-identity adaptation staged. Native consumers, activation parameters and production qualification remain incomplete. No production binaries or activation approved.
