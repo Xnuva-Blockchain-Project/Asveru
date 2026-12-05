@@ -82,8 +82,8 @@ void RPCNestedTests::rpcNestedTests()
     QVERIFY(result == result2);
 
     RPCConsole::RPCExecuteCommandLine(m_node, result, "getblock(getbestblockhash())[tx][0]", &filtered);
-    // Europa historical genesis transaction (Aurzola continuity).
-    QVERIFY(result == "088e3e73609b492d5848cce9d2bc2eab6714fc7fd5c5580a4c40dd142cedb603");
+    // Original Hopium single-transaction genesis Merkle root (Asveru continuity).
+    QVERIFY(result == "ce5b6c5f10dcef789266b8c446915af0da47ab10a2572cd226b7055559a44a37");
     QVERIFY(filtered == "getblock(getbestblockhash())[tx][0]");
 
     RPCConsole::RPCParseCommandLine(nullptr, result, "createwallet test true", false, &filtered);

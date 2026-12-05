@@ -21,6 +21,7 @@
 #endif // ENABLE_WALLET
 
 #include <QApplication>
+#include <QByteArray>
 #include <QDebug>
 #include <QObject>
 #include <QSettings>
@@ -37,6 +38,21 @@ const std::function<std::string()> G_TEST_GET_FULL_NAME{};
 // This is all you need to run all the tests
 int main(int argc, char* argv[])
 {
+    // Explicit diagnostic selector. With no selector, preserve the original
+    // integrated six-suite test order and behaviour.
+    const QByteArray suite = qgetenv("ASVERU_QT_TEST_SUITE");
+    if (!suite.isEmpty() && suite != "app" && suite != "options" &&
+        suite != "uri" && suite != "rpc"
+#ifdef ENABLE_WALLET
+        && suite != "wallet" && suite != "addressbook"
+#endif
+    ) {
+        qCritical() << "Unknown ASVERU_QT_TEST_SUITE:" << suite;
+        return 2;
+    }
+    const auto selected = [&](const char* name) { return suite.isEmpty() || suite == name; };
+    qInfo() << "GUI qualification setup, suite:" << suite;
+
     // Initialize persistent globals with the testing setup state for sanity.
     // E.g. -datadir in gArgs is set to a temp directory dummy value (instead
     // of defaulting to the default datadir), or globalChainParams is set to
@@ -78,24 +94,43 @@ int main(int argc, char* argv[])
         BitcoinApplication app;
         app.createNode(*init);
 
-        AppTests app_tests(app);
-        num_test_failures += QTest::qExec(&app_tests);
-
-        OptionTests options_tests(app.node());
-        num_test_failures += QTest::qExec(&options_tests);
-
-        URITests test1;
-        num_test_failures += QTest::qExec(&test1);
-
-        RPCNestedTests test3(app.node());
-        num_test_failures += QTest::qExec(&test3);
-
+        if (selected("app")) {
+            qInfo() << "BEGIN GUI suite app";
+            AppTests app_tests(app);
+            num_test_failures += QTest::qExec(&app_tests);
+            qInfo() << "END GUI suite app" << num_test_failures;
+        }
+        if (selected("options")) {
+            qInfo() << "BEGIN GUI suite options";
+            OptionTests options_tests(app.node());
+            num_test_failures += QTest::qExec(&options_tests);
+            qInfo() << "END GUI suite options" << num_test_failures;
+        }
+        if (selected("uri")) {
+            qInfo() << "BEGIN GUI suite uri";
+            URITests test1;
+            num_test_failures += QTest::qExec(&test1);
+            qInfo() << "END GUI suite uri" << num_test_failures;
+        }
+        if (selected("rpc")) {
+            qInfo() << "BEGIN GUI suite rpc";
+            RPCNestedTests test3(app.node());
+            num_test_failures += QTest::qExec(&test3);
+            qInfo() << "END GUI suite rpc" << num_test_failures;
+        }
 #ifdef ENABLE_WALLET
-        WalletTests test5(app.node());
-        num_test_failures += QTest::qExec(&test5);
-
-        AddressBookTests test6(app.node());
-        num_test_failures += QTest::qExec(&test6);
+        if (selected("wallet")) {
+            qInfo() << "BEGIN GUI suite wallet";
+            WalletTests test5(app.node());
+            num_test_failures += QTest::qExec(&test5);
+            qInfo() << "END GUI suite wallet" << num_test_failures;
+        }
+        if (selected("addressbook")) {
+            qInfo() << "BEGIN GUI suite addressbook";
+            AddressBookTests test6(app.node());
+            num_test_failures += QTest::qExec(&test6);
+            qInfo() << "END GUI suite addressbook" << num_test_failures;
+        }
 #endif
 
         if (num_test_failures) {
