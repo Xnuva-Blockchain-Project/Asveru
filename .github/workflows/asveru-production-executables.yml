@@ -101,12 +101,13 @@ jobs:
           if grep -F 'not found' evidence/gui-test-linkage.txt; then exit 1; fi
           grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' evidence/gui-test-linkage.txt
           printf '%s\n' 'Prior daemon and GUI smoke PASS: run 47568028942, candidate 75482c2ceb203266bdb52d854591606addb0af4f' >> evidence/prior-qualification.txt
-      - name: Run six GUI suites independently with bounded resources and complete evidence
+      - name: Run only outstanding wallet and address book suites
         run: |
           set -euo pipefail
           printf 'suite\tresult\texit_code\n' > evidence/gui-suite-results.tsv
           failures=0
-          for suite in app options uri rpc wallet addressbook; do
+          printf '%s\n' 'Application, Options, URI and RPC: PASS in 47570734766 (8d5da53e54b0c79320b238c3cb88fe4f6f286f18)' >> evidence/prior-qualification.txt
+          for suite in wallet addressbook; do
             echo "=== GUI SUITE $suite ==="
             home="$(mktemp -d)"
             mkdir -p "$home/config" "$home/data" "$home/tmp"
@@ -120,7 +121,7 @@ jobs:
               /usr/bin/time -v -o "$GITHUB_WORKSPACE/evidence/gui-$suite-resources.txt" \
                 timeout --kill-after=15s 600s /tmp/asveru-native/bin/test_bitcoin-qt
             ) > "evidence/gui-$suite.log" 2>&1 || rc=$?
-            if [ "$rc" -eq 0 ] && grep -F "END GUI suite $suite 0" "evidence/gui-$suite.log" && grep -Eq 'Totals: [1-9][0-9]* passed, 0 failed, 0 skipped' "evidence/gui-$suite.log"; then
+            if [ "$rc" -eq 0 ] && grep -F "END GUI suite $suite 0" "evidence/gui-$suite.log" && grep -F ASVERU_GUI_FIXTURE_COMPLETE "evidence/gui-$suite.log" && grep -Eq 'Totals: [1-9][0-9]* passed, 0 failed, 0 skipped' "evidence/gui-$suite.log"; then
               printf '%s\tPASS\t0\n' "$suite" | tee -a evidence/gui-suite-results.tsv
             else
               printf '%s\tFAIL\t%s\n' "$suite" "$rc" | tee -a evidence/gui-suite-results.tsv

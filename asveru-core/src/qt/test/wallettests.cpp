@@ -440,7 +440,7 @@ void TestGUIWatchOnly(interfaces::Node& node, TestChain100Setup& test)
 void TestGUI(interfaces::Node& node)
 {
     // Set up native coinbase maturity plus five blocks for spending.
-    TestChain100Setup test;
+    TestChain100Setup test{ChainType::REGTEST, TestOpts{.asveru_gui_fast_pow = true}};
     for (int i = 0; i < 5; ++i) {
         const auto block = test.CreateAndProcessBlock(
             {}, GetScriptForRawPubKey(test.coinbaseKey.GetPubKey()));

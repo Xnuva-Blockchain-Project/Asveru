@@ -252,6 +252,23 @@ namespace {
 // This class is compiled as part of the test framework.
 // The reference was reproduced in two isolated native
 // executions during Aurzola Foundation Batch E.
+// Only linked into test_util. The real chain parameters and genesis remain
+// unchanged; the GUI tests still mine and validate real Scrypt proofs against
+// a deliberately easy synthetic target on their own disposable chainstate.
+class AsveruGuiTestParams final : public CChainParams
+{
+public:
+    explicit AsveruGuiTestParams(const CChainParams& native)
+        : CChainParams(native)
+    {
+        Assert(native.GetChainType() == ChainType::REGTEST);
+        Assert(native.GetConsensus().fPowNoRetargeting);
+        Assert(native.GetConsensus().randomx_activation_height < 0);
+        consensus.powLimit = uint256{"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
+        Assert(consensus.hashGenesisBlock == native.GetConsensus().hashGenesisBlock);
+    }
+};
+
 class DenzuveSnapshotTestParams final : public CChainParams
 {
 public:
@@ -279,6 +296,11 @@ public:
 ChainTestingSetup::ChainTestingSetup(const ChainType chainType, TestOpts opts)
     : BasicTestingSetup(chainType, opts)
 {
+    if (opts.asveru_gui_fast_pow) {
+        Assert(chainType == ChainType::REGTEST);
+        Assert(!opts.denzuve_snapshot_reference && !opts.denzuve_ibd_work_fixture);
+        m_test_chainparams = std::make_unique<AsveruGuiTestParams>(Params());
+    }
     if (opts.denzuve_snapshot_reference) {
         Assert(chainType == ChainType::REGTEST);
 
@@ -440,6 +462,12 @@ TestChain100Setup::TestChain100Setup(
     coinbaseKey.Set(vchKey.begin(), vchKey.end(), true);
 
     // Generate the chain required by native coinbase maturity.
+    if (opts.asveru_gui_fast_pow) {
+        Assert(m_node.chainman->GetConsensus().powLimit == uint256{"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"});
+        Assert(Params().GetConsensus().powLimit != m_node.chainman->GetConsensus().powLimit);
+        std::cerr << "ASVERU_GUI_FIXTURE_BEGIN: validating " << COINBASE_MATURITY
+                  << " synthetic regtest blocks" << std::endl;
+    }
     this->mineBlocks(COINBASE_MATURITY);
 
     {
@@ -447,6 +475,11 @@ TestChain100Setup::TestChain100Setup(
         const auto& chain = m_node.chainman->ActiveChain();
 
         Assert(chain.Height() == COINBASE_MATURITY);
+        if (opts.asveru_gui_fast_pow) {
+            Assert(chain[1]->nBits == 0x207fffffU);
+            Assert(chain.Tip()->nBits == 0x207fffffU);
+            std::cerr << "ASVERU_GUI_FIXTURE_COMPLETE" << std::endl;
+        }
         Assert(chain.Genesis()->GetBlockHash() ==
                m_node.chainman->GetConsensus().hashGenesisBlock);
 

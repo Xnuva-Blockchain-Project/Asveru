@@ -64,6 +64,9 @@ struct TestOpts {
 
     // Nonzero synthetic threshold for IBD boundary tests.
     bool denzuve_ibd_work_fixture{false};
+
+    // GUI-only synthetic regtest PoW target. Never consumed by production node setup.
+    bool asveru_gui_fast_pow{false};
 };
 
 /** Basic testing setup.
