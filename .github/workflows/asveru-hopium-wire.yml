@@ -1,0 +1,36 @@
+name: Asveru historical wire reference
+on:
+  push:
+    branches: [development/asveru-hopium-wire-compatibility]
+    paths:
+      - 'tests/fixtures/hopium-wire-vectors.py'
+      - '.github/workflows/asveru-hopium-wire.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm preserved historical source
+        run: |
+          set -euo pipefail
+          legacy=3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb
+          git merge-base --is-ancestor "$legacy" HEAD
+          test "$(git rev-parse HEAD:legacy-source)" = "$(git rev-parse "$legacy^{tree}")"
+      - name: Generate and validate reference fixtures
+        run: |
+          mkdir -p evidence
+          python3 tests/fixtures/hopium-wire-vectors.py > evidence/hopium-wire-vectors.json
+          python3 tests/fixtures/hopium-wire-vectors.py evidence/hopium-wire-vectors.json
+          sha256sum evidence/hopium-wire-vectors.json > evidence/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hopium-wire-reference
+          path: evidence/
+          if-no-files-found: error
