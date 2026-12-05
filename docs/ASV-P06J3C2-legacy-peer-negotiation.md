@@ -1,0 +1,5 @@
+# P06J.3C.2 — legacy peer and compact-version compatibility
+
+Pinned Hopium uses protocol 70015/minimum 70012, NODE_NETWORK (no NODE_WITNESS), compact version 1 and transaction-ID short IDs. Native Asveru keeps modern protocol 70016 and compact version 2 for new peers while selecting v1 for legacy negotiated protocol. Both carry Hopium signatures. Legacy prefilled and blocktxn transactions omit witness serialization; modern mode preserves witness data. Per-peer serialization avoids sharing a v2 cached compact message with v1 peers. Outbound service selection accepts historical full-service nodes; existing per-block witness-activation download checks remain. Regression added for both modes; source not compiled.
+
+Remaining: actual legacy handshake/headers/block exchange and witness-activation edge cases, bounded competing stake forks and reorg, native monetary and miner integration, chain anchors, all native build and regression evidence. No change to live nodes or mainnet activation, no production feature switches disabled. T620 held.

@@ -17,11 +17,12 @@
 
 #include <unordered_map>
 
-CBlockHeaderAndShortTxIDs::CBlockHeaderAndShortTxIDs(const CBlock& block, uint64_t nonce)
+CBlockHeaderAndShortTxIDs::CBlockHeaderAndShortTxIDs(const CBlock& block, uint64_t nonce, bool legacy)
     : nonce(nonce),
       shorttxids(block.vtx.size() - 1),
       prefilledtxn(1),
       header(block),
+      m_legacy(legacy),
       vchBlockSig(block.vchBlockSig)
 {
     FillShortTxIDSelector();
@@ -29,7 +30,7 @@ CBlockHeaderAndShortTxIDs::CBlockHeaderAndShortTxIDs(const CBlock& block, uint64
     prefilledtxn[0] = {0, block.vtx[0]};
     for (size_t i = 1; i < block.vtx.size(); i++) {
         const CTransaction& tx = *block.vtx[i];
-        shorttxids[i - 1] = GetShortID(tx.GetWitnessHash());
+        shorttxids[i - 1] = GetShortID(tx);
     }
 }
 
@@ -48,6 +49,16 @@ uint64_t CBlockHeaderAndShortTxIDs::GetShortID(const Wtxid& wtxid) const
 {
     static_assert(SHORTTXIDS_LENGTH == 6, "shorttxids calculation assumes 6-byte shorttxids");
     return (*Assert(m_hasher))(wtxid.ToUint256()) & 0xffffffffffffL;
+}
+
+uint64_t CBlockHeaderAndShortTxIDs::GetShortID(const Txid& txid) const
+{
+    return (*Assert(m_hasher))(txid.ToUint256()) & 0xffffffffffffL;
+}
+
+uint64_t CBlockHeaderAndShortTxIDs::GetShortID(const CTransaction& tx) const
+{
+    return m_legacy ? GetShortID(tx.GetHash()) : GetShortID(tx.GetWitnessHash());
 }
 
 /* Reconstructing a compact block is in the hot-path for block relay,
@@ -121,7 +132,7 @@ ReadStatus PartiallyDownloadedBlock::InitData(const CBlockHeaderAndShortTxIDs& c
     {
     LOCK(pool->cs);
     for (const auto& [wtxid, txit] : pool->txns_randomized) {
-        uint64_t shortid = cmpctblock.GetShortID(wtxid);
+        uint64_t shortid = cmpctblock.m_legacy ? cmpctblock.GetShortID(txit->GetSharedTx()->GetHash()) : cmpctblock.GetShortID(wtxid);
         std::unordered_map<uint64_t, uint16_t>::iterator idit = shorttxids.find(shortid);
         if (idit != shorttxids.end()) {
             if (!have_txn[idit->second]) {
@@ -147,7 +158,7 @@ ReadStatus PartiallyDownloadedBlock::InitData(const CBlockHeaderAndShortTxIDs& c
     }
 
     for (size_t i = 0; i < extra_txn.size(); i++) {
-        uint64_t shortid = cmpctblock.GetShortID(extra_txn[i].first);
+        uint64_t shortid = cmpctblock.m_legacy ? cmpctblock.GetShortID(extra_txn[i].second->GetHash()) : cmpctblock.GetShortID(extra_txn[i].first);
         std::unordered_map<uint64_t, uint16_t>::iterator idit = shorttxids.find(shortid);
         if (idit != shorttxids.end()) {
             if (!have_txn[idit->second]) {

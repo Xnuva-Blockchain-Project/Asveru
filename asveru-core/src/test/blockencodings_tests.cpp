@@ -471,4 +471,56 @@ BOOST_AUTO_TEST_CASE(hopium_compact_signature_roundtrip)
     BOOST_CHECK(restored.vchBlockSig == block.vchBlockSig);
     BOOST_CHECK(restored.IsProofOfStake());
 }
+BOOST_AUTO_TEST_CASE(hopium_compact_v1_and_v2_wire_modes)
+{
+    CBlock block;
+    block.nVersion = 7;
+    block.nBits = 0x1e0fffff;
+    CMutableTransaction cb;
+    cb.vin.resize(1);
+    cb.vout.emplace_back(0, CScript{});
+    cb.vin[0].scriptWitness.stack = {{1, 2, 3}};
+    block.vtx.push_back(MakeTransactionRef(cb));
+    CMutableTransaction tx;
+    tx.vin.emplace_back(COutPoint(Txid::FromUint256(uint256{1}), 0));
+    tx.vin[0].scriptWitness.stack = {{4, 5}};
+    tx.vout.emplace_back(1, CScript{} << OP_1);
+    block.vtx.push_back(MakeTransactionRef(tx));
+    block.hashMerkleRoot = BlockMerkleRoot(block);
+    block.vchBlockSig = {1, 2};
+    for (const bool legacy : {false, true}) {
+        CBlockHeaderAndShortTxIDs encoded{block, 42, legacy};
+        BOOST_CHECK_EQUAL(encoded.GetShortID(*block.vtx[1]),
+            legacy ? encoded.GetShortID(block.vtx[1]->GetHash()) :
+                     encoded.GetShortID(block.vtx[1]->GetWitnessHash()));
+        DataStream stream;
+        stream << encoded;
+        CBlockHeaderAndShortTxIDs decoded;
+        decoded.m_legacy = legacy;
+        stream >> decoded;
+        BOOST_CHECK(stream.empty());
+        BOOST_CHECK(decoded.vchBlockSig == block.vchBlockSig);
+        auto& pool = *Assert(m_node.mempool);
+        LOCK2(cs_main, pool.cs);
+        PartiallyDownloadedBlock partial{&pool};
+        partial.m_check_block_mutated_mock = [](const CBlock&, bool) { return false; };
+        BOOST_REQUIRE(partial.InitData(decoded, empty_extra_txn) == READ_STATUS_OK);
+        BlockTransactions response;
+        response.m_legacy = legacy;
+        response.blockhash = block.GetHash();
+        response.txn = {block.vtx[1]};
+        DataStream tx_stream;
+        tx_stream << response;
+        BlockTransactions received;
+        received.m_legacy = legacy;
+        tx_stream >> received;
+        BOOST_CHECK(tx_stream.empty());
+        BOOST_REQUIRE_EQUAL(received.txn.size(), 1);
+        BOOST_CHECK_EQUAL(received.txn[0]->HasWitness(), !legacy);
+        CBlock restored;
+        BOOST_REQUIRE(partial.FillBlock(restored, received.txn, false) == READ_STATUS_OK);
+        BOOST_CHECK_EQUAL(restored.vtx[0]->HasWitness(), !legacy);
+        BOOST_CHECK(restored.vchBlockSig == block.vchBlockSig);
+    }
+}
 BOOST_AUTO_TEST_SUITE_END()

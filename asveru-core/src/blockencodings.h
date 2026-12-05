@@ -59,6 +59,7 @@ public:
     // A BlockTransactions message
     uint256 blockhash;
     std::vector<CTransactionRef> txn;
+    bool m_legacy{false}; // negotiated compact version, not serialized
 
     BlockTransactions() = default;
     explicit BlockTransactions(const BlockTransactionsRequest& req) :
@@ -66,7 +67,12 @@ public:
 
     SERIALIZE_METHODS(BlockTransactions, obj)
     {
-        READWRITE(obj.blockhash, TX_WITH_WITNESS(Using<VectorFormatter<TransactionCompression>>(obj.txn)));
+        READWRITE(obj.blockhash);
+        if (obj.m_legacy) {
+            READWRITE(TX_NO_WITNESS(Using<VectorFormatter<TransactionCompression>>(obj.txn)));
+        } else {
+            READWRITE(TX_WITH_WITNESS(Using<VectorFormatter<TransactionCompression>>(obj.txn)));
+        }
     }
 };
 
@@ -78,6 +84,23 @@ struct PrefilledTransaction {
     CTransactionRef tx;
 
     SERIALIZE_METHODS(PrefilledTransaction, obj) { READWRITE(COMPACTSIZE(obj.index), TX_WITH_WITNESS(Using<TransactionCompression>(obj.tx))); }
+};
+
+// Version 1 uses the historical non-witness transaction encoding.
+struct HopiumPrefilledFormatter {
+    template <typename Stream> void Ser(Stream& s, const PrefilledTransaction& v)
+    {
+        WriteCompactSize(s, v.index);
+        s << TX_NO_WITNESS(v.tx);
+    }
+    template <typename Stream> void Unser(Stream& s, PrefilledTransaction& v)
+    {
+        const auto index = ReadCompactSize(s);
+        if (index > std::numeric_limits<uint16_t>::max())
+            throw std::ios_base::failure("prefilled index overflow");
+        v.index = static_cast<uint16_t>(index);
+        s >> TX_NO_WITNESS(v.tx);
+    }
 };
 
 typedef enum ReadStatus_t
@@ -103,6 +126,7 @@ public:
     static constexpr int SHORTTXIDS_LENGTH = 6;
 
     CBlockHeader header;
+    bool m_legacy{false}; // negotiated compact version, not serialized
     // Hopium compact-wire signature follows the nonce, not the tx vector.
     std::vector<unsigned char> vchBlockSig;
 
@@ -114,15 +138,22 @@ public:
     /**
      * @param[in]  nonce  This should be randomly generated, and is used for the siphash secret key
      */
-    CBlockHeaderAndShortTxIDs(const CBlock& block, uint64_t nonce);
+    CBlockHeaderAndShortTxIDs(const CBlock& block, uint64_t nonce, bool legacy = false);
 
     uint64_t GetShortID(const Wtxid& wtxid) const;
+    uint64_t GetShortID(const Txid& txid) const;
+    uint64_t GetShortID(const CTransaction& tx) const;
 
     size_t BlockTxCount() const { return shorttxids.size() + prefilledtxn.size(); }
 
     SERIALIZE_METHODS(CBlockHeaderAndShortTxIDs, obj)
     {
-        READWRITE(obj.header, obj.nonce, obj.vchBlockSig, Using<VectorFormatter<CustomUintFormatter<SHORTTXIDS_LENGTH>>>(obj.shorttxids), obj.prefilledtxn);
+        READWRITE(obj.header, obj.nonce, obj.vchBlockSig, Using<VectorFormatter<CustomUintFormatter<SHORTTXIDS_LENGTH>>>(obj.shorttxids));
+        if (obj.m_legacy) {
+            READWRITE(Using<VectorFormatter<HopiumPrefilledFormatter>>(obj.prefilledtxn));
+        } else {
+            READWRITE(obj.prefilledtxn);
+        }
         if (ser_action.ForRead()) {
             if (obj.BlockTxCount() > std::numeric_limits<uint16_t>::max()) {
                 throw std::ios_base::failure("indexes overflowed 16 bits");
