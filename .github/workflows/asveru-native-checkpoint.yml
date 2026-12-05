@@ -1,0 +1,108 @@
+name: Asveru focused native integration checkpoint
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - '.github/workflows/asveru-native-checkpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: asveru-native-checkpoint
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  QT_QPA_PLATFORM: offscreen
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install established Denzuve qualification dependencies
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkgconf python3 perl libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate and historical reference
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = refs/heads/development/asveru-profundus
+          legacy=3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb
+          git merge-base --is-ancestor "$legacy" HEAD
+          test "$(git rev-parse HEAD:legacy-source)" = "$(git rev-parse "$legacy^{tree}")"
+          mkdir -p evidence
+          git rev-parse HEAD | tee evidence/source-sha.txt
+      - name: Verify exact OpenSSL 3.5.10 and ML-DSA
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch openssl-3.5.10 https://github.com/openssl/openssl.git /tmp/asveru-openssl-source
+          test "$(git -C /tmp/asveru-openssl-source rev-parse HEAD)" = 938b2b47eb2a7c2d12fd0f23aa14b560249883ca
+          cd /tmp/asveru-openssl-source
+          ./Configure linux-x86_64 shared no-tests --prefix=/opt/asveru-openssl --libdir=lib
+          make -j2
+          make install_sw
+          cd "$GITHUB_WORKSPACE"
+          export LD_LIBRARY_PATH=/opt/asveru-openssl/lib
+          /opt/asveru-openssl/bin/openssl version | tee evidence/openssl-version.txt
+          grep -E '^OpenSSL 3\.5\.10([[:space:]]|$)' evidence/openssl-version.txt
+          /opt/asveru-openssl/bin/openssl list -signature-algorithms | tee evidence/openssl-signatures.txt
+          for alg in ML-DSA-44 ML-DSA-65 ML-DSA-87; do grep -F "$alg" evidence/openssl-signatures.txt; done
+          echo "LD_LIBRARY_PATH=/opt/asveru-openssl/lib" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=/opt/asveru-openssl/lib/pkgconfig" >> "$GITHUB_ENV"
+      - name: Configure required native features ON
+        run: |
+          set -euo pipefail
+          cmake -G Ninja -S asveru-core -B /tmp/asveru-native -DCMAKE_BUILD_TYPE=Release \
+            -DASVERU_PRODUCTION_QUALIFICATION=ON -DXNUVA_ENABLE_RANDOMX=ON \
+            -DAURZOLA_NATIVE_CPU_MINING=ON -DAURZOLA_ENABLE_QUANTUMSHIELD=ON \
+            -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON \
+            -DBUILD_BITCOIN_BIN=ON -DBUILD_DAEMON=ON -DBUILD_CLI=ON \
+            -DBUILD_TX=ON -DBUILD_UTIL=ON -DBUILD_WALLET_TOOL=ON \
+            -DENABLE_IPC=OFF -DXNUVA_LEGACY_ARCHIVE_NAMES=OFF -DWITH_CCACHE=OFF \
+            -DOPENSSL_ROOT_DIR=/opt/asveru-openssl \
+            -DOPENSSL_CRYPTO_LIBRARY=/opt/asveru-openssl/lib/libcrypto.so \
+            -DOPENSSL_INCLUDE_DIR=/opt/asveru-openssl/include \
+            -DCMAKE_BUILD_RPATH=/opt/asveru-openssl/lib \
+            2>&1 | tee evidence/configure.log
+      - name: Fail fast on configured feature and dependency mismatch
+        run: |
+          set -euo pipefail
+          python3 -B programme/qualification/asveru/production_preflight.py /tmp/asveru-native | tee evidence/preflight.json
+          cp /tmp/asveru-native/CMakeCache.txt evidence/CMakeCache.txt
+      - name: Compile native regression executable only
+        run: |
+          set -euo pipefail
+          cmake --build /tmp/asveru-native --parallel 2 --target test_bitcoin 2>&1 | tee evidence/native-compile.log
+          ldd /tmp/asveru-native/bin/test_bitcoin | tee evidence/native-linkage.txt
+          grep -E 'libcrypto\.so\.3 => /opt/asveru-openssl/lib/' evidence/native-linkage.txt
+      - name: Run only new Asveru native regression coverage
+        run: |
+          set -euo pipefail
+          ctest --test-dir /tmp/asveru-native -R '^(asveru_wire_tests|asveru_block_signature_tests|asveru_hybrid_target_tests|asveru_stored_stake_tests)$' --output-on-failure --no-tests=error --parallel 1 --output-junit "$GITHUB_WORKSPACE/evidence/native-hybrid.xml" | tee evidence/native-hybrid.log
+          python3 -B - <<'PY'
+          import xml.etree.ElementTree as ET
+          expected = {"asveru_wire_tests", "asveru_block_signature_tests", "asveru_hybrid_target_tests", "asveru_stored_stake_tests"}
+          cases = list(ET.parse("evidence/native-hybrid.xml").getroot().iter("testcase"))
+          assert len(cases) == len(expected) and {c.attrib["name"] for c in cases} == expected
+          assert all(c.find(k) is None for c in cases for k in ("failure", "error", "skipped"))
+          PY
+          for suite in blockencodings_tests/hopium_compact_signature_roundtrip blockencodings_tests/hopium_compact_v1_and_v2_wire_modes validation_chainstate_tests/asveru_parent_view_rollback_is_disposable; do
+            /tmp/asveru-native/bin/test_bitcoin --run_test="$suite" --catch_system_error=no --log_level=test_suite 2>&1 | tee -a evidence/native-delta.log
+          done
+      - name: Retain checkpoint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asveru-native-checkpoint-evidence
+          path: evidence/
+          if-no-files-found: warn

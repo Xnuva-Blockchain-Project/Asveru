@@ -1,0 +1,7 @@
+# ASV-P06J — Focused native integration checkpoint
+
+Reference: Denzuve DZ-R5 successful run 47536642209, native full-feature configure/preflight and focused regression methodology. Reuse existing Asveru shared-engine run 47299852731 (RandomX and PoS pins verified), historical vectors 47300599716 and issuance evidence 47446575953; do not rerun unchanged independent engines.
+
+Configure the actual asveru-core with mining, RandomX, Quantum Shield, wallet, CLI, daemon, GUI and native tests ON. Optional multiprocess IPC is omitted for this checkpoint only, matching Denzuve's monolithic diagnostic configuration; no source defaults or production policy changed. Compile test_bitcoin, not a complete release binary set. OpenSSL 3.5.10 is pinned to upstream release commit 938b2b47eb2a7c2d12fd0f23aa14b560249883ca and ML-DSA algorithms are checked. Check native link path and effective module revisions. Test only Asveru native wire, signature, hybrid-target, stored-stake, compact compatibility and parent-view additions.
+
+This is an early integration checkpoint, not operational mainnet or T620 qualification. Real competing PoS fixtures, peer retry and fallback coverage, inherited mining and issuance corrections, live RandomX activation and Quantum Shield operation remain unresolved. Existing inherited feature names are deliberately preserved for this checkpoint until deep rebranding. No new engine, monetary policy, consensus activation or source modifications. Do not infer successful tests until Actions results are retrieved.
