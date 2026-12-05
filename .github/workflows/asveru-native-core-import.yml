@@ -1,0 +1,36 @@
+name: Asveru native core source import
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - '.github/workflows/asveru-native-core-import.yml'
+permissions:
+  contents: write
+concurrency:
+  group: asveru-native-core-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verify branch and import exact source tree
+        run: |
+          set -euo pipefail
+          branch=development/asveru-profundus
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git switch -C "$branch" "$GITHUB_SHA"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash tools/import-profundus-core.sh
+      - name: Publish verified import without force
+        run: |
+          set -euo pipefail
+          branch=development/asveru-profundus
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
