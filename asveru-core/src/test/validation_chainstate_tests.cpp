@@ -3,6 +3,9 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 //
 #include <chainparams.h>
+#include <node/miner.h>
+#include <script/sign.h>
+#include <script/signingprovider.h>
 #include <consensus/amount.h>
 #include <consensus/validation.h>
 #include <node/kernel_notifications.h>
@@ -67,6 +70,67 @@ BOOST_AUTO_TEST_CASE(validation_chainstate_resize_caches)
 
         // The view cache should be empty since we had to destruct to downsize.
         BOOST_CHECK(!c1.CoinsTip().HaveCoinInCache(outpoint));
+    }
+}
+
+// Use a single fixture instance, not a nested TestingSetup with conflicting
+// process-global chain parameters.
+struct AsveruStakeProductionSetup : TestChain100Setup {
+    AsveruStakeProductionSetup() : TestChain100Setup{ChainType::REGTEST, TestOpts{.asveru_gui_fast_pow = true}} {}
+};
+BOOST_FIXTURE_TEST_CASE(asveru_native_stake_producer_submission, AsveruStakeProductionSetup)
+{
+    // Synthetic low-difficulty PoW fixture only; actual historical stake
+    // kernel, input signature, block signature and native acceptance.
+    auto& test = *this;
+    auto& manager = *Assert(test.m_node.chainman);
+    const auto& source = test.m_coinbase_txns.at(0);
+    const COutPoint prevout{source->GetHash(), 0};
+    FillableSigningProvider provider;
+    BOOST_REQUIRE(provider.AddKey(test.coinbaseKey));
+    std::optional<CBlock> block;
+    CAmount before{0};
+    int height{0};
+    {
+        LOCK(::cs_main);
+        auto& chainstate = manager.ActiveChainstate();
+        const auto* parent = chainstate.m_chain.Tip();
+        BOOST_REQUIRE(parent);
+        before = parent->asveru_issued;
+        height = parent->nHeight + 1;
+        const auto start = static_cast<uint32_t>((parent->GetBlockTime() + 16) & ~int64_t{15});
+        SetMockTime(start + 1024);
+        for (uint32_t time = start; time <= start + 1024 && !block; time += 16) {
+            block = node::CreateAsveruStakeBlock(chainstate, prevout, test.coinbaseKey.GetPubKey(), time,
+                [&](CMutableTransaction& tx, const Coin& coin) {
+                    const std::map<COutPoint, Coin> coins{{prevout, coin}};
+                    std::map<int, bilingual_str> errors;
+                    return SignTransaction(tx, &provider, coins, SIGHASH_ALL, errors);
+                },
+                [&](const uint256& hash, std::vector<unsigned char>& signature) {
+                    return test.coinbaseKey.Sign(hash, signature);
+                });
+        }
+        BOOST_REQUIRE(block);
+        BOOST_REQUIRE(block->IsProofOfStake());
+        BOOST_CHECK(chainstate.CoinsTip().HaveCoin(prevout));
+        BOOST_CHECK_EQUAL(parent->asveru_issued, before);
+    }
+    BOOST_REQUIRE(manager.ProcessNewBlock(std::make_shared<const CBlock>(*block), true, true, nullptr));
+    {
+        LOCK(::cs_main);
+        const auto* tip = manager.ActiveTip();
+        BOOST_REQUIRE(tip);
+        BOOST_CHECK(tip->GetBlockHash() == block->GetHash());
+        BOOST_CHECK_EQUAL(tip->nHeight, height);
+        BOOST_CHECK_EQUAL(tip->asveru_issued, before + 5 * COIN);
+        auto& view = manager.ActiveChainstate().CoinsTip();
+        BOOST_CHECK(!view.HaveCoin(prevout));
+        const COutPoint credited{block->vtx[1]->GetHash(), 1};
+        const auto& coin = view.AccessCoin(credited);
+        BOOST_REQUIRE(!coin.IsSpent());
+        BOOST_CHECK(coin.IsCoinStake());
+        BOOST_CHECK_EQUAL(coin.out.nValue, source->vout[0].nValue + 5 * COIN);
     }
 }
 

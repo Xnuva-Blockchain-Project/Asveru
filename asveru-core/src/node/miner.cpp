@@ -8,6 +8,10 @@
 #include <asveru/mining_identity.h>
 #include <xnuva/pos.hpp>
 #include <consensus/asveru_hybrid_target.h>
+#include <consensus/asveru_stake_validation.h>
+#include <addresstype.h>
+#include <script/solver.h>
+#include <pubkey.h>
 
 #include <chain.h>
 #include <chainparams.h>
@@ -36,6 +40,104 @@
 #include <numeric>
 
 namespace node {
+
+std::optional<CBlock> CreateAsveruStakeBlock(Chainstate& chainstate,
+    const COutPoint& prevout, const CPubKey& pubkey, uint32_t timestamp,
+    const StakeInputSigner& sign_input, const StakeBlockSigner& sign_block)
+{
+    AssertLockHeld(::cs_main);
+    auto& manager = chainstate.m_chainman;
+    const auto& params = manager.GetConsensus();
+    const auto* parent = chainstate.m_chain.Tip();
+    if (manager.GetParams().GetChainType() != ChainType::REGTEST ||
+        &chainstate != &manager.ActiveChainstate())
+        throw std::runtime_error("Asveru stake production requires qualified network activation; isolated regtest only");
+    if (!parent || !parent->IsValid(BLOCK_VALID_SCRIPTS) ||
+        !(parent->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) ||
+        !(parent->nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN))
+        throw std::runtime_error("Asveru stake parent context unavailable");
+    // The historical PoS coinbase must have exactly one empty output.
+    // A post-SegWit PoS block format needs its own agreed forward activation.
+    if (DeploymentActiveAfter(parent, manager, Consensus::DEPLOYMENT_SEGWIT))
+        throw std::runtime_error("Asveru PoS witness commitment transition is not qualified");
+    if (!sign_input || !sign_block || !pubkey.IsValid() ||
+        timestamp <= params.asveru_protocol_v3_time ||
+        timestamp < asveru::consensus::minimum_candidate_time(*parent, params) ||
+        timestamp > TicksSinceEpoch<std::chrono::seconds>(NodeClock::now()) ||
+        !xnuva::pos::timestamp(timestamp, timestamp, true, params.asveru_stake_timestamp_mask))
+        throw std::runtime_error("Asveru invalid stake time or signing context");
+
+    const auto bits = asveru::consensus::next_hybrid_target(parent,
+        asveru::consensus::ProofKind::stake, asveru::consensus::native_policy(params),
+        asveru::consensus::indexed_proof);
+    if (!bits || !*bits) throw std::runtime_error("Asveru stake difficulty context unavailable");
+    auto& view = chainstate.CoinsTip();
+    const asveru::consensus::StakeOriginReader origin =
+        [&](const CBlockIndex& ancestor, const COutPoint& outpoint)
+            -> std::optional<asveru::consensus::StakeOrigin> {
+        CBlock source;
+        bool mutated{false};
+        if (!manager.m_blockman.ReadBlock(source, ancestor) ||
+            source.GetHash() != ancestor.GetBlockHash() ||
+            BlockMerkleRoot(source, &mutated) != source.hashMerkleRoot || mutated) return {};
+        for (const auto& tx : source.vtx) {
+            if (tx && tx->GetHash() == outpoint.hash)
+                return asveru::consensus::StakeOrigin{tx, source.GetHash()};
+        }
+        return {};
+    };
+    const auto output = asveru::consensus::resolve_stake_output(*parent, view, prevout, origin);
+    if (!output) throw std::runtime_error("Asveru authenticated unspent stake origin unavailable");
+    const auto& coin = view.AccessCoin(prevout);
+    const int height = parent->nHeight + 1;
+    if (height - output->height < params.asveru_stake_maturity ||
+        (coin.RequiresRewardMaturity() && height - output->height < params.asveru_reward_maturity))
+        throw std::runtime_error("Asveru immature stake input");
+    const auto payout = GetScriptForRawPubKey(pubkey);
+    if (coin.out.scriptPubKey != payout &&
+        coin.out.scriptPubKey != GetScriptForDestination(PKHash(pubkey)))
+        throw std::runtime_error("Asveru stake input does not match signing key");
+    const xnuva::pos::Kernel kernel{asveru::consensus::stake_bytes(parent->asveru_stake_modifier),
+        output->tx_time ? output->tx_time : output->block_time,
+        asveru::consensus::stake_bytes(prevout.hash.ToUint256()), prevout.n, timestamp};
+    if (!xnuva::pos::legacy_kernel(kernel, *bits, output->amount)) return {};
+
+    // A first single-kernel block deliberately includes no unrelated mempool
+    // transactions: fees are zero and the existing checked cap is authoritative.
+    const auto scheduled = xnuva::pos::legacy_subsidy(xnuva::pos::Coin::Asveru, height);
+    if (!scheduled) throw std::runtime_error("Asveru stake subsidy unavailable");
+    const auto reward = params.asveru_issuance_cap_height >= 0 && height >= params.asveru_issuance_cap_height
+        ? xnuva::pos::asveru_cap(parent->asveru_issued, *scheduled) : scheduled;
+    if (!reward || !MoneyRange(output->amount) || !MoneyRange(*reward) ||
+        output->amount > MAX_MONEY - *reward)
+        throw std::runtime_error("Asveru stake reward exceeds monetary bounds");
+    CMutableTransaction cb;
+    cb.version = 2;
+    cb.vin.resize(1);
+    cb.vin[0].prevout.SetNull();
+    cb.vin[0].scriptSig = CScript() << height << OP_0;
+    cb.vout.emplace_back(0, CScript{});
+    CMutableTransaction stake;
+    stake.version = 2;
+    stake.vin.emplace_back(prevout);
+    stake.vout.emplace_back(0, CScript{});
+    stake.vout.emplace_back(output->amount + *reward, payout);
+    if (!sign_input(stake, coin))
+        throw std::runtime_error("Asveru wallet coinstake signature unavailable");
+    CBlock block;
+    block.nVersion = 7;
+    block.hashPrevBlock = parent->GetBlockHash();
+    block.nTime = timestamp;
+    block.nBits = *bits;
+    block.nNonce = 0;
+    block.vtx = {MakeTransactionRef(std::move(cb)), MakeTransactionRef(std::move(stake))};
+    block.hashMerkleRoot = BlockMerkleRoot(block);
+    if (!sign_block(block.GetHash(), block.vchBlockSig))
+        throw std::runtime_error("Asveru wallet block signature unavailable");
+    const auto state = TestBlockValidity(chainstate, block, true, true);
+    if (!state.IsValid()) throw std::runtime_error("Asveru stake candidate rejected: " + state.ToString());
+    return block;
+}
 
 int64_t GetMinimumTime(const CBlockIndex* pindexPrev, const int64_t difficulty_adjustment_interval)
 {

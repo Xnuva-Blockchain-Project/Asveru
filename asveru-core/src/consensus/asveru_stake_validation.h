@@ -54,6 +54,29 @@ struct StakePolicy {
     uint32_t timestamp_mask;
 };
 
+// The same authenticated lookup is used by the producer and the validator.
+// Never infer a stake kernel's origin time or amount from a wallet cache.
+inline std::optional<xnuva::pos::StakeOutput> resolve_stake_output(
+    const CBlockIndex& parent, const CCoinsViewCache& view,
+    const COutPoint& prevout, const StakeOriginReader& origin)
+{
+    if (!origin || parent.nHeight < 0 || view.GetBestBlock() != parent.GetBlockHash()) return {};
+    const auto& coin=view.AccessCoin(prevout);
+    if (coin.IsSpent() || coin.out.nValue<=0 ||
+        coin.nHeight>static_cast<uint32_t>(parent.nHeight)) return {};
+    const auto* ancestor=parent.GetAncestor(static_cast<int>(coin.nHeight));
+    if (!ancestor) return {};
+    const auto record=origin(*ancestor,prevout);
+    if (!record || !record->transaction || record->block_id!=ancestor->GetBlockHash() ||
+        record->transaction->GetHash()!=prevout.hash ||
+        prevout.n>=record->transaction->vout.size() ||
+        record->transaction->vout[prevout.n]!=coin.out ||
+        record->transaction->IsCoinBase()!=coin.IsCoinBase() ||
+        record->transaction->IsCoinStake()!=coin.IsCoinStake()) return {};
+    return xnuva::pos::StakeOutput{coin.nHeight,coin.out.nValue,
+        record->transaction->nTime,ancestor->nTime};
+}
+
 class NativeStakeHost final : public xnuva::pos::Host {
     const CBlockIndex& parent_;
     const CCoinsViewCache& view_;
@@ -77,20 +100,7 @@ public:
             view_.GetBestBlock()!=parent_.GetBlockHash()) return {};
         const auto& prevout=tx_.vin[0].prevout;
         if (txid!=stake_bytes(prevout.hash.ToUint256()) || output!=prevout.n) return {};
-        const auto& coin=view_.AccessCoin(prevout);
-        if (coin.IsSpent() || coin.out.nValue<=0 ||
-            coin.nHeight>static_cast<uint32_t>(parent_.nHeight)) return {};
-        const auto* ancestor=parent_.GetAncestor(static_cast<int>(coin.nHeight));
-        if (!ancestor) return {};
-        const auto record=origin_(*ancestor,prevout);
-        if (!record || !record->transaction || record->block_id!=ancestor->GetBlockHash() ||
-            record->transaction->GetHash()!=prevout.hash ||
-            output>=record->transaction->vout.size() ||
-            record->transaction->vout[output]!=coin.out ||
-            record->transaction->IsCoinBase()!=coin.IsCoinBase() ||
-            record->transaction->IsCoinStake()!=coin.IsCoinStake()) return {};
-        return xnuva::pos::StakeOutput{coin.nHeight,coin.out.nValue,
-            record->transaction->nTime,ancestor->nTime};
+        return resolve_stake_output(parent_, view_, prevout, origin_);
     }
     bool verify_signature(const xnuva::pos::StakeContext& c) const override
     {

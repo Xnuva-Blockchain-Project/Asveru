@@ -30,6 +30,8 @@ class CChainParams;
 class CScript;
 class Chainstate;
 class ChainstateManager;
+class Coin;
+class CPubKey;
 
 namespace Consensus { struct Params; };
 
@@ -56,6 +58,16 @@ struct CBlockTemplate
      */
     CoinbaseTx m_coinbase_tx;
 };
+
+// Explicit local, single-input stake generation. The wallet retains its keys.
+// This first native producer is isolated to regtest until the production
+// historical anchors, activation and Quantum Shield gates are qualified.
+using StakeInputSigner = std::function<bool(CMutableTransaction&, const Coin&)>;
+using StakeBlockSigner = std::function<bool(const uint256&, std::vector<unsigned char>&)>;
+std::optional<CBlock> CreateAsveruStakeBlock(Chainstate& chainstate,
+    const COutPoint& prevout, const CPubKey& pubkey, uint32_t timestamp,
+    const StakeInputSigner& sign_input, const StakeBlockSigner& sign_block)
+    EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
 
 /** Generate a new block, without valid proof-of-work */
 class BlockAssembler
