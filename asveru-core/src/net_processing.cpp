@@ -423,6 +423,8 @@ struct Peer {
     // One provisional full-block request per peer. Never a global index entry.
     std::optional<uint256> m_asveru_candidate GUARDED_BY(NetEventsInterface::g_msgproc_mutex);
     NodeClock::time_point m_asveru_candidate_time GUARDED_BY(NetEventsInterface::g_msgproc_mutex){};
+    bool m_asveru_retry_pending GUARDED_BY(NetEventsInterface::g_msgproc_mutex){false};
+    unsigned int m_asveru_failures GUARDED_BY(NetEventsInterface::g_msgproc_mutex){0};
 
     /** Protects m_headers_sync **/
     Mutex m_headers_sync_mutex;
@@ -3298,31 +3300,64 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
         return;
     }
 
-    // Hybrid headers cannot prove stake eligibility. For an unknown
-    // direct extension of our fully connected tip, request only the first
-    // complete block; leave all claimed work outside the global index.
-    if (CheckHeadersAreContinuous(headers) && CanServeBlocks(peer)) {
+    // Hybrid headers do not establish proof type. Once we have an
+    // authenticated anchor, acquire full blocks sequentially from it,
+    // including competing branches. Do not publish claimed header work.
+    if (!CheckHeadersAreContinuous(headers)) {
+        Misbehaving(peer, "non-continuous headers sequence");
+        return;
+    }
+    if (CanServeBlocks(peer)) {
         std::optional<uint256> candidate;
+        bool anchored_mode{false};
         {
             LOCK(cs_main);
             const auto* tip = m_chainman.ActiveTip();
-            if (tip && (tip->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) &&
-                headers.front().hashPrevBlock == tip->GetBlockHash() &&
-                !m_chainman.m_blockman.LookupBlockIndex(headers.front().GetHash())) {
-                candidate = headers.front().GetHash();
+            const auto authenticated = [](const CBlockIndex* p) EXCLUSIVE_LOCKS_REQUIRED(cs_main) {
+                return p && p->IsValid(BLOCK_VALID_SCRIPTS) &&
+                    (p->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) &&
+                    (p->nStatus & BLOCK_ASVERU_PROOF_KNOWN);
+            };
+            anchored_mode = authenticated(tip);
+            if (anchored_mode) {
+                auto* parent = m_chainman.m_blockman.LookupBlockIndex(headers.front().hashPrevBlock);
+                const auto& params = m_chainparams.GetConsensus();
+                for (const auto& header : headers) {
+                    if (!authenticated(parent)) break;
+                    auto* known = m_chainman.m_blockman.LookupBlockIndex(header.GetHash());
+                    if (authenticated(known)) {
+                        parent = known;
+                        continue;
+                    }
+                    if (params.AsveruReorganizationHeightAllowed(tip->nHeight, parent->nHeight + 1) &&
+                        int64_t{parent->nHeight} <= int64_t{tip->nHeight} + params.asveru_max_reorganization_depth) {
+                        candidate = header.GetHash();
+                    }
+                    break;
+                }
             }
         }
-        if (candidate) {
+        if (anchored_mode) {
             const auto now = NodeClock::now();
-            // Bound memory and request rate even if the peer withholds data.
-            // Expired requests are replaceable; no unverified chainwork added.
-            if ((!peer.m_asveru_candidate || now - peer.m_asveru_candidate_time > std::chrono::seconds{30}) &&
+            if (candidate && !peer.m_asveru_candidate &&
                 now - peer.m_asveru_candidate_time >= std::chrono::seconds{1}) {
                 peer.m_asveru_candidate = candidate;
                 peer.m_asveru_candidate_time = now;
+                peer.m_asveru_retry_pending = false;
                 peer.m_last_getheaders_timestamp = {};
                 std::vector<CInv> request{CInv(MSG_BLOCK | GetFetchFlags(peer), *candidate)};
                 MakeAndPushMessage(pfrom, NetMsgType::GETDATA, request);
+            } else if (!candidate && !peer.m_asveru_candidate) {
+                // Unknown/unusable ancestry: recover via our authenticated
+                // locator, not by treating a claimed stake target as work.
+                LOCK(cs_main);
+                if (const auto* tip = m_chainman.ActiveTip()) {
+                    MaybeSendGetHeaders(pfrom, GetLocator(tip), peer);
+                }
+            } else if (candidate && !peer.m_asveru_candidate) {
+                // A response may arrive before the per-peer request interval.
+                // Recover it through a subsequent locator request.
+                peer.m_asveru_retry_pending = true;
             }
             return;
         }
@@ -4915,16 +4950,17 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
         // its stake kernel or work merely by claiming header difficulty.
         // Reuse the bounded direct-tip full-block request path rather than
         // placing a provisional stake header into the global block index.
-        bool unknown_direct_tip{false};
+        bool unknown_hybrid_candidate{false};
         {
             LOCK(cs_main);
             const auto* tip = m_chainman.ActiveTip();
-            unknown_direct_tip = tip &&
+            const auto* known = m_chainman.m_blockman.LookupBlockIndex(cmpctblock.header.GetHash());
+            unknown_hybrid_candidate = tip &&
+                tip->IsValid(BLOCK_VALID_SCRIPTS) &&
                 (tip->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) &&
-                cmpctblock.header.hashPrevBlock == tip->GetBlockHash() &&
-                !m_chainman.m_blockman.LookupBlockIndex(cmpctblock.header.GetHash());
+                (!known || !known->IsValid(BLOCK_VALID_SCRIPTS));
         }
-        if (unknown_direct_tip) {
+        if (unknown_hybrid_candidate) {
             ProcessHeadersMessage(pfrom, peer, {cmpctblock.header}, /*via_compact_block=*/true);
             return;
         }
@@ -5258,12 +5294,14 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             LOCK(cs_main);
             // Always process the block if we requested it, since we may
             // need it even when it's not a candidate for a new best tip.
-            const bool direct_candidate = hybrid_requested && prev_block &&
-                prev_block == m_chainman.ActiveTip();
-            forceProcessing = IsBlockRequested(hash) || direct_candidate;
-            // This permits full-block prevalidation in AcceptBlock, not
-            // header admission. The candidate must pass the actual parent view.
-            min_pow_checked = direct_candidate;
+            const bool authenticated_candidate = hybrid_requested && prev_block &&
+                prev_block->IsValid(BLOCK_VALID_SCRIPTS) &&
+                (prev_block->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) &&
+                (prev_block->nStatus & BLOCK_ASVERU_PROOF_KNOWN);
+            forceProcessing = IsBlockRequested(hash) || authenticated_candidate;
+            // This authorizes native full-block prevalidation in AcceptBlock,
+            // not acceptance of a header's claimed difficulty as proof.
+            min_pow_checked = authenticated_candidate;
             RemoveBlockRequest(hash, pfrom.GetId());
             // mapBlockSource is only used for punishing peers and setting
             // which peers send us compact blocks, so the race between here and
@@ -5278,9 +5316,19 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
         ProcessBlock(pfrom, pblock, forceProcessing, min_pow_checked);
         if (hybrid_requested) {
             LOCK(cs_main);
-            const auto* tip = m_chainman.ActiveTip();
-            if (tip && tip->GetBlockHash() == hash) {
-                MaybeSendGetHeaders(pfrom, GetLocator(tip), peer);
+            const auto* accepted = m_chainman.m_blockman.LookupBlockIndex(hash);
+            if (accepted && accepted->IsValid(BLOCK_VALID_SCRIPTS) &&
+                (accepted->nStatus & BLOCK_HAVE_DATA) &&
+                (accepted->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN)) {
+                peer.m_asveru_failures = 0;
+                // Continue the peer's validated branch even if it is not yet
+                // the active chain; the locator includes its own ancestry.
+                if (!MaybeSendGetHeaders(pfrom, GetLocator(accepted), peer)) {
+                    peer.m_asveru_retry_pending = true;
+                }
+            } else {
+                ++peer.m_asveru_failures;
+                peer.m_asveru_retry_pending = true;
             }
         }
         return;
@@ -5538,6 +5586,12 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
         std::vector<GenTxid> tx_invs;
         if (vInv.size() <= node::MAX_PEER_TX_ANNOUNCEMENTS + MAX_BLOCKS_IN_TRANSIT_PER_PEER) {
             for (CInv &inv : vInv) {
+                if ((inv.IsMsgBlk() || inv.IsMsgWitnessBlk()) &&
+                    peer.m_asveru_candidate && inv.hash == *peer.m_asveru_candidate) {
+                    peer.m_asveru_candidate.reset();
+                    ++peer.m_asveru_failures;
+                    peer.m_asveru_retry_pending = true;
+                }
                 if (inv.IsGenTxMsg()) {
                     tx_invs.emplace_back(ToGenTxid(inv));
                 }
@@ -6153,6 +6207,34 @@ bool PeerManagerImpl::SendMessages(CNode& node)
 
         CNodeState &state = *State(node.GetId());
 
+        // Recover provisional full-block requests without retaining any
+        // unverified header or changing the active chain.
+        const auto hybrid_now = NodeClock::now();
+        if (peer.m_asveru_candidate &&
+            hybrid_now - peer.m_asveru_candidate_time > std::chrono::seconds{30}) {
+            peer.m_asveru_candidate.reset();
+            ++peer.m_asveru_failures;
+            peer.m_asveru_retry_pending = true;
+        }
+        if (peer.m_asveru_retry_pending && !peer.m_asveru_candidate) {
+            if (peer.m_asveru_failures >= 2) {
+                peer.m_asveru_retry_pending = false;
+                // Yield automatic outbound sync to another peer; no ban.
+                // Manual and permissioned connections are left connected.
+                if (!node.IsInboundConn() && !node.IsManualConn() &&
+                    !node.HasPermission(NetPermissionFlags::NoBan)) {
+                    node.fDisconnect = true;
+                    return true;
+                }
+            } else if (hybrid_now - peer.m_asveru_candidate_time >= std::chrono::seconds{1}) {
+                if (const auto* tip = m_chainman.ActiveTip()) {
+                    if (MaybeSendGetHeaders(node, GetLocator(tip), peer)) {
+                        peer.m_asveru_retry_pending = false;
+                    }
+                }
+            }
+        }
+
         // Start block sync
         if (m_chainman.m_best_header == nullptr) {
             m_chainman.m_best_header = m_chainman.ActiveChain().Tip();
@@ -6183,6 +6265,11 @@ bool PeerManagerImpl::SendMessages(CNode& node)
             // Only actively request headers from a single peer, unless we're close to today.
             if ((nSyncStarted == 0 && sync_blocks_and_headers_from_peer) || m_chainman.m_best_header->Time() > NodeClock::now() - 24h) {
                 const CBlockIndex* pindexStart = m_chainman.m_best_header;
+                const auto* active = m_chainman.ActiveTip();
+                if (active && active->IsValid(BLOCK_VALID_SCRIPTS) &&
+                    (active->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN)) {
+                    pindexStart = active;
+                }
                 /* If possible, start at the block preceding the currently
                    best known header.  This ensures that we always get a
                    non-empty list of headers back as long as the peer
