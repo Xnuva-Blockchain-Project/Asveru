@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "import_mode": "exact pinned header imports; no local algorithm changes",
+  "modules": [
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-PoW-Consensus-Transition",
+      "revision": "90a7e24085f518e76ca8c81a8f03dd4260b9423c",
+      "headers": [
+        {
+          "upstream": "include/consensus/pow/transition.h",
+          "native": "asveru-core/src/consensus/pow/transition.h",
+          "git_blob": "1685cdd2f47a011661a90e266c0fbedb7ca2b3dd"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Contextual-Seed-Tracker",
+      "revision": "354fa5a52b104c15d285661640e40156843299df",
+      "headers": [
+        {
+          "upstream": "include/consensus/pow/seed_tracker.h",
+          "native": "asveru-core/src/consensus/pow/seed_tracker.h",
+          "git_blob": "54cbd21ceb54d109ef333fe1d0c763c8306f43d3"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Difficulty-Retarget-Arithmetic",
+      "revision": "ff8eb84d0fd20b530e46a3ba3daa6b3e355231de",
+      "headers": [
+        {
+          "upstream": "include/consensus/pow/retarget_arithmetic.h",
+          "native": "asveru-core/src/consensus/pow/retarget_arithmetic.h",
+          "git_blob": "1077756cd7d516b44ea9192cacf92e5523583358"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-PoW-Target-Chainwork",
+      "revision": "c3b95fd4b83ca7753548ba9e4d702ae5d28c3cf2",
+      "headers": [
+        {
+          "upstream": "include/consensus/pow/target_work.h",
+          "native": "asveru-core/src/consensus/pow/target_work.h",
+          "git_blob": "960f2511ca7f5b3e4805fb49b0223724cea946e4"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Blockchain-Ancestry",
+      "revision": "29d6f59c9948460068421066cd9802359dd5e3d3",
+      "headers": [
+        {
+          "upstream": "include/chain/ancestry.h",
+          "native": "asveru-core/src/chain/ancestry.h",
+          "git_blob": "85c9b12e36a7886706a8fe39c8863a0916c355d8"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Atomic-Amount-Arithmetic",
+      "revision": "9383bc0d15608cb4a787a8034db15928ae5be907",
+      "headers": [
+        {
+          "upstream": "include/consensus/amount_arithmetic.h",
+          "native": "asveru-core/src/consensus/amount_arithmetic.h",
+          "git_blob": "47d69794d893248f013630e37ae4d9eb901b347a"
+        },
+        {
+          "upstream": "include/consensus/amount_decimal.h",
+          "native": "asveru-core/src/consensus/amount_decimal.h",
+          "git_blob": "42840e3fc126488dab4711652958527d27273ca1"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Fee-Ratio-Arithmetic",
+      "revision": "92035486797f1a3a95850db610d45663dc877ee2",
+      "headers": [
+        {
+          "upstream": "include/util/fee_ratio_arithmetic.h",
+          "native": "asveru-core/src/util/fee_ratio_arithmetic.h",
+          "git_blob": "58b5862c8197a44db1cfc1ea0ed16d2833b8ed54"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Transaction-Structure",
+      "revision": "ffe41e3f192659cba361d9f80c8d5b73f87d85f8",
+      "headers": [
+        {
+          "upstream": "include/consensus/tx_structure.h",
+          "native": "asveru-core/src/consensus/tx_structure.h",
+          "git_blob": "7c2b6e3e58e0fa5368e4fbf8457e09ad9e9a2e72"
+        },
+        {
+          "upstream": "include/consensus/tx_locks.h",
+          "native": "asveru-core/src/consensus/tx_locks.h",
+          "git_blob": "5e43338bc849b5a3d30223f58d13a9752d523999"
+        },
+        {
+          "upstream": "include/consensus/tx_value.h",
+          "native": "asveru-core/src/consensus/tx_value.h",
+          "git_blob": "ea8c1fb493f76bc06b7fb0a904a89bb4e1535f7d"
+        }
+      ]
+    },
+    {
+      "repository": "Xnuva-Blockchain-Project/Xnuva-Merkle-Commitment",
+      "revision": "1ca06017b4e6773e5cd6be22668e4781c8d82c14",
+      "headers": [
+        {
+          "upstream": "include/consensus/merkle_reduction.h",
+          "native": "asveru-core/src/consensus/merkle_reduction.h",
+          "git_blob": "982305540ccfa5b6ae0f1af5820a583870ad42c8"
+        },
+        {
+          "upstream": "include/consensus/merkle_path.h",
+          "native": "asveru-core/src/consensus/merkle_path.h",
+          "git_blob": "b128f06361fedda6dfc6df031c4280fb3b1b25ea"
+        }
+      ]
+    }
+  ]
+}

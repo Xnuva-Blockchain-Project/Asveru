@@ -120,7 +120,7 @@ bool CoinStatsIndex::CustomAppend(const interfaces::BlockInfo& block)
             for (const auto& out : tx->vout) outputs += static_cast<uint64_t>(out.nValue);
         for (const auto& undo : block.undo_data->vtxundo)
             for (const auto& coin : undo.vprevout) inputs += static_cast<uint64_t>(coin.out.nValue);
-        const auto issued = outputs > inputs ? outputs - inputs : arith_uint256{0};
+        const arith_uint256 issued = outputs > inputs ? arith_uint256{outputs - inputs} : arith_uint256{0};
         if (issued > arith_uint256{static_cast<uint64_t>(std::numeric_limits<CAmount>::max())}) return false;
         const CAmount actual = static_cast<CAmount>(issued.GetLow64());
         if (consensus.asveru_issuance_cap_height >= 0 && block.height >= consensus.asveru_issuance_cap_height)

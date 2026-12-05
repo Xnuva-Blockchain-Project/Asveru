@@ -37,7 +37,7 @@ uint64_t GetBogoSize(const CScript& script_pub_key)
 {
     return 32 /* txid */ +
            4 /* vout index */ +
-           4 /* height + coinbase */ +
+           8 /* height + coinbase + coinstake provenance */ +
            8 /* amount */ +
            2 /* scriptPubKey len */ +
            script_pub_key.size() /* scriptPubKey */;

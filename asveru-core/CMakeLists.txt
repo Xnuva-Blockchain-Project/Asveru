@@ -26,7 +26,7 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 #=============================
 # Project / Package metadata
 #=============================
-set(XNUVA_IDENTITY_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/localisation/identity/aurzola.json")
+set(XNUVA_IDENTITY_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/localisation/identity/asveru.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XNUVA_IDENTITY_MANIFEST}")
 include(cmake/XnuvaIdentity.cmake)
 xnuva_read_identity("${XNUVA_IDENTITY_MANIFEST}")

@@ -25,6 +25,33 @@ PINS = {
 def revision(path):
     return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
 
+def verify_commonality_imports():
+    # Byte-for-byte comparison to independently inspected pinned GitHub blobs.
+    # No repeat of the upstream module contract tests.
+    manifest = json.loads((ROOT / "programme/qualification/asveru/ProfundusModuleImports.json").read_text())
+    if manifest["schema_version"] != 1 or len(manifest["modules"]) != 9:
+        raise SystemExit("Incomplete Profundus import manifest")
+    verified = {}
+    paths = set()
+    for module in manifest["modules"]:
+        name = module["repository"]
+        pin = module["revision"]
+        if name in verified or not re.fullmatch(r"[0-9a-f]{40}", pin):
+            raise SystemExit("Invalid or duplicate module pin: " + name)
+        for header in module["headers"]:
+            path = header["native"]
+            if path in paths or path != "asveru-core/src/" + header["upstream"].removeprefix("include/"):
+                raise SystemExit("Invalid or duplicate imported header: " + path)
+            paths.add(path)
+            actual = subprocess.check_output(["git", "hash-object", str(ROOT / path)], text=True).strip()
+            if actual != header["git_blob"]:
+                raise SystemExit("Shared module import drift: " + path)
+        verified[name] = {"revision": pin, "headers": len(module["headers"])}
+    if len(paths) != 13:
+        raise SystemExit("Incomplete shared header inventory")
+    return verified
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
@@ -61,7 +88,12 @@ def main():
     if localisation != "e78d15a0db30585363ff8e4363e07c20d72c1c45":
         raise SystemExit("Localisation dependency mismatch")
     verified["LOCALISATION"] = localisation
+    imports = verify_commonality_imports()
+    identity = json.loads((ROOT / "asveru-core/localisation/identity/asveru.json").read_text())
+    if identity["project_id"] != "asveru" or identity["ticker"] != "ASVR":
+        raise SystemExit("Incorrect Asveru build identity")
     print(json.dumps({"features": expected, "verified_pins": verified,
+                      "verified_imports": imports, "identity": identity["ticker"],
                       "result": "PASS", "scope": "native checkpoint configuration only"}, indent=2))
 
 if __name__ == "__main__":

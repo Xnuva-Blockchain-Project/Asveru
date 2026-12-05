@@ -1,0 +1,21 @@
+{
+    "schema_version": 1,
+    "project_id": "asveru",
+    "project_name": "Asveru",
+    "application_name": "Asveru Core",
+    "organisation": "XNUVA Blockchain Project",
+    "ticker": "ASVR",
+    "base_unit_singular": "Prince",
+    "base_unit_plural": "Princes",
+    "executables": {
+        "launcher": "asveru",
+        "daemon": "asverud",
+        "cli": "asveru-cli",
+        "gui": "asveru-qt",
+        "wallet": "asveru-wallet",
+        "transaction": "asveru-tx",
+        "utility": "asveru-util"
+    },
+    "payment_uri_label": "asveru:",
+    "fallback_language": "en"
+}
