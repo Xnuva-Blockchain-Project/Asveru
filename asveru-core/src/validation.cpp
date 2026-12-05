@@ -4461,6 +4461,118 @@ static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& stat
     return true;
 }
 
+// Reuse native undo and connection rather than maintaining a second UTXO
+// implementation. This only reconstructs previously script-validated indexes;
+// admission of NEW side-branch blocks is a separate operation.
+std::unique_ptr<CoinsViewOverlay> Chainstate::ReconstructAsveruParentView(
+    const CBlockIndex& parent, size_t max_steps, size_t max_cache_bytes,
+    BlockValidationState& state)
+{
+    AssertLockHeld(cs_main);
+    const auto unavailable = [&](const char* reason) {
+        state.Error(reason);
+        return std::unique_ptr<CoinsViewOverlay>{};
+    };
+    const auto* tip = m_chain.Tip();
+    if (!tip || !parent.phashBlock ||
+        m_blockman.LookupBlockIndex(parent.GetBlockHash()) != &parent ||
+        !parent.IsValid(BLOCK_VALID_SCRIPTS) ||
+        !(parent.nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) ||
+        !(parent.nStatus & BLOCK_ASVERU_PROOF_KNOWN) ||
+        CoinsTip().GetBestBlock() != tip->GetBlockHash()) {
+        return unavailable("Asveru: authenticated parent context unavailable");
+    }
+
+    const auto* fork = m_chain.FindFork(&parent);
+    if (!fork || !fork->IsValid(BLOCK_VALID_SCRIPTS) ||
+        !(fork->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN)) {
+        return unavailable("Asveru: authenticated fork context unavailable");
+    }
+    const size_t rollback = static_cast<size_t>(tip->nHeight - fork->nHeight);
+    const size_t replay = static_cast<size_t>(parent.nHeight - fork->nHeight);
+    if (rollback > max_steps || replay > max_steps - rollback) {
+        return unavailable("Asveru: parent reconstruction step budget exhausted");
+    }
+
+    auto view = std::make_unique<CoinsViewOverlay>(&CoinsTip());
+    for (const auto* p = tip; p != fork; p = p->pprev) {
+        if (!p->pprev || (p->nStatus & BLOCK_HAVE_MASK) != BLOCK_HAVE_MASK ||
+            view->GetBestBlock() != p->GetBlockHash()) {
+            return unavailable("Asveru: parent reconstruction undo unavailable");
+        }
+        CBlock block;
+        if (!m_blockman.ReadBlock(block, *p) ||
+            DisconnectBlock(block, p, *view) != DISCONNECT_OK) {
+            return unavailable("Asveru: parent reconstruction undo failed");
+        }
+        if (view->DynamicMemoryUsage() > max_cache_bytes) {
+            return unavailable("Asveru: parent reconstruction cache budget exhausted");
+        }
+    }
+
+    std::vector<const CBlockIndex*> path;
+    path.reserve(replay);
+    for (const auto* p = &parent; p != fork; p = p->pprev) path.push_back(p);
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        const auto& index = **it;
+        if (!index.IsValid(BLOCK_VALID_SCRIPTS) ||
+            !(index.nStatus & BLOCK_HAVE_DATA) ||
+            !(index.nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) ||
+            !(index.nStatus & BLOCK_ASVERU_PROOF_KNOWN) ||
+            view->GetBestBlock() != index.pprev->GetBlockHash()) {
+            return unavailable("Asveru: authenticated side-branch replay data unavailable");
+        }
+        CBlock block;
+        if (!m_blockman.ReadBlock(block, index) ||
+            block.GetHash() != index.GetBlockHash() ||
+            block.IsProofOfStake() != bool(index.nStatus & BLOCK_ASVERU_PROOF_STAKE)) {
+            return unavailable("Asveru: side-branch replay identity mismatch");
+        }
+        const auto& consensus = m_chainman.GetConsensus();
+        BlockValidationState replay_state;
+        if (!CheckBlock(block, replay_state, consensus, true, true) ||
+            !ContextualCheckBlock(block, replay_state, m_chainman, index.pprev)) {
+            return unavailable("Asveru: stored side-branch replay validation failed");
+        }
+        if (block.IsProofOfWork()) {
+            const auto hash = xnuva::consensus_pow::CalculateContextualPoWHash(
+                block, index.pprev, consensus);
+            if (!hash || !CheckProofOfWork(*hash, block.nBits, consensus)) {
+                return unavailable("Asveru: stored side-branch proof of work invalid");
+            }
+        }
+        const auto modifier = asveru::consensus::next_stake_modifier(
+            block, index.pprev, index.pprev->asveru_stake_modifier);
+        if (!modifier || *modifier != index.asveru_stake_modifier) {
+            return unavailable("Asveru: stored side-branch modifier mismatch");
+        }
+
+        // A temporary index avoids changing persisted index metadata and
+        // prevents assumevalid's pointer identity check from skipping scripts.
+        CBlockIndex scratch{block};
+        const uint256 hash = block.GetHash();
+        scratch.phashBlock = &hash;
+        scratch.pprev = index.pprev;
+        scratch.nHeight = index.nHeight;
+        scratch.nChainWork = index.nChainWork;
+        scratch.BuildSkip();
+        if (!ConnectBlock(block, replay_state, &scratch, *view, /*fJustCheck=*/true)) {
+            return unavailable("Asveru: stored side-branch connection failed");
+        }
+        // ConnectBlock(fJustCheck) updates coins but deliberately does not
+        // update the best-block marker, write undo, or publish index changes.
+        view->SetBestBlock(hash);
+        if (view->DynamicMemoryUsage() > max_cache_bytes) {
+            return unavailable("Asveru: parent reconstruction cache budget exhausted");
+        }
+    }
+    if (view->GetBestBlock() != parent.GetBlockHash() ||
+        view->DynamicMemoryUsage() > max_cache_bytes) {
+        return unavailable("Asveru: reconstructed parent view mismatch or budget exhausted");
+    }
+    return view;
+}
+
 bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValidationState& state, CBlockIndex** ppindex, bool min_pow_checked, std::optional<bool> validated_full_block_stake)
 {
     AssertLockHeld(cs_main);

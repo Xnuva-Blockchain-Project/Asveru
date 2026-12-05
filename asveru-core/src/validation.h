@@ -786,6 +786,14 @@ public:
                       CCoinsViewCache& view, bool fJustCheck = false,
                       const RegtestDryRunCheck* lab_check=nullptr) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
 
+    // Reconstruct an already authenticated candidate parent's UTXO state
+    // in a disposable overlay. Caller holds cs_main for its entire lifetime.
+    // Limits are local reconstruction budgets, not consensus rules. Never flush
+    // the returned overlay into the active coins view.
+    std::unique_ptr<CoinsViewOverlay> ReconstructAsveruParentView(
+        const CBlockIndex& parent, size_t max_steps, size_t max_cache_bytes,
+        BlockValidationState& state) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
+
     // Apply the effects of a block disconnection on the UTXO set.
     bool DisconnectTip(BlockValidationState& state, DisconnectedBlockTransactions* disconnectpool) EXCLUSIVE_LOCKS_REQUIRED(cs_main, m_mempool->cs);
 
