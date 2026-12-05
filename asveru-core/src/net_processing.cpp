@@ -410,6 +410,10 @@ struct Peer {
     /** Time of the last getheaders message to this peer */
     NodeClock::time_point m_last_getheaders_timestamp GUARDED_BY(NetEventsInterface::g_msgproc_mutex){};
 
+    // One provisional full-block request per peer. Never a global index entry.
+    std::optional<uint256> m_asveru_candidate GUARDED_BY(NetEventsInterface::g_msgproc_mutex);
+    NodeClock::time_point m_asveru_candidate_time GUARDED_BY(NetEventsInterface::g_msgproc_mutex){};
+
     /** Protects m_headers_sync **/
     Mutex m_headers_sync_mutex;
     /** Headers-sync state for this peer (eg for initial sync, or syncing large
@@ -3276,6 +3280,36 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
         return;
     }
 
+    // Hybrid headers cannot prove stake eligibility. For an unknown
+    // direct extension of our fully connected tip, request only the first
+    // complete block; leave all claimed work outside the global index.
+    if (CheckHeadersAreContinuous(headers) && CanServeBlocks(peer)) {
+        std::optional<uint256> candidate;
+        {
+            LOCK(cs_main);
+            const auto* tip = m_chainman.ActiveTip();
+            if (tip && (tip->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) &&
+                headers.front().hashPrevBlock == tip->GetBlockHash() &&
+                !m_chainman.m_blockman.LookupBlockIndex(headers.front().GetHash())) {
+                candidate = headers.front().GetHash();
+            }
+        }
+        if (candidate) {
+            const auto now = NodeClock::now();
+            // Bound memory and request rate even if the peer withholds data.
+            // Expired requests are replaceable; no unverified chainwork added.
+            if ((!peer.m_asveru_candidate || now - peer.m_asveru_candidate_time > std::chrono::seconds{30}) &&
+                now - peer.m_asveru_candidate_time >= std::chrono::seconds{1}) {
+                peer.m_asveru_candidate = candidate;
+                peer.m_asveru_candidate_time = now;
+                peer.m_last_getheaders_timestamp = {};
+                std::vector<CInv> request{CInv(MSG_BLOCK | GetFetchFlags(peer), *candidate)};
+                MakeAndPushMessage(pfrom, NetMsgType::GETDATA, request);
+            }
+            return;
+        }
+    }
+
     // Before we do any processing, make sure these pass basic sanity checks.
     // We'll rely on headers having valid proof-of-work further down, as an
     // anti-DoS criteria (note: this check is required before passing any
@@ -5176,12 +5210,22 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
 
         bool forceProcessing = false;
         const uint256 hash(pblock->GetHash());
+        const bool hybrid_requested = peer.m_asveru_candidate &&
+            *peer.m_asveru_candidate == hash &&
+            NodeClock::now() - peer.m_asveru_candidate_time <= std::chrono::seconds{30};
+        if (peer.m_asveru_candidate && *peer.m_asveru_candidate == hash)
+            peer.m_asveru_candidate.reset();
         bool min_pow_checked = false;
         {
             LOCK(cs_main);
             // Always process the block if we requested it, since we may
             // need it even when it's not a candidate for a new best tip.
-            forceProcessing = IsBlockRequested(hash);
+            const bool direct_candidate = hybrid_requested && prev_block &&
+                prev_block == m_chainman.ActiveTip();
+            forceProcessing = IsBlockRequested(hash) || direct_candidate;
+            // This permits full-block prevalidation in AcceptBlock, not
+            // header admission. The candidate must pass the actual parent view.
+            min_pow_checked = direct_candidate;
             RemoveBlockRequest(hash, pfrom.GetId());
             // mapBlockSource is only used for punishing peers and setting
             // which peers send us compact blocks, so the race between here and
@@ -5194,6 +5238,13 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             }
         }
         ProcessBlock(pfrom, pblock, forceProcessing, min_pow_checked);
+        if (hybrid_requested) {
+            LOCK(cs_main);
+            const auto* tip = m_chainman.ActiveTip();
+            if (tip && tip->GetBlockHash() == hash) {
+                MaybeSendGetHeaders(pfrom, GetLocator(tip), peer);
+            }
+        }
         return;
     }
 

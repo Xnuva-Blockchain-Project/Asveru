@@ -4309,7 +4309,7 @@ arith_uint256 CalculateClaimedHeadersWork(std::span<const CBlockHeader> headers)
  *  v0.12 and v0.15 (when no additional protection was in place) whereby an attacker could unboundedly
  *  grow our in-memory block index. See https://bitcoincore.org/en/2024/07/03/disclose-header-spam.
  */
-static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidationState& state, BlockManager& blockman, const ChainstateManager& chainman, const CBlockIndex* pindexPrev, bool check_pow = true) EXCLUSIVE_LOCKS_REQUIRED(::cs_main)
+static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidationState& state, BlockManager& blockman, const ChainstateManager& chainman, const CBlockIndex* pindexPrev, bool check_pow = true, std::optional<bool> full_block_stake = std::nullopt) EXCLUSIVE_LOCKS_REQUIRED(::cs_main)
 {
     AssertLockHeld(::cs_main);
     assert(pindexPrev != nullptr);
@@ -4317,15 +4317,27 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
 
     // Check proof of work
     const Consensus::Params& consensusParams = chainman.GetConsensus();
-    if (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams))
+    if (full_block_stake.has_value()) {
+        const auto kind = *full_block_stake ? asveru::consensus::ProofKind::stake
+                                            : asveru::consensus::ProofKind::work;
+        const auto expected = asveru::consensus::next_hybrid_target(
+            pindexPrev, kind, asveru::consensus::native_policy(consensusParams),
+            asveru::consensus::indexed_proof);
+        if (!expected) return state.Error("Asveru: missing full-block difficulty context");
+        if (block.nBits != *expected)
+            return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits");
+    } else if (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams)) {
+        // Existing PoW-only header path remains conservative until the
+        // bounded hybrid fork/presync replacement is qualified.
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
+    }
 
     // TaoX experimental contextual PoW verification.
     // Retain the existing context-free Scrypt anti-DoS check.
     // The selector remains Scrypt-only; RandomX is disabled.
     // Mining templates have not yet solved proof of work.
     // Real block/header acceptance always uses check_pow=true.
-    if (check_pow) {
+    if (check_pow && !full_block_stake.value_or(false)) {
         const auto contextual_pow_hash =
             xnuva::consensus_pow::CalculateContextualPoWHash(
                 block, pindexPrev, consensusParams);
@@ -4442,7 +4454,7 @@ static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& stat
     return true;
 }
 
-bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValidationState& state, CBlockIndex** ppindex, bool min_pow_checked)
+bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValidationState& state, CBlockIndex** ppindex, bool min_pow_checked, std::optional<bool> validated_full_block_stake)
 {
     AssertLockHeld(cs_main);
 
@@ -4463,7 +4475,7 @@ bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValida
             return true;
         }
 
-        if (!CheckBlockHeader(block, state, GetConsensus())) {
+        if (!CheckBlockHeader(block, state, GetConsensus(), !validated_full_block_stake.value_or(false))) {
             LogDebug(BCLog::VALIDATION, "%s: Consensus::CheckBlockHeader: %s, %s\n", __func__, hash.ToString(), state.ToString());
             return false;
         }
@@ -4480,7 +4492,7 @@ bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValida
             LogDebug(BCLog::VALIDATION, "header %s has prev block invalid: %s\n", hash.ToString(), block.hashPrevBlock.ToString());
             return state.Invalid(BlockValidationResult::BLOCK_INVALID_PREV, "bad-prevblk");
         }
-        if (!ContextualCheckBlockHeader(block, state, m_blockman, *this, pindexPrev)) {
+        if (!ContextualCheckBlockHeader(block, state, m_blockman, *this, pindexPrev, true, validated_full_block_stake)) {
             LogDebug(BCLog::VALIDATION, "%s: Consensus::ContextualCheckBlockHeader: %s, %s\n", __func__, hash.ToString(), state.ToString());
             return false;
         }
@@ -4564,7 +4576,23 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
     CBlockIndex *pindexDummy = nullptr;
     CBlockIndex *&pindex = ppindex ? *ppindex : pindexDummy;
 
-    bool accepted_header{AcceptBlockHeader(block, state, &pindex, min_pow_checked)};
+    // A full block extending the active tip can be validated against its
+    // actual parent UTXO view before its header can gain persistent work.
+    // Never accept a peer's asserted proof type as evidence.
+    std::optional<bool> validated_full_block_stake;
+    const auto* known = m_blockman.LookupBlockIndex(block.GetHash());
+    const bool already_stored = known && (known->nStatus & BLOCK_HAVE_DATA);
+    if (!already_stored && ActiveTip() &&
+        block.hashPrevBlock == ActiveTip()->GetBlockHash() && min_pow_checked) {
+        state = TestBlockValidity(ActiveChainstate(), block, true, true);
+        if (!state.IsValid()) return false;
+        validated_full_block_stake = block.IsProofOfStake();
+    } else if (!already_stored && block.IsProofOfStake()) {
+        // Side-branch stakes require a reconstructed parent view. Do not
+        // mark a potentially valid fork invalid or allocate trusted work.
+        return state.Error("Asveru: stake candidate requires authenticated parent view");
+    }
+    bool accepted_header{AcceptBlockHeader(block, state, &pindex, min_pow_checked, validated_full_block_stake)};
     CheckBlockIndex();
 
     if (!accepted_header)
@@ -4617,7 +4645,7 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
 
     // Header is valid/has work, merkle tree and segwit merkle tree are good...RELAY NOW
     // (but if it does not build on our best tip, let the SendMessages loop relay it)
-    if (!IsInitialBlockDownload() && ActiveTip() == pindex->pprev && m_options.signals) {
+    if (block.IsProofOfWork() && !IsInitialBlockDownload() && ActiveTip() == pindex->pprev && m_options.signals) {
         m_options.signals->NewPoWValidBlock(pindex, pblock);
     }
 
@@ -4761,7 +4789,7 @@ BlockValidationState TestBlockValidity(
      * - do run ContextualCheckBlock()
      */
 
-    if (!ContextualCheckBlockHeader(block, state, chainstate.m_blockman, chainstate.m_chainman, tip, check_pow)) {
+    if (!ContextualCheckBlockHeader(block, state, chainstate.m_blockman, chainstate.m_chainman, tip, check_pow, block.IsProofOfStake())) {
         if (state.IsValid()) NONFATAL_UNREACHABLE();
         return state;
     }
