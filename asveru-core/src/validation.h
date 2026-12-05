@@ -784,7 +784,8 @@ public:
         EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
     bool ConnectBlock(const CBlock& block, BlockValidationState& state, CBlockIndex* pindex,
                       CCoinsViewCache& view, bool fJustCheck = false,
-                      const RegtestDryRunCheck* lab_check=nullptr) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
+                      const RegtestDryRunCheck* lab_check=nullptr,
+                      CAmount* checked_issuance=nullptr) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
 
     // Reconstruct an already authenticated candidate parent's UTXO state
     // in a disposable overlay. Caller holds cs_main for its entire lifetime.
@@ -798,7 +799,8 @@ public:
     // without changing the active chain or publishing index metadata.
     std::optional<uint256> CheckAsveruCandidateAgainstParent(
         const CBlock& block, CBlockIndex& parent, size_t max_steps,
-        size_t max_cache_bytes, BlockValidationState& state)
+        size_t max_cache_bytes, BlockValidationState& state,
+        CAmount* checked_issuance=nullptr)
         EXCLUSIVE_LOCKS_REQUIRED(cs_main);
 
     // Apply the effects of a block disconnection on the UTXO set.

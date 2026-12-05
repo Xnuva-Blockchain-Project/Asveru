@@ -19,6 +19,8 @@
 #include <consensus/asveru_block_signature.h>
 #include <consensus/asveru_hybrid_target.h>
 #include <consensus/asveru_stake_validation.h>
+// Consume the already-qualified ASV-P05A reward engine from the programme root.
+#include "../../src/asveru/issuance.hpp"
 #include <consensus/consensus.h>
 #include <consensus/merkle.h>
 #include <consensus/tx_check.h>
@@ -817,6 +819,8 @@ bool MemPoolAccept::PreChecks(ATMPArgs& args, Workspace& ws)
     // Coinbase is only valid in a block, not as a loose transaction
     if (tx.IsCoinBase())
         return state.Invalid(TxValidationResult::TX_CONSENSUS, "coinbase");
+    if (tx.IsCoinStake())
+        return state.Invalid(TxValidationResult::TX_CONSENSUS, "coinstake");
 
     // Rather not work on nonstandard transactions (unless -testnet/-regtest)
     std::string reason;
@@ -2293,7 +2297,7 @@ script_verify_flags GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
  *  Validity checks that depend on the UTXO set are also done; ConnectBlock()
  *  can fail if those validity checks fail (among other reasons). */
 bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, CBlockIndex* pindex,
-                               CCoinsViewCache& view, bool fJustCheck, const RegtestDryRunCheck* lab_check)
+                               CCoinsViewCache& view, bool fJustCheck, const RegtestDryRunCheck* lab_check, CAmount* checked_issuance)
 {
     AssertLockHeld(cs_main);
     assert(pindex);
@@ -2342,6 +2346,8 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
     if (block_hash == params.GetConsensus().hashGenesisBlock) {
         if (!fJustCheck) {
             pindex->asveru_stake_modifier.SetNull();
+            pindex->asveru_issued = 0;
+            pindex->nStatus |= BLOCK_ASVERU_ISSUANCE_KNOWN;
             pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN | BLOCK_ASVERU_PROOF_KNOWN;
             pindex->nStatus &= ~BLOCK_ASVERU_PROOF_STAKE;
             m_blockman.m_dirty_blockindex.insert(pindex);
@@ -2356,6 +2362,8 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
     const auto* parent = pindex->pprev;
     if (!parent || !(parent->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN))
         return state.Error("Asveru: missing contextual parent stake modifier; replay required");
+    if (!(parent->nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN))
+        return state.Error("Asveru: missing parent issuance accounting; full replay required");
     const auto proof = block.IsProofOfStake() ? asveru::consensus::ProofKind::stake
                                              : asveru::consensus::ProofKind::work;
     if (block.IsProofOfWork() && pindex->nHeight > hybrid_params.asveru_last_pow_height)
@@ -2590,6 +2598,8 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
 
     std::vector<int> prevheights;
     CAmount nFees = 0;
+    CAmount stake_principal = 0;
+    CAmount stake_outputs = 0;
     int nInputs = 0;
     int64_t nSigOpsCost = 0;
     blockundo.vtxundo.reserve(block.vtx.size() - 1);
@@ -2604,19 +2614,24 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
         {
             CAmount txfee = 0;
             TxValidationState tx_state;
-            if (!Consensus::CheckTxInputs(tx, tx_state, view, pindex->nHeight, txfee)) {
+            const bool is_stake = block.IsProofOfStake() && i == 1;
+            if (!Consensus::CheckTxInputs(tx, tx_state, view, pindex->nHeight, txfee,
+                                          is_stake ? &stake_principal : nullptr)) {
                 // Any transaction validation failure in ConnectBlock is a block consensus failure
                 state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
                               tx_state.GetRejectReason(),
                               tx_state.GetDebugMessage() + " in transaction " + tx.GetHash().ToString());
                 break;
             }
-            nFees += txfee;
-            if (!MoneyRange(nFees)) {
+            if (is_stake) stake_outputs = tx.GetValueOut();
+            const auto total_fees = xnuva::amount::CheckedAdd(nFees, txfee, MAX_MONEY);
+            if (!total_fees) {
                 state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-txns-accumulated-fee-outofrange",
                               "accumulated fee in the block out of range");
                 break;
             }
+
+            nFees = *total_fees;
 
             // Check that transaction is BIP68 final
             // BIP68 lock checks (as opposed to nLockTime checks) must
@@ -2691,51 +2706,37 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<SecondsDouble>(m_chainman.time_connect),
              Ticks<MillisecondsDouble>(m_chainman.time_connect) / m_chainman.num_blocks_total);
 
-    const bool recovery_activation =
-        aurzola::recovery::IsActivation(
-            pindex->nHeight, params.GetConsensus());
-
-    if (recovery_activation && state.IsValid()) {
-        const auto& outputs = block.vtx[0]->vout;
-
-        if (outputs.size() <
-            1 + era_recovery::OUTPUT_COUNT) {
-
-            state.Invalid(
-                BlockValidationResult::BLOCK_CONSENSUS,
-                "bad-era-recovery-count");
-
+    // Historical Hopium enforced 5 ASVR per PoS block after its V3 gate.
+    // Before V3, replay accounts for actual positive issuance without
+    // retroactively imposing the V3 reward limit.
+    std::optional<CAmount> next_issued;
+    if (state.IsValid()) {
+        using namespace asveru::experimental;
+        const bool stake = block.IsProofOfStake();
+        const bool cap_active = hybrid_params.asveru_issuance_cap_height >= 0 &&
+            pindex->nHeight >= hybrid_params.asveru_issuance_cap_height;
+        std::optional<CAmount> claimed;
+        if (stake && !protocol_v3 && !cap_active) {
+            const CAmount gross = std::max<CAmount>(0, stake_outputs - stake_principal);
+            claimed = std::max<CAmount>(0, gross - nFees);
         } else {
-            for (std::size_t i = 0;
-                 i < era_recovery::OUTPUT_COUNT; ++i) {
-
-                const auto expected =
-                    aurzola::recovery::ExpectedOutput(i);
-
-                const auto& actual = outputs[i + 1];
-
-                if (actual.nValue != expected.nValue ||
-                    actual.scriptPubKey != expected.scriptPubKey) {
-
-                    state.Invalid(
-                        BlockValidationResult::BLOCK_CONSENSUS,
-                        "bad-era-recovery-output");
-                    break;
-                }
-            }
+            const CAmount scheduled = stake ? 5 * COIN : GetBlockSubsidy(pindex->nHeight, hybrid_params);
+            // Reuse P05's checked fee-first accounting. Before forward
+            // activation preserve the historical per-block reward rule;
+            // cumulative actual issuance is still tracked from genesis.
+            const auto result = check_reward({stake ? RewardKind::stake : RewardKind::work,
+                cap_active ? parent->asveru_issued : 0, scheduled, nFees,
+                block.vtx[0]->GetValueOut(), stake_principal, stake_outputs});
+            if (result) claimed = result->newly_issued;
         }
-    }
-
-    CAmount blockReward =
-        nFees + GetBlockSubsidy(
-            pindex->nHeight, params.GetConsensus());
-
-    if (recovery_activation) {
-        blockReward += era_recovery::TOTAL_VALUE;
-    }
-    if (block.vtx[0]->GetValueOut() > blockReward && state.IsValid()) {
-        state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount",
-                      strprintf("coinbase pays too much (actual=%d vs limit=%d)", block.vtx[0]->GetValueOut(), blockReward));
+        if (!claimed) {
+            state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
+                          stake ? "bad-cs-amount" : "bad-cb-amount");
+        } else {
+            next_issued = xnuva::amount::CheckedAdd(parent->asveru_issued,
+                *claimed, amount_limit);
+            if (!next_issued) state.Error("Asveru: cumulative issuance arithmetic overflow");
+        }
     }
     if (control) {
         auto parallel_result = control->Complete();
@@ -2755,6 +2756,8 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<SecondsDouble>(m_chainman.time_verify),
              Ticks<MillisecondsDouble>(m_chainman.time_verify) / m_chainman.num_blocks_total);
 
+    Assert(next_issued.has_value());
+    if (checked_issuance) *checked_issuance = *next_issued;
     if (fJustCheck) {
         return true;
     }
@@ -2777,7 +2780,8 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
 
     // Persist only after successful contextual connection and undo write.
     pindex->asveru_stake_modifier = *next_modifier;
-    pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN;
+    pindex->asveru_issued = *next_issued;
+    pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN | BLOCK_ASVERU_ISSUANCE_KNOWN;
     m_blockman.m_dirty_blockindex.insert(pindex);
 
     // add this block to the view's block chain
@@ -4571,7 +4575,11 @@ std::unique_ptr<CoinsViewOverlay> Chainstate::ReconstructAsveruParentView(
         scratch.nHeight = index.nHeight;
         scratch.nChainWork = index.nChainWork;
         scratch.BuildSkip();
-        if (!ConnectBlock(block, replay_state, &scratch, *view, /*fJustCheck=*/true)) {
+        CAmount replay_issued{};
+        if (!ConnectBlock(block, replay_state, &scratch, *view, /*fJustCheck=*/true,
+                          nullptr, &replay_issued) ||
+            !(index.nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN) ||
+            index.asveru_issued != replay_issued) {
             return unavailable("Asveru: stored side-branch connection failed");
         }
         // ConnectBlock(fJustCheck) updates coins but deliberately does not
@@ -4590,7 +4598,7 @@ std::unique_ptr<CoinsViewOverlay> Chainstate::ReconstructAsveruParentView(
 
 std::optional<uint256> Chainstate::CheckAsveruCandidateAgainstParent(
     const CBlock& block, CBlockIndex& parent, size_t max_steps,
-    size_t max_cache_bytes, BlockValidationState& state)
+    size_t max_cache_bytes, BlockValidationState& state, CAmount* checked_issuance)
 {
     AssertLockHeld(cs_main);
     if (!parent.phashBlock || block.hashPrevBlock != parent.GetBlockHash()) {
@@ -4618,7 +4626,7 @@ std::optional<uint256> Chainstate::CheckAsveruCandidateAgainstParent(
     scratch.BuildSkip();
     // Native ConnectBlock checks the kernel, origin and scripts against the
     // candidate-parent view before applying spends. Never flush this overlay.
-    if (!ConnectBlock(block, state, &scratch, *view, /*fJustCheck=*/true)) return {};
+    if (!ConnectBlock(block, state, &scratch, *view, /*fJustCheck=*/true, nullptr, checked_issuance)) return {};
     if (view->DynamicMemoryUsage() > max_cache_bytes) {
         state.Error("Asveru: candidate validation cache budget exhausted");
         return {};
@@ -4756,6 +4764,7 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
     // Never accept a peer's asserted proof type as evidence.
     std::optional<bool> validated_full_block_stake;
     std::optional<uint256> validated_branch_modifier;
+    CAmount validated_branch_issued{};
     const auto* known = m_blockman.LookupBlockIndex(block.GetHash());
     const bool already_stored = known && (known->nStatus & BLOCK_HAVE_DATA);
     if (!already_stored && ActiveTip() &&
@@ -4774,7 +4783,7 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
             const size_t steps = 2 * static_cast<size_t>(GetConsensus().asveru_max_reorganization_depth);
             constexpr size_t cache_bytes = 64 * 1024 * 1024;
             validated_branch_modifier = ActiveChainstate().CheckAsveruCandidateAgainstParent(
-                block, *parent, steps, cache_bytes, state);
+                block, *parent, steps, cache_bytes, state, &validated_branch_issued);
             if (!validated_branch_modifier) {
                 if (state.IsValid()) state.Error("Asveru: competing candidate not authenticated");
                 return false;
@@ -4861,7 +4870,8 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
             // and has now been stored. Publish proof/validity/modifier together
             // under cs_main; normal activation will still write actual undo.
             pindex->asveru_stake_modifier = *validated_branch_modifier;
-            pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN;
+            pindex->asveru_issued = validated_branch_issued;
+            pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN | BLOCK_ASVERU_ISSUANCE_KNOWN;
             pindex->RaiseValidity(BLOCK_VALID_SCRIPTS);
             m_blockman.m_dirty_blockindex.insert(pindex);
         }

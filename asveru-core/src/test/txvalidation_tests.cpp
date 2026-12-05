@@ -3,6 +3,8 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <consensus/validation.h>
+#include <consensus/tx_verify.h>
+#include <coins.h>
 #include <key_io.h>
 #include <policy/packages.h>
 #include <policy/policy.h>
@@ -52,6 +54,40 @@ BOOST_FIXTURE_TEST_CASE(tx_mempool_reject_coinbase, TestChain100Setup)
     BOOST_CHECK(result.m_state.IsInvalid());
     BOOST_CHECK_EQUAL(result.m_state.GetRejectReason(), "coinbase");
     BOOST_CHECK(result.m_state.GetResult() == TxValidationResult::TX_CONSENSUS);
+}
+
+BOOST_AUTO_TEST_CASE(asveru_coinstake_input_accounting)
+{
+    CCoinsView base;
+    CCoinsViewCache view(&base);
+    CMutableTransaction source;
+    source.vin.resize(1);
+    source.vout.emplace_back(20 * COIN, CScript() << OP_TRUE);
+    const COutPoint prev{CTransaction{source}.GetHash(), 0};
+    view.AddCoin(prev, Coin{source.vout[0], 1, false}, false);
+
+    CMutableTransaction stake;
+    stake.vin.emplace_back(prev);
+    stake.vout.emplace_back(0, CScript{});
+    stake.vout.emplace_back(25 * COIN, CScript() << OP_TRUE);
+    const CTransaction tx{stake};
+    BOOST_REQUIRE(tx.IsCoinStake());
+    CAmount fee{-1}, principal{-1};
+    TxValidationState loose;
+    BOOST_CHECK(!Consensus::CheckTxInputs(tx, loose, view, 101, fee));
+    TxValidationState connected;
+    BOOST_REQUIRE(Consensus::CheckTxInputs(tx, connected, view, 101, fee, &principal));
+    BOOST_CHECK_EQUAL(fee, 0);
+    BOOST_CHECK_EQUAL(principal, 20 * COIN);
+    BOOST_CHECK(view.HaveCoin(prev));
+
+    stake.vout.erase(stake.vout.begin());
+    const CTransaction ordinary{stake};
+    BOOST_REQUIRE(!ordinary.IsCoinStake());
+    TxValidationState overspend;
+    BOOST_CHECK(!Consensus::CheckTxInputs(ordinary, overspend, view, 101, fee));
+    TxValidationState wrong_context;
+    BOOST_CHECK(!Consensus::CheckTxInputs(ordinary, wrong_context, view, 101, fee, &principal));
 }
 
 // Generate a number of random, nonexistent outpoints.

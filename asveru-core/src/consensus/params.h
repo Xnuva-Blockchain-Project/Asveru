@@ -97,6 +97,9 @@ struct Params {
     int64_t asveru_protocol_v3_time{1739371453};
     int64_t asveru_protocol_v3_1_time{4102437600};
     int asveru_stake_maturity{100};
+    // Forward-only cap: main/test activation must be anchored after verified
+    // historical replay. Regtest qualifies the actual native cap path.
+    int asveru_issuance_cap_height{-1};
     int asveru_max_reorganization_depth{500};
     // Historical Hopium compares active height to the incoming block height,
     // not its parent height or the fork point. Keep the exact boundary.

@@ -149,6 +149,7 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
                 pindexNew->nNonce         = diskindex.nNonce;
                 pindexNew->nStatus        = diskindex.nStatus;
                 pindexNew->asveru_stake_modifier = diskindex.asveru_stake_modifier;
+                pindexNew->asveru_issued = diskindex.asveru_issued;
                 pindexNew->nTx            = diskindex.nTx;
 
                 // PoW is checked after all index entries are
@@ -496,6 +497,15 @@ bool BlockManager::LoadBlockIndex(const std::optional<uint256>& snapshot_blockha
         const bool known = (pindex->nStatus & BLOCK_ASVERU_PROOF_KNOWN) != 0;
         const bool stake = (pindex->nStatus & BLOCK_ASVERU_PROOF_STAKE) != 0;
         const bool modifier_known = (pindex->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) != 0;
+        const bool issuance_known = (pindex->nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN) != 0;
+        if (modifier_known != issuance_known ||
+            (issuance_known && (pindex->asveru_issued < 0 ||
+                (!parent ? pindex->asveru_issued != 0 :
+                    !(parent->nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN) ||
+                    pindex->asveru_issued < parent->asveru_issued)))) {
+            LogError("Asveru startup: missing or inconsistent issuance metadata at height %d; full replay required", pindex->nHeight);
+            return false;
+        }
         if ((stake || modifier_known) && !known) {
             LogError("Asveru startup: inconsistent proof metadata at height %d", pindex->nHeight);
             return false;

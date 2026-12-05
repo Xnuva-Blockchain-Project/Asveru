@@ -6,6 +6,7 @@
 #include <node/miner.h>
 #include <aurzola/recovery.h>
 #include <asveru/mining_identity.h>
+#include <xnuva/pos.hpp>
 #include <consensus/asveru_hybrid_target.h>
 
 #include <chain.h>
@@ -216,7 +217,16 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     coinbaseTx.vout.resize(1);
     coinbaseTx.vout[0].scriptPubKey = m_options.coinbase_output_script;
     // Block subsidy + fees
-    const CAmount block_reward{nFees + GetBlockSubsidy(nHeight, chainparams.GetConsensus())};
+    CAmount subsidy = GetBlockSubsidy(nHeight, chainparams.GetConsensus());
+    const int cap_height = chainparams.GetConsensus().asveru_issuance_cap_height;
+    if (cap_height >= 0 && nHeight >= cap_height) {
+        if (!(pindexPrev->nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN))
+            throw std::runtime_error("Asveru: parent issuance accounting unavailable");
+        const auto budget = xnuva::pos::asveru_cap(pindexPrev->asveru_issued, subsidy);
+        if (!budget) throw std::runtime_error("Asveru: invalid parent issuance budget");
+        subsidy = *budget;
+    }
+    const CAmount block_reward{nFees + subsidy};
     coinbaseTx.vout[0].nValue = block_reward;
     coinbase_tx.block_reward_remaining = block_reward;
 

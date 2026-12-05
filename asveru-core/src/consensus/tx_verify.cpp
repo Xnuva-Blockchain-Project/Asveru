@@ -102,8 +102,11 @@ int64_t GetTransactionSigOpCost(const CTransaction& tx, const CCoinsViewCache& i
     return nSigOps;
 }
 
-bool Consensus::CheckTxInputs(const CTransaction& tx, TxValidationState& state, const CCoinsViewCache& inputs, int nSpendHeight, CAmount& txfee)
+bool Consensus::CheckTxInputs(const CTransaction& tx, TxValidationState& state, const CCoinsViewCache& inputs, int nSpendHeight, CAmount& txfee, CAmount* stake_principal)
 {
+    if (tx.IsCoinStake() != (stake_principal != nullptr)) {
+        return state.Invalid(TxValidationResult::TX_CONSENSUS, "bad-coinstake-context");
+    }
     // are the actual inputs available?
     if (!inputs.HaveInputs(tx)) {
         return state.Invalid(TxValidationResult::TX_MISSING_INPUTS, "bad-txns-inputs-missingorspent",
@@ -134,6 +137,13 @@ bool Consensus::CheckTxInputs(const CTransaction& tx, TxValidationState& state, 
     // * `Chainstate::ConnectBlock`: `CheckTransaction()` is called via `CheckBlock()` before this method.
     const CAmount nValueIn = input_value.Total();
     const CAmount value_out = tx.GetValueOut();
+    if (stake_principal) {
+        // The enclosing block validates the reward, after all ordinary fees
+        // are known. Do not treat returned principal or subsidy as a fee.
+        *stake_principal = nValueIn;
+        txfee = 0;
+        return true;
+    }
     if (nValueIn < value_out) {
         return state.Invalid(TxValidationResult::TX_CONSENSUS, "bad-txns-in-belowout",
             strprintf("value in (%s) < value out (%s)", FormatMoney(nValueIn), FormatMoney(value_out)));
