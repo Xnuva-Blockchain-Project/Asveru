@@ -146,6 +146,7 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
                 pindexNew->nBits          = diskindex.nBits;
                 pindexNew->nNonce         = diskindex.nNonce;
                 pindexNew->nStatus        = diskindex.nStatus;
+                pindexNew->asveru_stake_modifier = diskindex.asveru_stake_modifier;
                 pindexNew->nTx            = diskindex.nTx;
 
                 // PoW is checked after all index entries are

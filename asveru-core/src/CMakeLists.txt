@@ -390,6 +390,18 @@ target_link_libraries(xnuva_core_node
     $<TARGET_NAME_IF_EXISTS:libevent::pthreads>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
+# Reuse the pinned shared PoS engine in the native hybrid validator.
+include(FetchContent)
+FetchContent_Declare(asveru_shared_pos
+  GIT_REPOSITORY https://github.com/Xnuva-Blockchain-Project/Xnuva-Proof-of-Stake-Engine.git
+  GIT_TAG ${XNUVA_POS_REVISION}
+  GIT_SHALLOW FALSE)
+FetchContent_MakeAvailable(asveru_shared_pos)
+if(NOT TARGET xnuva::pos)
+  message(FATAL_ERROR "Asveru requires pinned native proof-of-stake support")
+endif()
+target_link_libraries(xnuva_core_node PRIVATE xnuva::pos)
+
 # Profundus candidate integration. No new consensus flag or activation.
 if(AURZOLA_ENABLE_QUANTUMSHIELD)
   include(../cmake/profundus.cmake)

@@ -105,6 +105,14 @@ public:
             : uint256{"0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         consensus.nPowTargetTimespan = 3600;
         consensus.nPowTargetSpacing = 120;
+        // Historical Hopium per-network hybrid policy, not Aurzola's retarget.
+        consensus.asveru_pos_limit = uint256{"00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
+        consensus.asveru_pos_limit_v2 = consensus.asveru_pos_limit;
+        consensus.asveru_spacing_v1 = reg ? 64 : 120;
+        consensus.asveru_protocol_v3_1_time = (!main && !reg) ? 1739371454LL : 4102437600LL;
+        consensus.asveru_stake_maturity = main ? 100 : 10;
+        consensus.asveru_last_pow_height = main ? 100000000 : reg ? 1000 : 0x7fffffff;
+        consensus.asveru_no_pos_retarget = reg;
         consensus.fPowAllowMinDifficultyBlocks = !main;
         consensus.fPowNoRetargeting = reg;
         consensus.enforce_BIP94 = false;

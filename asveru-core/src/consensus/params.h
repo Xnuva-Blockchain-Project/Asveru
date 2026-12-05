@@ -90,6 +90,15 @@ struct Params {
     // Historical Hopium stake timestamp policy (all three networks).
     int64_t asveru_protocol_v2_time{1739371452};
     uint32_t asveru_stake_timestamp_mask{15};
+    uint256 asveru_pos_limit{};
+    uint256 asveru_pos_limit_v2{};
+    int64_t asveru_spacing_v1{120};
+    int64_t asveru_negative_fix_time{1739371451};
+    int64_t asveru_protocol_v3_time{1739371453};
+    int64_t asveru_protocol_v3_1_time{4102437600};
+    int asveru_stake_maturity{100};
+    int asveru_last_pow_height{100000000};
+    bool asveru_no_pos_retarget{false};
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and

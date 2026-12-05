@@ -115,6 +115,7 @@ add_executable(test_bitcoin
   transaction_tests.cpp
   asveru_wire_tests.cpp
   asveru_block_signature_tests.cpp
+  asveru_hybrid_target_tests.cpp
   translation_tests.cpp
   txdownload_tests.cpp
   txgraph_tests.cpp
@@ -165,6 +166,7 @@ target_link_libraries(test_bitcoin
   xnuva_core_cli
   xnuva_core_node
   xnuva_core_consensus
+  xnuva::pos
   minisketch
   secp256k1
   Boost::headers

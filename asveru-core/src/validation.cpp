@@ -17,6 +17,8 @@
 #include <clientversion.h>
 #include <consensus/amount.h>
 #include <consensus/asveru_block_signature.h>
+#include <consensus/asveru_hybrid_target.h>
+#include <consensus/asveru_stake_validation.h>
 #include <consensus/consensus.h>
 #include <consensus/merkle.h>
 #include <consensus/tx_check.h>
@@ -2334,10 +2336,77 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
     // Special case for the genesis block, skipping connection of its transactions
     // (its coinbase is unspendable)
     if (block_hash == params.GetConsensus().hashGenesisBlock) {
-        if (!fJustCheck)
+        if (!fJustCheck) {
+            pindex->asveru_stake_modifier.SetNull();
+            pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN | BLOCK_ASVERU_PROOF_KNOWN;
+            pindex->nStatus &= ~BLOCK_ASVERU_PROOF_STAKE;
+            m_blockman.m_dirty_blockindex.insert(pindex);
             view.SetBestBlock(pindex->GetBlockHash());
+        }
         return true;
     }
+
+    // Full block connection, before candidate spends: proof type and branch
+    // ancestry are known here, unlike during header-only synchronization.
+    const auto& hybrid_params = params.GetConsensus();
+    const auto* parent = pindex->pprev;
+    if (!parent || !(parent->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN))
+        return state.Error("Asveru: missing contextual parent stake modifier; replay required");
+    const auto proof = block.IsProofOfStake() ? asveru::consensus::ProofKind::stake
+                                             : asveru::consensus::ProofKind::work;
+    if (block.IsProofOfWork() && pindex->nHeight > hybrid_params.asveru_last_pow_height)
+        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-pow-after-endpoint");
+    const auto expected_bits = asveru::consensus::next_hybrid_target(
+        parent, proof, asveru::consensus::native_policy(hybrid_params),
+        asveru::consensus::indexed_proof);
+    if (!expected_bits)
+        return state.Error("Asveru: unresolved historical hybrid target context");
+    if (block.nBits != *expected_bits)
+        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-diffbits");
+    if (block.IsProofOfWork() && !fJustCheck) {
+        const auto hash = xnuva::consensus_pow::CalculateContextualPoWHash(block, parent, hybrid_params);
+        if (!hash || !CheckProofOfWork(*hash, block.nBits, hybrid_params))
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "high-hash-contextual");
+    }
+    // Authenticate the origin by candidate-branch ancestry, block identity,
+    // Merkle root and transaction ID; never trust a wallet transaction cache.
+    bool origin_unavailable{false};
+    const asveru::consensus::StakeOriginReader origin =
+        [&](const CBlockIndex& ancestor, const COutPoint& outpoint)
+            -> std::optional<asveru::consensus::StakeOrigin> {
+        CBlock source;
+        if (!m_blockman.ReadBlock(source, ancestor)) {
+            origin_unavailable = true;
+            return {};
+        }
+        bool mutated{false};
+        if (source.GetHash() != ancestor.GetBlockHash() ||
+            BlockMerkleRoot(source, &mutated) != source.hashMerkleRoot || mutated) {
+            origin_unavailable = true;
+            return {};
+        }
+        for (const auto& tx : source.vtx) {
+            if (tx && tx->GetHash() == outpoint.hash)
+                return asveru::consensus::StakeOrigin{tx, source.GetHash()};
+        }
+        return {};
+    };
+    const bool protocol_v3 = block.GetBlockTime() > hybrid_params.asveru_protocol_v3_time &&
+                             block.GetBlockTime() != 1739371453;
+    if (block.IsProofOfStake() && protocol_v3) {
+        const auto result = asveru::consensus::check_native_stake(
+            block, parent, view, parent->asveru_stake_modifier, expected_bits,
+            {hybrid_params.asveru_stake_maturity, hybrid_params.asveru_protocol_v2_time,
+             hybrid_params.asveru_stake_timestamp_mask}, origin);
+        if (origin_unavailable)
+            return state.Error("Asveru: authenticated stake origin unavailable");
+        if (result != xnuva::pos::StakeResult::accepted)
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-proof-of-stake");
+    }
+    const auto next_modifier = asveru::consensus::next_stake_modifier(
+        block, parent, parent->asveru_stake_modifier);
+    if (!next_modifier)
+        return state.Error("Asveru: could not derive candidate stake modifier");
 
     const char* script_check_reason;
     if (m_chainman.AssumedValidBlock().IsNull()) {
@@ -2701,6 +2770,11 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
         pindex->RaiseValidity(BLOCK_VALID_SCRIPTS);
         m_blockman.m_dirty_blockindex.insert(pindex);
     }
+
+    // Persist only after successful contextual connection and undo write.
+    pindex->asveru_stake_modifier = *next_modifier;
+    pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN;
+    m_blockman.m_dirty_blockindex.insert(pindex);
 
     // add this block to the view's block chain
     view.SetBestBlock(pindex->GetBlockHash());

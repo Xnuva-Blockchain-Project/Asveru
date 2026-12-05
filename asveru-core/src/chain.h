@@ -86,6 +86,7 @@ enum BlockStatus : uint32_t {
 
     BLOCK_ASVERU_PROOF_KNOWN = 512, //!< proof type derived from a checked full block
     BLOCK_ASVERU_PROOF_STAKE = 1024, //!< only meaningful with PROOF_KNOWN
+    BLOCK_ASVERU_MODIFIER_KNOWN = 2048, //!< modifier derived during contextual block connection
 };
 
 /** The block chain is a tree shaped structure starting with the
@@ -138,6 +139,7 @@ public:
     //! @sa NeedsRedownload
     //! @sa ActivateSnapshot
     uint32_t nStatus GUARDED_BY(::cs_main){0};
+    uint256 asveru_stake_modifier GUARDED_BY(::cs_main){};
 
     //! block header
     int32_t nVersion{0};
@@ -360,6 +362,9 @@ public:
         READWRITE(obj.nTime);
         READWRITE(obj.nBits);
         READWRITE(obj.nNonce);
+        if (obj.nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) {
+            READWRITE(obj.asveru_stake_modifier);
+        }
     }
 
     uint256 ConstructBlockHash() const
