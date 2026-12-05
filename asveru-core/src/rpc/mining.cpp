@@ -6,6 +6,7 @@
 #include <bitcoin-build-config.h> // IWYU pragma: keep
 
 #include <aurzola/recovery.h>
+#include <consensus/asveru_hybrid_target.h>
 #include <chain.h>
 #include <chainparams.h>
 #include <chainparamsbase.h>
@@ -167,7 +168,7 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
 
         if (!selected) {
             throw JSONRPCError(RPC_INTERNAL_ERROR,
-                               "Invalid Aurzola mining algorithm policy");
+                               "Invalid Asveru mining algorithm policy");
         }
         algorithm = *selected;
 
@@ -184,7 +185,7 @@ static bool GenerateBlock(ChainstateManager& chainman, CBlock&& block, uint64_t&
                 parent->GetAncestor(static_cast<int>(*seed_height));
 
             if (!ancestor || !ancestor->phashBlock ||
-                !ancestor->IsValid(BLOCK_VALID_TREE)) {
+                !ancestor->IsValid(BLOCK_VALID_SCRIPTS)) {
                 throw JSONRPCError(RPC_INTERNAL_ERROR,
                                    "RandomX seed ancestor unavailable");
             }
@@ -1110,7 +1111,8 @@ static RPCHelpMan getblocktemplate()
     result.pushKV("coinbasevalue", block.vtx[0]->vout[0].nValue);
     result.pushKV("longpollid", tip.GetHex() + ToString(nTransactionsUpdatedLast));
     result.pushKV("target", hashTarget.GetHex());
-    result.pushKV("mintime", GetMinimumTime(pindexPrev, consensusParams.DifficultyAdjustmentInterval()));
+    result.pushKV("mintime", std::max(GetMinimumTime(pindexPrev, consensusParams.DifficultyAdjustmentInterval()),
+        asveru::consensus::minimum_candidate_time(*pindexPrev, consensusParams)));
     result.pushKV("mutable", std::move(aMutable));
     result.pushKV("noncerange", "00000000ffffffff");
     int64_t nSigOpLimit = MAX_BLOCK_SIGOPS_COST;

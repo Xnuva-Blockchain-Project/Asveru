@@ -5,7 +5,8 @@
 
 #include <node/miner.h>
 #include <aurzola/recovery.h>
-#include <chain_identity_security.h>
+#include <asveru/mining_identity.h>
+#include <consensus/asveru_hybrid_target.h>
 
 #include <chain.h>
 #include <chainparams.h>
@@ -51,17 +52,26 @@ int64_t GetMinimumTime(const CBlockIndex* pindexPrev, const int64_t difficulty_a
 int64_t UpdateTime(CBlockHeader* pblock, const Consensus::Params& consensusParams, const CBlockIndex* pindexPrev)
 {
     int64_t nOldTime = pblock->nTime;
-    int64_t nNewTime{std::max<int64_t>(GetMinimumTime(pindexPrev, consensusParams.DifficultyAdjustmentInterval()),
+    const auto minimum = std::max(
+        GetMinimumTime(pindexPrev, consensusParams.DifficultyAdjustmentInterval()),
+        asveru::consensus::minimum_candidate_time(*pindexPrev, consensusParams));
+    int64_t nNewTime{std::max<int64_t>(minimum,
                                        TicksSinceEpoch<std::chrono::seconds>(NodeClock::now()))};
 
     if (nOldTime < nNewTime) {
         pblock->nTime = nNewTime;
     }
 
-    // Updating time can change work required on testnet:
-    if (consensusParams.fPowAllowMinDifficultyBlocks) {
-        pblock->nBits = GetNextWorkRequired(pindexPrev, pblock, consensusParams);
-    }
+    // A PoW template uses authenticated same-proof ancestry, exactly as
+    // the native full-block validator does. Do not use inherited PoW-only
+    // retarget logic after a stake block.
+    AssertLockHeld(cs_main);
+    const auto target = asveru::consensus::next_hybrid_target(
+        pindexPrev, asveru::consensus::ProofKind::work,
+        asveru::consensus::native_policy(consensusParams),
+        asveru::consensus::indexed_proof);
+    if (!target) throw std::runtime_error("Asveru: unresolved mining target ancestry");
+    pblock->nBits = *target;
 
     return nNewTime - nOldTime;
 }
@@ -144,21 +154,24 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
         const bool loading = chainman.m_blockman.LoadingBlocks();
         const bool normal_ready = !loading && pindexPrev &&
             pindexPrev == chainman.m_best_header &&
-            aurzola::security::CanCreateProductionBlock(
-                aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, pindexPrev,
+            asveru::security::CanCreateProductionBlock(
+                asveru::security::MAINNET_CHAIN_IDENTITY_POLICY, pindexPrev,
                 chainman.IsInitialBlockDownload(), has_peer);
-        const bool recovery_ready = aurzola::security::CanRecoverStaleTip(
-            aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY,
-            aurzola::security::MAINNET_STALE_TIP_RECOVERY, pindexPrev,
+        const bool recovery_ready = asveru::security::CanRecoverStaleTip(
+            asveru::security::MAINNET_CHAIN_IDENTITY_POLICY,
+            asveru::security::MAINNET_STALE_TIP_RECOVERY, pindexPrev,
             chainman.m_best_header, loading, has_peer,
             m_options.allow_stale_tip_recovery, GetTime());
         if (chainparams.GetChainType() != ChainType::MAIN ||
             (!normal_ready && !recovery_ready)) {
-            throw std::runtime_error("Aurzola: block production disabled pending canonical chain verification");
+            throw std::runtime_error("Asveru: canonical historical chain evidence required for production block creation");
         }
     }
     assert(pindexPrev != nullptr);
     nHeight = pindexPrev->nHeight + 1;
+    if (nHeight > chainparams.GetConsensus().asveru_last_pow_height) {
+        throw std::runtime_error("Asveru: historical proof-of-work endpoint reached");
+    }
 
     const bool recovery_activation =
         aurzola::recovery::IsActivation(
@@ -257,7 +270,6 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     // Fill in header
     pblock->hashPrevBlock  = pindexPrev->GetBlockHash();
     UpdateTime(pblock, chainparams.GetConsensus(), pindexPrev);
-    pblock->nBits          = GetNextWorkRequired(pindexPrev, pblock, chainparams.GetConsensus());
     pblock->nNonce         = 0;
 
     if (m_options.test_block_validity) {

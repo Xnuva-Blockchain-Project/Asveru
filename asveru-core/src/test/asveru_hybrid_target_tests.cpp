@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include <consensus/asveru_hybrid_target.h>
+#include <asveru/mining_identity.h>
 #include <consensus/asveru_stake_validation.h>
 #include <streams.h>
 #include <hash.h>
@@ -22,6 +23,24 @@ BOOST_AUTO_TEST_CASE(historical_reorganization_height_boundary)
         BOOST_CHECK(!policy.AsveruReorganizationHeightAllowed(1000, 1000 - limit - 1));
         BOOST_CHECK(policy.AsveruReorganizationHeightAllowed(-1, 0));
     }
+}
+BOOST_AUTO_TEST_CASE(mining_timestamp_matches_historical_consensus)
+{
+    Consensus::Params params{};
+    std::array<CBlockIndex, 3> chain;
+    chain[0].nTime = 1739371451;
+    chain[1].nTime = 1739371452;
+    chain[2].nTime = 1739372000;
+    for (size_t i = 0; i < chain.size(); ++i) {
+        chain[i].nHeight = static_cast<int>(i);
+        if (i) chain[i].pprev = &chain[i - 1];
+    }
+    BOOST_CHECK_EQUAL(minimum_candidate_time(chain[1], params), chain[1].GetMedianTimePast() + 1);
+    BOOST_CHECK_EQUAL(minimum_candidate_time(chain[2], params), chain[2].GetBlockTime() + 1);
+    BOOST_CHECK(asveru::security::MAINNET_CHAIN_IDENTITY_POLICY.genesis_hash !=
+                aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY.genesis_hash);
+    BOOST_CHECK(!asveru::security::CanCreateProductionBlock(
+        asveru::security::MAINNET_CHAIN_IDENTITY_POLICY, &chain[2], false, true));
 }
 BOOST_AUTO_TEST_CASE(historical_mixed_ancestry)
 {

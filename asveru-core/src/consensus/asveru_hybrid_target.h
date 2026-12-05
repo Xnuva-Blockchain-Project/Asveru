@@ -68,6 +68,16 @@ std::optional<uint32_t> next_hybrid_target(const CBlockIndex* parent,
     return next_target(Retarget{(*prev)->nBits,spacing,policy.timespan,
         t-(*earlier)->GetBlockTime(),limit,no_retarget,policy.negative_fix(t),policy.v3(t)});
 }
+// Historical Hopium uses the immediate parent timestamp after V2,
+// rather than median-time-past alone. Shared by mining and validation.
+inline int64_t minimum_candidate_time(const CBlockIndex& parent,
+                                      const Consensus::Params& params)
+{
+    const auto time = parent.GetBlockTime();
+    const bool v2 = time > params.asveru_protocol_v2_time && time != 1739371452;
+    return (v2 ? time : parent.GetMedianTimePast()) + 1;
+}
+
 // Convert the full little-endian historical limit without compact rounding.
 inline Target full_target(const uint256& value)
 {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <node/cpu_mining.h>
 #include <chain.h>
-#include <chain_identity_security.h>
+#include <asveru/mining_identity.h>
 #include <chainparams.h>
 #include <consensus/merkle.h>
 #include <node/miner.h>
@@ -32,9 +32,8 @@ using namespace xnuva::mining;
 using namespace std::chrono_literals;
 using xnuva::consensus_pow::PoWAlgorithm;
 using Clock = std::chrono::steady_clock;
-const uint256 REGTEST_GENESIS{"ea1e2b682394b7d10fc4efcf1dc01d78abd886bd93f6809db52119e4c5af6000"};
-
-const uint256 MAIN_GENESIS{"3371d05fac15f3aa5ceb494538e736ea3b9fcb5c78613ef57c0abe3205ac44a3"};
+const uint256 REGTEST_GENESIS{asveru::security::REGTEST_GENESIS};
+const uint256 MAIN_GENESIS{asveru::security::MAINNET_CHAIN_IDENTITY_POLICY.genesis_hash};
 
 // No policy change to consensus; this is a local safety interlock.
 // Never hold cs_main while checking the connection manager.
@@ -65,8 +64,8 @@ bool MiningReady(NodeContext& node)
     // Preserve the original IBD query short-circuit.
     if (!loading && snapshot.active_tip_is_best_header && snapshot.fresh_tip) {
         snapshot.initial_download = chain.IsInitialBlockDownload();
-        snapshot.chain_identity_valid = aurzola::security::CanCreateProductionBlock(
-            aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
+        snapshot.chain_identity_valid = asveru::security::CanCreateProductionBlock(
+            asveru::security::MAINNET_CHAIN_IDENTITY_POLICY, tip,
             snapshot.initial_download, /*has_peer=*/true);
     }
     // Readiness query only; actual parent is checked by acquire/submit.
@@ -75,9 +74,9 @@ bool MiningReady(NodeContext& node)
         resilience::decide(resilience::Intent::mine, snapshot));
     // Retain the existing explicit exact-parent emergency policy; never
     // manufacture shared live corroboration from a connected peer count.
-    return normal_ready || aurzola::security::CanRecoverStaleTip(
-        aurzola::security::MAINNET_CHAIN_IDENTITY_POLICY,
-        aurzola::security::MAINNET_STALE_TIP_RECOVERY, tip, chain.m_best_header,
+    return normal_ready || asveru::security::CanRecoverStaleTip(
+        asveru::security::MAINNET_CHAIN_IDENTITY_POLICY,
+        asveru::security::MAINNET_STALE_TIP_RECOVERY, tip, chain.m_best_header,
         loading, /*has_peer=*/true,
         node.args->GetBoolArg("-recoverstalemainnettip",false), GetTime());
 }
@@ -142,7 +141,7 @@ public:
                 auto height=xnuva::consensus_pow::RandomXSeedHeight(tip->nHeight+1,chain.GetConsensus());
                 if (!height || *height>tip->nHeight) throw std::runtime_error("invalid seed height");
                 auto* seed=tip->GetAncestor(static_cast<int>(*height));
-                if (!seed || !seed->IsValid(BLOCK_VALID_TREE)) throw std::runtime_error("invalid seed ancestor");
+                if (!seed || !seed->IsValid(BLOCK_VALID_SCRIPTS)) throw std::runtime_error("invalid seed ancestor");
                 next->seed=seed->GetBlockHash();
             }
         }

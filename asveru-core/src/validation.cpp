@@ -4364,10 +4364,7 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     // Hopium anchors remain mandatory before production qualification.
 
     // Check timestamp against prev
-    const bool parent_v2 = pindexPrev->GetBlockTime() > consensusParams.asveru_protocol_v2_time &&
-                           pindexPrev->GetBlockTime() != 1739371452;
-    const auto past_limit = parent_v2 ? pindexPrev->GetBlockTime() : pindexPrev->GetMedianTimePast();
-    if (block.GetBlockTime() <= past_limit)
+    if (block.GetBlockTime() < asveru::consensus::minimum_candidate_time(*pindexPrev, consensusParams))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "time-too-old", "block's timestamp is too early");
 
     // Testnet4 and regtest only: Check timestamp against prev for difficulty-adjustment
@@ -4406,7 +4403,21 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
  */
 static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& state, const ChainstateManager& chainman, const CBlockIndex* pindexPrev)
 {
-    const int nHeight = pindexPrev == nullptr ? 0 : pindexPrev->nHeight + 1;
+    // Port the qualified Denzuve/Aurzola no-predecessor genesis correction.
+    if (pindexPrev == nullptr) {
+        const auto& genesis = chainman.GetParams().GenesisBlock();
+        if (block.GetHash() != genesis.GetHash() ||
+            block.vtx.size() != genesis.vtx.size()) {
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-genesis-identity");
+        }
+        for (size_t i = 0; i < block.vtx.size(); ++i) {
+            if (!block.vtx[i] || block.vtx[i]->GetWitnessHash() != genesis.vtx[i]->GetWitnessHash()) {
+                return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-genesis-transaction");
+            }
+        }
+        return true;
+    }
+    const int nHeight = pindexPrev->nHeight + 1;
 
     // Enforce BIP113 (Median Time Past).
     bool enforce_locktime_median_time_past{false};
