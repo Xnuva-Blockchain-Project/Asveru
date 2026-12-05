@@ -40,8 +40,11 @@ jobs:
           legacy=3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb
           git merge-base --is-ancestor "$legacy" HEAD
           test "$(git rev-parse HEAD:legacy-source)" = "$(git rev-parse "$legacy^{tree}")"
+          git submodule update --init modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
           mkdir -p evidence
           git rev-parse HEAD | tee evidence/source-sha.txt
+          git -C modules/localisation rev-parse HEAD | tee evidence/localisation-sha.txt
       - name: Verify exact OpenSSL 3.5.10 and ML-DSA
         run: |
           set -euo pipefail

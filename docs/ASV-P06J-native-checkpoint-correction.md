@@ -1,0 +1,3 @@
+# Native checkpoint correction — shared localisation
+
+Run 47549416379 passed exact source preservation and OpenSSL 3.5.10 / ML-DSA checks, then stopped at src/qt/CMakeLists.txt:287 because the inherited source references modules/localisation but Asveru lacked a gitlink. Reuse Denzuve's qualified exact localisation revision e78d15a0db30585363ff8e4363e07c20d72c1c45; add repository gitlink, checkout and preflight verification. Keep GUI and all existing mandatory features ON. No shared localisation changes. Trigger one new checkpoint on the current mining delta; previous run compiled no native code and ran no native tests. No consensus or policy change.

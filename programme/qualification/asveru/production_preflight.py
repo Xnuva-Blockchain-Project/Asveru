@@ -57,6 +57,10 @@ def main():
     if nested != "853a3171ece198f60b5125a16dca83d68a8f53c3":
         raise SystemExit("Nested RandomX revision mismatch")
     verified["RANDOMX_NESTED"] = nested
+    localisation = revision(ROOT / "modules/localisation")
+    if localisation != "e78d15a0db30585363ff8e4363e07c20d72c1c45":
+        raise SystemExit("Localisation dependency mismatch")
+    verified["LOCALISATION"] = localisation
     print(json.dumps({"features": expected, "verified_pins": verified,
                       "result": "PASS", "scope": "native checkpoint configuration only"}, indent=2))
 
