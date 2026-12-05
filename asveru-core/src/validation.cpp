@@ -4573,6 +4573,47 @@ std::unique_ptr<CoinsViewOverlay> Chainstate::ReconstructAsveruParentView(
     return view;
 }
 
+std::optional<uint256> Chainstate::CheckAsveruCandidateAgainstParent(
+    const CBlock& block, CBlockIndex& parent, size_t max_steps,
+    size_t max_cache_bytes, BlockValidationState& state)
+{
+    AssertLockHeld(cs_main);
+    if (!parent.phashBlock || block.hashPrevBlock != parent.GetBlockHash()) {
+        state.Invalid(BlockValidationResult::BLOCK_MISSING_PREV, "bad-asveru-parent");
+        return {};
+    }
+    const auto& consensus = m_chainman.GetConsensus();
+    // Reject malformed or contextually invalid candidates before expensive
+    // reconstruction. A full block, not a peer's proof assertion, selects the target.
+    if (!CheckBlock(block, state, consensus, true, true) ||
+        !ContextualCheckBlockHeader(block, state, m_blockman, m_chainman,
+                                   &parent, true, block.IsProofOfStake()) ||
+        !ContextualCheckBlock(block, state, m_chainman, &parent)) {
+        return {};
+    }
+    auto view = ReconstructAsveruParentView(parent, max_steps, max_cache_bytes, state);
+    if (!view) return {};
+
+    const uint256 hash = block.GetHash();
+    CBlockIndex scratch{block};
+    scratch.phashBlock = &hash;
+    scratch.pprev = &parent;
+    scratch.nHeight = parent.nHeight + 1;
+    scratch.nChainWork = parent.nChainWork + GetBlockProof(scratch);
+    scratch.BuildSkip();
+    // Native ConnectBlock checks the kernel, origin and scripts against the
+    // candidate-parent view before applying spends. Never flush this overlay.
+    if (!ConnectBlock(block, state, &scratch, *view, /*fJustCheck=*/true)) return {};
+    if (view->DynamicMemoryUsage() > max_cache_bytes) {
+        state.Error("Asveru: candidate validation cache budget exhausted");
+        return {};
+    }
+    const auto modifier = asveru::consensus::next_stake_modifier(
+        block, &parent, parent.asveru_stake_modifier);
+    if (!modifier) state.Error("Asveru: candidate modifier unavailable");
+    return modifier;
+}
+
 bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValidationState& state, CBlockIndex** ppindex, bool min_pow_checked, std::optional<bool> validated_full_block_stake)
 {
     AssertLockHeld(cs_main);
@@ -4699,6 +4740,7 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
     // actual parent UTXO view before its header can gain persistent work.
     // Never accept a peer's asserted proof type as evidence.
     std::optional<bool> validated_full_block_stake;
+    std::optional<uint256> validated_branch_modifier;
     const auto* known = m_blockman.LookupBlockIndex(block.GetHash());
     const bool already_stored = known && (known->nStatus & BLOCK_HAVE_DATA);
     if (!already_stored && ActiveTip() &&
@@ -4706,10 +4748,26 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
         state = TestBlockValidity(ActiveChainstate(), block, true, true);
         if (!state.IsValid()) return false;
         validated_full_block_stake = block.IsProofOfStake();
-    } else if (!already_stored && block.IsProofOfStake()) {
-        // Side-branch stakes require a reconstructed parent view. Do not
-        // mark a potentially valid fork invalid or allocate trusted work.
-        return state.Error("Asveru: stake candidate requires authenticated parent view");
+    } else if (!already_stored) {
+        auto* parent = m_blockman.LookupBlockIndex(block.hashPrevBlock);
+        // Only an explicitly requested block with an authenticated parent
+        // may take the expensive competing-branch path. Never bypass the
+        // existing header anti-DoS gate or accept a bare stake header here.
+        if (fRequested && min_pow_checked && parent && parent != ActiveTip() &&
+            parent->IsValid(BLOCK_VALID_SCRIPTS) &&
+            (parent->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN)) {
+            const size_t steps = 2 * static_cast<size_t>(GetConsensus().asveru_max_reorganization_depth);
+            constexpr size_t cache_bytes = 64 * 1024 * 1024;
+            validated_branch_modifier = ActiveChainstate().CheckAsveruCandidateAgainstParent(
+                block, *parent, steps, cache_bytes, state);
+            if (!validated_branch_modifier) {
+                if (state.IsValid()) state.Error("Asveru: competing candidate not authenticated");
+                return false;
+            }
+            validated_full_block_stake = block.IsProofOfStake();
+        } else if (block.IsProofOfStake()) {
+            return state.Error("Asveru: stake candidate requires authenticated requested parent view");
+        }
     }
     bool accepted_header{AcceptBlockHeader(block, state, &pindex, min_pow_checked, validated_full_block_stake)};
     CheckBlockIndex();
@@ -4783,6 +4841,15 @@ bool ChainstateManager::AcceptBlock(const std::shared_ptr<const CBlock>& pblock,
             }
         }
         ReceivedBlockTransactions(block, pindex, blockPos);
+        if (validated_branch_modifier) {
+            // The full block was checked with the reconstructed parent view
+            // and has now been stored. Publish proof/validity/modifier together
+            // under cs_main; normal activation will still write actual undo.
+            pindex->asveru_stake_modifier = *validated_branch_modifier;
+            pindex->nStatus |= BLOCK_ASVERU_MODIFIER_KNOWN;
+            pindex->RaiseValidity(BLOCK_VALID_SCRIPTS);
+            m_blockman.m_dirty_blockindex.insert(pindex);
+        }
     } catch (const std::runtime_error& e) {
         return FatalError(GetNotifications(), state, strprintf(_("System error while saving block to disk: %s"), e.what()));
     }

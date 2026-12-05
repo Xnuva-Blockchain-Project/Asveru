@@ -78,6 +78,7 @@ BOOST_FIXTURE_TEST_CASE(asveru_parent_view_rollback_is_disposable, TestChain100S
     const auto* tip = chainstate.m_chain.Tip();
     BOOST_REQUIRE(tip);
     BOOST_REQUIRE(tip->pprev);
+    BOOST_REQUIRE(tip->pprev->pprev);
     const auto tip_hash = tip->GetBlockHash();
 
     BlockValidationState direct_state;
@@ -103,6 +104,21 @@ BOOST_FIXTURE_TEST_CASE(asveru_parent_view_rollback_is_disposable, TestChain100S
     BOOST_CHECK(chainstate.CoinsTip().GetBestBlock() == tip_hash);
     view.reset();
     BOOST_CHECK(chainstate.m_chain.Tip() == tip);
+
+    // Revalidate the existing tip against its actual historical parent.
+    // This exercises the same native candidate path as a requested fork,
+    // without mutating the active chain or publishing a new index.
+    BlockValidationState candidate_state;
+    const auto modifier = chainstate.CheckAsveruCandidateAgainstParent(
+        block, *tip->pprev, 1, 64 * 1024 * 1024, candidate_state);
+    BOOST_REQUIRE(modifier);
+    BOOST_CHECK(*modifier == tip->asveru_stake_modifier);
+    BOOST_CHECK(chainstate.CoinsTip().GetBestBlock() == tip_hash);
+
+    BlockValidationState wrong_parent_state;
+    BOOST_CHECK(!chainstate.CheckAsveruCandidateAgainstParent(
+        block, *tip->pprev->pprev, 1, 64 * 1024 * 1024, wrong_parent_state));
+    BOOST_CHECK(wrong_parent_state.IsInvalid());
 
     CBlockIndex unknown;
     BlockValidationState unknown_state;

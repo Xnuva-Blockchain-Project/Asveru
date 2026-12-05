@@ -794,6 +794,13 @@ public:
         const CBlockIndex& parent, size_t max_steps, size_t max_cache_bytes,
         BlockValidationState& state) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
 
+    // Fully check a requested candidate against an authenticated branch
+    // without changing the active chain or publishing index metadata.
+    std::optional<uint256> CheckAsveruCandidateAgainstParent(
+        const CBlock& block, CBlockIndex& parent, size_t max_steps,
+        size_t max_cache_bytes, BlockValidationState& state)
+        EXCLUSIVE_LOCKS_REQUIRED(cs_main);
+
     // Apply the effects of a block disconnection on the UTXO set.
     bool DisconnectTip(BlockValidationState& state, DisconnectedBlockTransactions* disconnectpool) EXCLUSIVE_LOCKS_REQUIRED(cs_main, m_mempool->cs);
 
