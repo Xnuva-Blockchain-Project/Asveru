@@ -93,9 +93,21 @@ jobs:
           set -euo pipefail
           # Retain previous wire/compact proof PASS evidence. Re-run only the
           # affected native accounting cases and the previously blocked fixture.
+          failures=0
+          printf 'test\tresult\texit_code\n' > evidence/native-delta-summary.tsv
           for suite in validation_tests/block_subsidy_test validation_tests/subsidy_limit_test txvalidation_tests/asveru_coinstake_input_accounting coins_tests/ccoins_serialization coins_tests/asveru_coinstake_metadata wallet_tests/asveru_wallet_coinstake_maturity validation_chainstate_tests/asveru_parent_view_rollback_is_disposable; do
-            /tmp/asveru-native/bin/test_bitcoin --run_test="$suite" --catch_system_error=no --log_level=test_suite 2>&1 | tee -a evidence/native-delta.log
+            log="evidence/${suite//\//_}.log"
+            if /tmp/asveru-native/bin/test_bitcoin --run_test="$suite" --catch_system_error=no --log_level=message > "$log" 2>&1; then
+              printf '%s\tPASS\t0\n' "$suite" | tee -a evidence/native-delta-summary.tsv
+            else
+              rc=$?
+              printf '%s\tFAIL\t%s\n' "$suite" "$rc" | tee -a evidence/native-delta-summary.tsv
+              failures=$((failures+1))
+            fi
+            cat "$log" | tee -a evidence/native-delta.log
           done
+          cat evidence/native-delta-summary.tsv
+          test "$failures" -eq 0
       - name: Retain checkpoint evidence
         if: always()
         uses: actions/upload-artifact@v4

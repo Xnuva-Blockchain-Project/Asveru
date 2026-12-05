@@ -1,5 +1,4 @@
-// TAO Revival Bitcoin Core 31.1 migration draft.
-// UNTESTED / DO NOT RELEASE.
+// Asveru Profundus: preserve historical Hopium chain identity and RPC defaults.
 
 #include <chainparamsbase.h>
 #include <common/args.h>
@@ -12,7 +11,7 @@
 void SetupChainParamsBaseOptions(ArgsManager& argsman)
 {
     argsman.AddArg("-chain=<chain>",
-                   "Select Denzuve main or isolated regtest chain.",
+                   "Select Asveru chain: main, test or regtest.",
                    ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
 }
 
@@ -27,12 +26,15 @@ const CBaseChainParams& BaseParams()
 std::unique_ptr<CBaseChainParams> CreateBaseChainParams(const ChainType chain)
 {
     if (chain == ChainType::MAIN) {
-        return std::make_unique<CBaseChainParams>("", 11341);
+        return std::make_unique<CBaseChainParams>("", 22535);
+    }
+    if (chain == ChainType::TESTNET) {
+        return std::make_unique<CBaseChainParams>("testnet", 32535);
     }
     if (chain == ChainType::REGTEST) {
-        return std::make_unique<CBaseChainParams>("regtest", 32338);
+        return std::make_unique<CBaseChainParams>("regtest", 35715);
     }
-    throw std::runtime_error("Unsupported Denzuve network");
+    throw std::runtime_error("Unsupported Asveru network");
 }
 
 void SelectBaseParams(const ChainType chain)

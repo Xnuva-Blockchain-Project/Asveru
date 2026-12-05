@@ -1,5 +1,4 @@
-// TAO Revival Bitcoin Core 31.1 migration draft.
-// UNTESTED / DO NOT RELEASE.
+// Asveru Profundus: preserve historical Hopium chain identity and RPC defaults.
 
 #include <chainparams.h>
 #include <chainparamsbase.h>
@@ -21,9 +20,10 @@ const CChainParams& Params()
 std::unique_ptr<const CChainParams> CreateChainParams(const ArgsManager&, const ChainType chain)
 {
     if (chain == ChainType::MAIN) return CChainParams::Main();
+    if (chain == ChainType::TESTNET) return CChainParams::TestNet();
     if (chain == ChainType::REGTEST) return CChainParams::RegTest({});
     throw std::runtime_error(
-        "TAO Revival migration draft: only authoritative mainnet is enabled");
+        "Unsupported Asveru network: expected main, test or regtest");
 }
 
 void SelectParams(const ChainType chain)

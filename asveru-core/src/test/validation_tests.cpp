@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <chainparams.h>
+#include <chainparamsbase.h>
 #include <consensus/amount.h>
 #include <consensus/consensus.h>
 #include <consensus/merkle.h>
@@ -49,6 +50,12 @@ BOOST_AUTO_TEST_CASE(block_subsidy_test)
         BOOST_CHECK_EQUAL(GetBlockSubsidy(210000, consensus), 10 * COIN);
         BOOST_CHECK_EQUAL(GetBlockSubsidy(6300000, consensus), 10 * COIN);
         BOOST_CHECK_EQUAL(consensus.nRecoveryActivationHeight, -1);
+        BOOST_CHECK(params->GetChainType() == chain);
+        const auto base = CreateBaseChainParams(chain);
+        BOOST_CHECK_EQUAL(base->RPCPort(), chain == ChainType::MAIN ? 22535 : chain == ChainType::TESTNET ? 32535 : 35715);
+        BOOST_CHECK_EQUAL(base->DataDir(), chain == ChainType::MAIN ? "" : chain == ChainType::TESTNET ? "testnet" : "regtest");
+        BOOST_CHECK_EQUAL(params->GetDefaultPort(), chain == ChainType::MAIN ? 22536 : chain == ChainType::TESTNET ? 32536 : 35714);
+        BOOST_CHECK_EQUAL(consensus.asveru_reward_maturity, chain == ChainType::MAIN ? 100 : 10);
     }
 }
 

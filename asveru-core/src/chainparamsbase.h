@@ -1,5 +1,4 @@
-// TAO Revival Bitcoin Core 31.1 migration draft.
-// UNTESTED / DO NOT RELEASE.
+// Asveru Profundus: preserve historical Hopium chain identity and RPC defaults.
 #ifndef BITCOIN_CHAINPARAMSBASE_H
 #define BITCOIN_CHAINPARAMSBASE_H
 
@@ -30,6 +29,6 @@ void SetupChainParamsBaseOptions(ArgsManager& argsman);
 const CBaseChainParams& BaseParams();
 void SelectBaseParams(ChainType chain);
 
-#define LIST_CHAIN_NAMES "main, regtest"
+#define LIST_CHAIN_NAMES "main, test, regtest"
 
 #endif // BITCOIN_CHAINPARAMSBASE_H
