@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Open Aurzola URI</string>
+   <string>Open Asveru URI</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>

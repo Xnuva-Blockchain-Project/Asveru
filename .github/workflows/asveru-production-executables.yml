@@ -82,6 +82,10 @@ jobs:
           set -euo pipefail
           python3 -B programme/qualification/asveru/production_preflight.py /tmp/asveru-native | tee evidence/preflight.json
           cp /tmp/asveru-native/CMakeCache.txt evidence/CMakeCache.txt
+      - name: Validate and generate pinned GUI localisation before full compilation
+        run: |
+          set -euo pipefail
+          cmake --build /tmp/asveru-native --parallel 2 --target src/qt/localisation/xnuva_core_gui/translations.cpp 2>&1 | tee evidence/localisation-build.log
       - name: Compile all seven production executables and first GUI qualification target
         run: |
           set -euo pipefail
@@ -133,7 +137,6 @@ jobs:
           done
           test "$failures" -eq 0
       - name: Run previously unqualified native GUI tests
-        if: always()
         run: |
           set -euo pipefail
           test -x /tmp/asveru-native/bin/test_bitcoin-qt
