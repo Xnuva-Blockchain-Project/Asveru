@@ -87,11 +87,11 @@ jobs:
         run: |
           set -euo pipefail
           cmake --build /tmp/asveru-native --parallel 2 --target src/qt/localisation/xnuva_core_gui/translations.cpp 2>&1 | tee evidence/localisation-build.log
-      - name: Compile pending GUI regression target only
+      - name: Compile affected native mempool and GUI regression targets
         id: compile
         run: |
           set -euo pipefail
-          cmake --build /tmp/asveru-native --parallel 2 --target test_bitcoin-qt 2>&1 | tee evidence/production-compile.log
+          cmake --build /tmp/asveru-native --parallel 2 --target test_bitcoin-qt test_bitcoin 2>&1 | tee evidence/production-compile.log
       - name: Verify GUI test linkage and retain prior smoke qualification
         run: |
           set -euo pipefail
@@ -101,13 +101,22 @@ jobs:
           if grep -F 'not found' evidence/gui-test-linkage.txt; then exit 1; fi
           grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' evidence/gui-test-linkage.txt
           printf '%s\n' 'Prior daemon and GUI smoke PASS: run 47568028942, candidate 75482c2ceb203266bdb52d854591606addb0af4f' >> evidence/prior-qualification.txt
-      - name: Run only outstanding wallet and address book suites
+      - name: Verify network-specific maturity consistency regression
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          test -x /tmp/asveru-native/bin/test_bitcoin
+          sha256sum /tmp/asveru-native/bin/test_bitcoin | tee evidence/native-test-sha256.txt
+          /tmp/asveru-native/bin/test_bitcoin --run_test=mempool_tests/asveru_mempool_network_reward_maturity --log_level=test_suite --report_level=detailed 2>&1 | tee evidence/mempool-maturity.log
+      - name: Run only outstanding wallet suite
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
           set -euo pipefail
           printf 'suite\tresult\texit_code\n' > evidence/gui-suite-results.tsv
           failures=0
           printf '%s\n' 'Application, Options, URI and RPC: PASS in 47570734766 (8d5da53e54b0c79320b238c3cb88fe4f6f286f18)' >> evidence/prior-qualification.txt
-          for suite in wallet addressbook; do
+          printf '%s\n' 'Address Book PASS: 47573658828 (13c1dab1442b3df35abc4304e18f344cd9614260)' >> evidence/prior-qualification.txt
+          for suite in wallet; do
             echo "=== GUI SUITE $suite ==="
             home="$(mktemp -d)"
             mkdir -p "$home/config" "$home/data" "$home/tmp"

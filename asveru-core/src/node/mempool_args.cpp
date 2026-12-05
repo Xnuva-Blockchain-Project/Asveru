@@ -45,6 +45,7 @@ void ApplyArgsManOptions(const ArgsManager& argsman, MemPoolLimits& mempool_limi
 util::Result<void> ApplyArgsManOptions(const ArgsManager& argsman, const CChainParams& chainparams, MemPoolOptions& mempool_opts)
 {
     mempool_opts.check_ratio = argsman.GetIntArg("-checkmempool", mempool_opts.check_ratio);
+    mempool_opts.reward_maturity = chainparams.GetConsensus().asveru_reward_maturity;
 
     if (auto mb = argsman.GetIntArg("-maxmempool")) {
         constexpr bool is_32bit{sizeof(void*) == 4};

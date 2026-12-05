@@ -3,6 +3,11 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <common/system.h>
+#include <coins.h>
+#include <consensus/tx_verify.h>
+#include <kernel/chainparams.h>
+#include <node/mempool_args.h>
+#include <validation.h>
 #include <policy/policy.h>
 #include <test/util/txmempool.h>
 #include <txmempool.h>
@@ -22,6 +27,47 @@ class MemPoolTest final : public CTxMemPool
 public:
     using CTxMemPool::GetMinFee;
 };
+
+// The consistency replay must accept the same mature generated outputs as
+// admission, including coinstake provenance. Mainnet keeps its 100-block rule.
+BOOST_AUTO_TEST_CASE(asveru_mempool_network_reward_maturity)
+{
+    for (const bool regtest : {false, true}) {
+        const auto params = regtest ? CChainParams::RegTest({}) : CChainParams::Main();
+        const int maturity = regtest ? 10 : 100;
+        BOOST_REQUIRE_EQUAL(params->GetConsensus().asveru_reward_maturity, maturity);
+        CTxMemPool::Options opts;
+        BOOST_REQUIRE(bool(node::ApplyArgsManOptions(*m_node.args, *params, opts)));
+        BOOST_REQUIRE_EQUAL(opts.reward_maturity, maturity);
+        opts.check_ratio = 1;
+        bilingual_str error;
+        CTxMemPool pool{opts, error};
+        BOOST_REQUIRE(error.empty());
+        CCoinsView base;
+        CCoinsViewCache view{&base};
+        LOCK(::cs_main);
+        for (const bool coinstake : {false, true}) {
+            const COutPoint prev{Txid::FromUint256(uint256{coinstake ? "0000000000000000000000000000000000000000000000000000000000000002" : "0000000000000000000000000000000000000000000000000000000000000001"}), 0};
+            const CTxOut output{2 * COIN, CScript() << OP_TRUE};
+            view.AddCoin(prev, Coin{output, 1, !coinstake, coinstake}, false);
+            CMutableTransaction spend;
+            spend.vin.emplace_back(prev);
+            spend.vout.emplace_back(COIN, CScript() << OP_TRUE);
+            const auto tx = MakeTransactionRef(spend);
+            CAmount fee{0};
+            TxValidationState early, ready;
+            BOOST_CHECK(!Consensus::CheckTxInputs(*tx, early, view, maturity, fee, nullptr, opts.reward_maturity));
+            BOOST_REQUIRE(Consensus::CheckTxInputs(*tx, ready, view, maturity + 1, fee, nullptr, opts.reward_maturity));
+            BOOST_CHECK_EQUAL(fee, COIN);
+            {
+                LOCK(pool.cs);
+                TryAddToMempool(pool, TestMemPoolEntryHelper{}.Fee(fee).Height(maturity).SpendsCoinbase(true).FromTx(tx));
+            }
+        }
+        pool.check(view, maturity + 1);
+        BOOST_CHECK_EQUAL(pool.size(), 2U);
+    }
+}
 
 BOOST_AUTO_TEST_CASE(MempoolRemoveTest)
 {

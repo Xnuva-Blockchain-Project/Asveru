@@ -5,6 +5,7 @@
 #define BITCOIN_KERNEL_MEMPOOL_OPTIONS_H
 
 #include <kernel/mempool_limits.h>
+#include <consensus/consensus.h>
 
 #include <policy/feerate.h>
 #include <policy/policy.h>
@@ -57,6 +58,8 @@ struct MemPoolOptions {
     MemPoolLimits limits{};
 
     ValidationSignals* signals{nullptr};
+    // Consensus-owned maturity for the consistency replay, not a user setting.
+    int reward_maturity{COINBASE_MATURITY};
 };
 } // namespace kernel
 
