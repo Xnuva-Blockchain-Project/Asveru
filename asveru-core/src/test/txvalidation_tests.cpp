@@ -101,6 +101,9 @@ BOOST_AUTO_TEST_CASE(asveru_coinstake_input_accounting)
     TxValidationState mature;
     BOOST_REQUIRE(Consensus::CheckTxInputs(spend_tx, mature, view, 110, fee));
     BOOST_CHECK_EQUAL(fee, COIN);
+    TxValidationState testnet_early, testnet_ready;
+    BOOST_CHECK(!Consensus::CheckTxInputs(spend_tx, testnet_early, view, 19, fee, nullptr, 10));
+    BOOST_REQUIRE(Consensus::CheckTxInputs(spend_tx, testnet_ready, view, 20, fee, nullptr, 10));
 }
 
 // Generate a number of random, nonexistent outpoints.

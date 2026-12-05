@@ -389,7 +389,7 @@ void Chainstate::MaybeUpdateMempoolForReorg(
                 const Coin& coin{CoinsTip().AccessCoin(txin.prevout)};
                 assert(!coin.IsSpent());
                 const auto mempool_spend_height{m_chain.Tip()->nHeight + 1};
-                if (coin.RequiresRewardMaturity() && mempool_spend_height - static_cast<int>(coin.nHeight) < COINBASE_MATURITY) {
+                if (coin.RequiresRewardMaturity() && mempool_spend_height - static_cast<int>(coin.nHeight) < m_chainman.GetConsensus().asveru_reward_maturity) {
                     return true;
                 }
             }
@@ -908,7 +908,8 @@ bool MemPoolAccept::PreChecks(ATMPArgs& args, Workspace& ws)
     }
 
     // The mempool holds txs for the next block, so pass height+1 to CheckTxInputs
-    if (!Consensus::CheckTxInputs(tx, state, m_view, m_active_chainstate.m_chain.Height() + 1, ws.m_base_fees)) {
+    if (!Consensus::CheckTxInputs(tx, state, m_view, m_active_chainstate.m_chain.Height() + 1, ws.m_base_fees, nullptr,
+                                  m_active_chainstate.m_chainman.GetConsensus().asveru_reward_maturity)) {
         return false; // state filled in by CheckTxInputs
     }
 
@@ -2617,7 +2618,7 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
             TxValidationState tx_state;
             const bool is_stake = block.IsProofOfStake() && i == 1;
             if (!Consensus::CheckTxInputs(tx, tx_state, view, pindex->nHeight, txfee,
-                                          is_stake ? &stake_principal : nullptr)) {
+                                          is_stake ? &stake_principal : nullptr, hybrid_params.asveru_reward_maturity)) {
                 // Any transaction validation failure in ConnectBlock is a block consensus failure
                 state.Invalid(BlockValidationResult::BLOCK_CONSENSUS,
                               tx_state.GetRejectReason(),

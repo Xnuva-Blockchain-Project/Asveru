@@ -93,7 +93,7 @@ jobs:
           set -euo pipefail
           # Retain previous wire/compact proof PASS evidence. Re-run only the
           # affected native accounting cases and the previously blocked fixture.
-          for suite in validation_tests/block_subsidy_test validation_tests/subsidy_limit_test txvalidation_tests/asveru_coinstake_input_accounting coins_tests/ccoins_serialization coins_tests/asveru_coinstake_metadata validation_chainstate_tests/asveru_parent_view_rollback_is_disposable; do
+          for suite in validation_tests/block_subsidy_test validation_tests/subsidy_limit_test txvalidation_tests/asveru_coinstake_input_accounting coins_tests/ccoins_serialization coins_tests/asveru_coinstake_metadata wallet_tests/asveru_wallet_coinstake_maturity validation_chainstate_tests/asveru_parent_view_rollback_is_disposable; do
             /tmp/asveru-native/bin/test_bitcoin --run_test="$suite" --catch_system_error=no --log_level=test_suite 2>&1 | tee -a evidence/native-delta.log
           done
       - name: Retain checkpoint evidence

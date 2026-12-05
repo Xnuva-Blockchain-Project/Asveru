@@ -28,6 +28,7 @@
 #include <util/log.h>
 #include <validation.h>
 
+#include <algorithm>
 #include <compare>
 #include <limits>
 #include <span>
@@ -108,9 +109,25 @@ CoinStatsIndex::CoinStatsIndex(std::unique_ptr<interfaces::Chain> chain, size_t 
 
 bool CoinStatsIndex::CustomAppend(const interfaces::BlockInfo& block)
 {
-    // Reporting allowance, not the authoritative cumulative issuance total.
-    const CAmount block_subsidy{block.data && block.data->IsProofOfStake()
-        ? 5 * COIN : GetBlockSubsidy(block.height, Params().GetConsensus())};
+    // Reporting allowance: historical pre-V3 staking had no fixed 5-coin ceiling.
+    // At the forward cap use actual issuance, never count unavailable subsidy.
+    const auto& consensus = Params().GetConsensus();
+    CAmount block_subsidy{GetBlockSubsidy(block.height, consensus)};
+    if (block.height > 0) {
+        assert(block.data && block.undo_data);
+        arith_uint256 outputs{0}, inputs{0};
+        for (const auto& tx : block.data->vtx)
+            for (const auto& out : tx->vout) outputs += static_cast<uint64_t>(out.nValue);
+        for (const auto& undo : block.undo_data->vtxundo)
+            for (const auto& coin : undo.vprevout) inputs += static_cast<uint64_t>(coin.out.nValue);
+        const auto issued = outputs > inputs ? outputs - inputs : arith_uint256{0};
+        if (issued > arith_uint256{static_cast<uint64_t>(std::numeric_limits<CAmount>::max())}) return false;
+        const CAmount actual = static_cast<CAmount>(issued.GetLow64());
+        if (consensus.asveru_issuance_cap_height >= 0 && block.height >= consensus.asveru_issuance_cap_height)
+            block_subsidy = actual;
+        else if (block.data->IsProofOfStake())
+            block_subsidy = std::max<CAmount>(5 * COIN, actual);
+    }
     m_total_subsidy += block_subsidy;
 
     // Ignore genesis block

@@ -102,7 +102,7 @@ int64_t GetTransactionSigOpCost(const CTransaction& tx, const CCoinsViewCache& i
     return nSigOps;
 }
 
-bool Consensus::CheckTxInputs(const CTransaction& tx, TxValidationState& state, const CCoinsViewCache& inputs, int nSpendHeight, CAmount& txfee, CAmount* stake_principal)
+bool Consensus::CheckTxInputs(const CTransaction& tx, TxValidationState& state, const CCoinsViewCache& inputs, int nSpendHeight, CAmount& txfee, CAmount* stake_principal, int reward_maturity)
 {
     if (tx.IsCoinStake() != (stake_principal != nullptr)) {
         return state.Invalid(TxValidationResult::TX_CONSENSUS, "bad-coinstake-context");
@@ -120,7 +120,7 @@ bool Consensus::CheckTxInputs(const CTransaction& tx, TxValidationState& state, 
         assert(!coin.IsSpent());
 
         // Hopium applies reward maturity to both generated output types.
-        if (coin.RequiresRewardMaturity() && nSpendHeight - static_cast<int>(coin.nHeight) < COINBASE_MATURITY) {
+        if (coin.RequiresRewardMaturity() && nSpendHeight - static_cast<int>(coin.nHeight) < reward_maturity) {
             return state.Invalid(TxValidationResult::TX_PREMATURE_SPEND, "bad-txns-premature-spend-of-coinbase",
                 strprintf("tried to spend generated output at depth %d", nSpendHeight - static_cast<int>(coin.nHeight)));
         }

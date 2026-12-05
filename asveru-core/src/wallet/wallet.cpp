@@ -9,6 +9,7 @@
 #include <addresstype.h>
 #include <blockfilter.h>
 #include <chain.h>
+#include <chainparams.h>
 #include <coins.h>
 #include <common/args.h>
 #include <common/messages.h>
@@ -3344,8 +3345,9 @@ int CWallet::GetTxBlocksToMaturity(const CWalletTx& wtx) const
     }
     const int chain_depth = GetTxDepthInMainChain(wtx);
     // Disconnected or conflicted coinstake outputs are not spendable.
-    if (chain_depth <= 0) return COINBASE_MATURITY + 1;
-    return std::max(0, (COINBASE_MATURITY+1) - chain_depth);
+    const int maturity = Params().GetConsensus().asveru_reward_maturity;
+    if (chain_depth <= 0) return maturity + 1;
+    return std::max(0, (maturity+1) - chain_depth);
 }
 
 bool CWallet::IsTxImmatureCoinBase(const CWalletTx& wtx) const

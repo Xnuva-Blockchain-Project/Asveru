@@ -591,7 +591,7 @@ BOOST_AUTO_TEST_CASE(asveru_coinstake_metadata)
 
     CCoinsView base;
     CCoinsViewCache view(&base);
-    const COutPoint outpoint{Txid::FromUint256(uint256{"01"}), 0};
+    const COutPoint outpoint{Txid::FromUint256(uint256::ONE), 0};
     BOOST_CHECK_EQUAL(ApplyTxInUndo(std::move(decoded.vprevout.front()), view, outpoint), 0);
     BOOST_CHECK(view.AccessCoin(outpoint) == original);
 

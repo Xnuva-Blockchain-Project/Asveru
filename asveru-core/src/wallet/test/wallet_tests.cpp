@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <addresstype.h>
+#include <chainparams.h>
 #include <interfaces/chain.h>
 #include <key_io.h>
 #include <node/blockstorage.h>
@@ -45,6 +46,28 @@ static_assert(DEFAULT_TRANSACTION_MINFEE >= DEFAULT_MIN_RELAY_TX_FEE, "wallet mi
 static_assert(WALLET_INCREMENTAL_RELAY_FEE >= DEFAULT_INCREMENTAL_RELAY_FEE, "wallet incremental fee is smaller than default incremental relay fee");
 
 BOOST_FIXTURE_TEST_SUITE(wallet_tests, WalletTestingSetup)
+
+BOOST_AUTO_TEST_CASE(asveru_wallet_coinstake_maturity)
+{
+    CWallet wallet(m_node.chain.get(), "", CreateMockableWalletDatabase());
+    CMutableTransaction tx;
+    tx.vin.emplace_back(COutPoint{Txid::FromUint256(uint256::ONE), 0});
+    tx.vout.emplace_back(0, CScript{});
+    tx.vout.emplace_back(25 * COIN, CScript() << OP_TRUE);
+    const auto stake = MakeTransactionRef(tx);
+    BOOST_REQUIRE(stake->IsCoinStake());
+    const int maturity = Params().GetConsensus().asveru_reward_maturity;
+    LOCK(wallet.cs_wallet);
+    CWalletTx confirmed{stake, TxStateConfirmed{uint256::ONE, 10, 1}};
+    wallet.SetLastBlockProcessed(10 + maturity - 1, uint256::ONE);
+    BOOST_CHECK_EQUAL(wallet.GetTxBlocksToMaturity(confirmed), 1);
+    wallet.SetLastBlockProcessed(10 + maturity, uint256::ONE);
+    BOOST_CHECK_EQUAL(wallet.GetTxBlocksToMaturity(confirmed), 0);
+    CWalletTx inactive{stake, TxStateInactive{}};
+    BOOST_CHECK(wallet.IsTxImmatureCoinBase(inactive));
+    CWalletTx conflicted{stake, TxStateBlockConflicted{uint256::ONE, 10}};
+    BOOST_CHECK(wallet.IsTxImmatureCoinBase(conflicted));
+}
 
 BOOST_FIXTURE_TEST_CASE(gui_block_time_lookup_does_not_wait, TestingSetup)
 {
