@@ -4892,6 +4892,24 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
         CBlockHeaderAndShortTxIDs cmpctblock;
         vRecv >> cmpctblock;
 
+        // A previously unknown compact announcement cannot authenticate
+        // its stake kernel or work merely by claiming header difficulty.
+        // Reuse the bounded direct-tip full-block request path rather than
+        // placing a provisional stake header into the global block index.
+        bool unknown_direct_tip{false};
+        {
+            LOCK(cs_main);
+            const auto* tip = m_chainman.ActiveTip();
+            unknown_direct_tip = tip &&
+                (tip->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) &&
+                cmpctblock.header.hashPrevBlock == tip->GetBlockHash() &&
+                !m_chainman.m_blockman.LookupBlockIndex(cmpctblock.header.GetHash());
+        }
+        if (unknown_direct_tip) {
+            ProcessHeadersMessage(pfrom, peer, {cmpctblock.header}, /*via_compact_block=*/true);
+            return;
+        }
+
         bool received_new_header = false;
         const auto blockhash = cmpctblock.header.GetHash();
 

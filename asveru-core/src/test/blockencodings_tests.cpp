@@ -424,4 +424,51 @@ BOOST_AUTO_TEST_CASE(TransactionsRequestDeserializationOverflowTest) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(hopium_compact_signature_roundtrip)
+{
+    CBlock block;
+    block.nVersion = 7;
+    block.nBits = 0x1e0fffff;
+    block.nTime = 1739372000;
+    CMutableTransaction cb;
+    cb.vin.resize(1);
+    cb.vout.emplace_back(0, CScript{});
+    block.vtx.push_back(MakeTransactionRef(cb));
+    CMutableTransaction stake;
+    stake.vin.emplace_back(COutPoint(Txid::FromUint256(uint256{1}), 0));
+    stake.vout.emplace_back(0, CScript{});
+    stake.vout.emplace_back(1, CScript{} << OP_1);
+    block.vtx.push_back(MakeTransactionRef(stake));
+    BOOST_REQUIRE(block.IsProofOfStake());
+    block.hashMerkleRoot = BlockMerkleRoot(block);
+    // Transport fixture: not a cryptographically valid signature.
+    block.vchBlockSig = {0x30, 0x02, 0x01, 0x01};
+    const uint64_t nonce{42};
+    CBlockHeaderAndShortTxIDs encoded{block, nonce};
+    DataStream stream;
+    stream << encoded;
+    auto prefix = stream;
+    CBlockHeader header;
+    uint64_t decoded_nonce{0};
+    std::vector<unsigned char> signature;
+    prefix >> header >> decoded_nonce >> signature;
+    BOOST_CHECK(header.GetHash() == block.GetHash());
+    BOOST_CHECK_EQUAL(decoded_nonce, nonce);
+    BOOST_CHECK(signature == block.vchBlockSig);
+    CBlockHeaderAndShortTxIDs decoded;
+    stream >> decoded;
+    BOOST_CHECK(stream.empty());
+    BOOST_CHECK(decoded.vchBlockSig == block.vchBlockSig);
+    auto& pool = *Assert(m_node.mempool);
+    LOCK2(cs_main, pool.cs);
+    PartiallyDownloadedBlock partial{&pool};
+    // Test transport separately from contextual consensus validity.
+    partial.m_check_block_mutated_mock = [](const CBlock&, bool) { return false; };
+    BOOST_REQUIRE(partial.InitData(decoded, empty_extra_txn) == READ_STATUS_OK);
+    CBlock restored;
+    BOOST_REQUIRE(partial.FillBlock(restored, {block.vtx[1]}, false) == READ_STATUS_OK);
+    BOOST_CHECK(restored.GetHash() == block.GetHash());
+    BOOST_CHECK(restored.vchBlockSig == block.vchBlockSig);
+    BOOST_CHECK(restored.IsProofOfStake());
+}
 BOOST_AUTO_TEST_SUITE_END()
