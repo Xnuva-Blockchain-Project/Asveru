@@ -19,6 +19,27 @@ inline StakeHash stake_bytes(const uint256& value)
     return result;
 }
 
+// Hopium uses the first coinstake input's transaction ID as the kernel
+// for the next stake modifier; PoW uses the historical block ID.
+inline std::optional<uint256> next_stake_modifier(
+    const CBlock& block,const CBlockIndex* parent,
+    const std::optional<uint256>& previous)
+{
+    if (!parent) {
+        if (!block.hashPrevBlock.IsNull() || previous) return {};
+        return uint256{};
+    }
+    if (!previous || block.hashPrevBlock!=parent->GetBlockHash() ||
+        block.vtx.empty() || !block.vtx[0] ||
+        (block.vtx.size()>1 && !block.vtx[1])) return {};
+    const auto kernel=block.IsProofOfStake()
+        ? block.vtx[1]->vin[0].prevout.hash.ToUint256() : block.GetHash();
+    const auto bytes=xnuva::pos::modifier(stake_bytes(kernel),stake_bytes(*previous));
+    uint256 result;
+    std::copy(bytes.begin(),bytes.end(),result.begin());
+    return result;
+}
+
 // The origin reader must obtain the original transaction from the validated
 // ancestor block itself (or equivalent authenticated index), not a wallet cache.
 struct StakeOrigin {
