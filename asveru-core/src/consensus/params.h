@@ -97,6 +97,13 @@ struct Params {
     int64_t asveru_protocol_v3_time{1739371453};
     int64_t asveru_protocol_v3_1_time{4102437600};
     int asveru_stake_maturity{100};
+    int asveru_max_reorganization_depth{500};
+    // Historical Hopium compares active height to the incoming block height,
+    // not its parent height or the fork point. Keep the exact boundary.
+    constexpr bool AsveruReorganizationHeightAllowed(int active_height, int candidate_height) const
+    {
+        return int64_t{active_height} - int64_t{candidate_height} < asveru_max_reorganization_depth;
+    }
     int asveru_last_pow_height{100000000};
     bool asveru_no_pos_retarget{false};
     /**

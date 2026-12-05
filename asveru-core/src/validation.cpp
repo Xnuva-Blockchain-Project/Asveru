@@ -4315,8 +4315,15 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     assert(pindexPrev != nullptr);
     const int nHeight = pindexPrev->nHeight + 1;
 
-    // Check proof of work
+    // Preserve Hopium ContextualCheckBlockHeader's historical height cutoff.
+    // It applies to both proof types, before trusting a new header's work.
     const Consensus::Params& consensusParams = chainman.GetConsensus();
+    if (!consensusParams.AsveruReorganizationHeightAllowed(chainman.ActiveHeight(), nHeight)) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER,
+                             "bad-asveru-reorg-depth", "candidate height exceeds historical reorganization depth");
+    }
+
+    // Check proof of work
     if (full_block_stake.has_value()) {
         const auto kind = *full_block_stake ? asveru::consensus::ProofKind::stake
                                             : asveru::consensus::ProofKind::work;

@@ -9,6 +9,20 @@
 using namespace asveru::consensus;
 
 BOOST_AUTO_TEST_SUITE(asveru_hybrid_target_tests)
+BOOST_AUTO_TEST_CASE(historical_reorganization_height_boundary)
+{
+    Consensus::Params policy{};
+    // Mainnet and testnet use 500; historical regtest uses 50.
+    for (const int limit : {500, 50}) {
+        policy.asveru_max_reorganization_depth = limit;
+        BOOST_CHECK(policy.AsveruReorganizationHeightAllowed(1000, 1001));
+        BOOST_CHECK(policy.AsveruReorganizationHeightAllowed(1000, 1000));
+        BOOST_CHECK(policy.AsveruReorganizationHeightAllowed(1000, 1000 - limit + 1));
+        BOOST_CHECK(!policy.AsveruReorganizationHeightAllowed(1000, 1000 - limit));
+        BOOST_CHECK(!policy.AsveruReorganizationHeightAllowed(1000, 1000 - limit - 1));
+        BOOST_CHECK(policy.AsveruReorganizationHeightAllowed(-1, 0));
+    }
+}
 BOOST_AUTO_TEST_CASE(historical_mixed_ancestry)
 {
     constexpr uint32_t bits = 0x1d00ffff;
