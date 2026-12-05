@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <init.h>
+#include <xnuva-build-config.h>
 #include <interfaces/chain.h>
 #include <interfaces/echo.h>
 #include <interfaces/init.h>
@@ -16,7 +17,7 @@
 
 namespace init {
 namespace {
-const char* EXE_NAME = "aurzola-qt";
+const char* EXE_NAME = XNUVA_EXECUTABLE_GUI;
 
 class MonolithicGuiInit : public interfaces::Init
 {

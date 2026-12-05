@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <init.h>
+#include <xnuva-build-config.h>
 #include <interfaces/chain.h>
 #include <interfaces/echo.h>
 #include <interfaces/init.h>
@@ -18,7 +19,7 @@ using node::NodeContext;
 
 namespace init {
 namespace {
-const char* EXE_NAME = "aurzolad";
+const char* EXE_NAME = XNUVA_EXECUTABLE_DAEMON;
 
 class DaemonInit : public interfaces::Init
 {

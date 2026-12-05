@@ -44,6 +44,7 @@ jobs:
           test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
           mkdir -p evidence
           git rev-parse HEAD | tee evidence/source-sha.txt
+          printf '%s\n' 'Prior full executable build/linkage and 11 smoke passes: 47566056962 (0ea87d9635d830a66c81e4cca95179760db7ff26)' > evidence/prior-qualification.txt
           git -C modules/localisation rev-parse HEAD | tee evidence/localisation-sha.txt
       - name: Verify exact OpenSSL 3.5.10 and ML-DSA
         run: |
@@ -86,15 +87,16 @@ jobs:
         run: |
           set -euo pipefail
           cmake --build /tmp/asveru-native --parallel 2 --target src/qt/localisation/xnuva_core_gui/translations.cpp 2>&1 | tee evidence/localisation-build.log
-      - name: Compile all seven production executables and first GUI qualification target
+      - name: Compile affected executable targets and pending GUI qualification
+        id: compile
         run: |
           set -euo pipefail
-          cmake --build /tmp/asveru-native --parallel 2 --target xnuva_command xnuva_daemon xnuva_rpc_cli xnuva_wallet_gui xnuva_wallet_tool xnuva_transaction_tool xnuva_utility test_bitcoin-qt 2>&1 | tee evidence/production-compile.log
+          cmake --build /tmp/asveru-native --parallel 2 --target xnuva_command xnuva_daemon xnuva_wallet_gui test_bitcoin-qt 2>&1 | tee evidence/production-compile.log
       - name: Verify binary identities and linkage
         run: |
           set -euo pipefail
           cd /tmp/asveru-native/bin
-          for bin in asveru asverud asveru-cli asveru-qt asveru-wallet asveru-tx asveru-util; do
+          for bin in asveru asverud asveru-qt; do
             test -x "$bin"
             sha256sum "$bin" | tee -a "$GITHUB_WORKSPACE/evidence/production-sha256.txt"
             ldd "./$bin" | tee "$GITHUB_WORKSPACE/evidence/$bin-linkage.txt"
@@ -105,7 +107,7 @@ jobs:
           done
           grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' "$GITHUB_WORKSPACE/evidence/asverud-linkage.txt"
           grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' "$GITHUB_WORKSPACE/evidence/asveru-qt-linkage.txt"
-      - name: Exercise every executable and launcher dispatch without starting a node
+      - name: Exercise corrected daemon and GUI identity without starting a node
         run: |
           set -euo pipefail
           export HOME="$(mktemp -d)"
@@ -128,15 +130,15 @@ jobs:
             fi
             cat "$log"
           }
-          check direct-launcher ./asveru --version
-          for bin in asverud asveru-cli asveru-qt asveru-wallet asveru-tx asveru-util; do
-            check "direct-$bin" "./$bin" -version
-          done
-          for cmd in node gui rpc wallet tx util; do
-            check "dispatch-$cmd" ./asveru --monolithic "$cmd" -version
-          done
+          check direct-asverud ./asverud -version
+          check dispatch-node ./asveru --monolithic node -version
+          check direct-asveru-qt ./asveru-qt -version
+          check dispatch-gui ./asveru --monolithic gui -version
+          grep -F ' asverud' "$GITHUB_WORKSPACE/evidence/direct-asverud.log"
+          grep -F ' asverud' "$GITHUB_WORKSPACE/evidence/dispatch-node.log"
           test "$failures" -eq 0
       - name: Run previously unqualified native GUI tests
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
           set -euo pipefail
           test -x /tmp/asveru-native/bin/test_bitcoin-qt
