@@ -98,12 +98,12 @@ inline xnuva::pos::StakeResult check_native_stake(
 {
     using namespace xnuva::pos;
     if (!parent || parent->nHeight<0 || !modifier || !expected_bits ||
-        !origin || !block.IsProofOfStake() || !block.vtx[1] ||
+        !origin || block.vtx.size()<2 || !block.vtx[1] || !block.IsProofOfStake() ||
         block.hashPrevBlock!=parent->GetBlockHash() ||
         view.GetBestBlock()!=parent->GetBlockHash()) return StakeResult::invalid_context;
     const auto& tx=*block.vtx[1];
-    // Version-2 legacy transactions omit nTime. The historical caller's
-    // effective timestamp semantics must be replay-qualified.
+    // Legacy ConnectBlock uses the coinstake time, or the block time when
+    // the transaction omits it. The caller must preserve the V3 activation gate.
     const uint32_t time=tx.nTime?tx.nTime:block.nTime;
     const auto& prevout=tx.vin[0].prevout;
     const StakeContext context{stake_bytes(parent->GetBlockHash()),stake_bytes(*modifier),
