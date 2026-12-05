@@ -37,7 +37,7 @@ BOOST_AUTO_TEST_CASE(asveru_mempool_network_reward_maturity)
         const int maturity = regtest ? 10 : 100;
         BOOST_REQUIRE_EQUAL(params->GetConsensus().asveru_reward_maturity, maturity);
         CTxMemPool::Options opts;
-        BOOST_REQUIRE(bool(node::ApplyArgsManOptions(*m_node.args, *params, opts)));
+        BOOST_REQUIRE(bool(::ApplyArgsManOptions(*m_node.args, *params, opts)));
         BOOST_REQUIRE_EQUAL(opts.reward_maturity, maturity);
         opts.check_ratio = 1;
         bilingual_str error;
@@ -47,7 +47,7 @@ BOOST_AUTO_TEST_CASE(asveru_mempool_network_reward_maturity)
         CCoinsViewCache view{&base};
         LOCK(::cs_main);
         for (const bool coinstake : {false, true}) {
-            const COutPoint prev{Txid::FromUint256(uint256{coinstake ? "0000000000000000000000000000000000000000000000000000000000000002" : "0000000000000000000000000000000000000000000000000000000000000001"}), 0};
+            const COutPoint prev{Txid::FromUint256(uint256{static_cast<uint8_t>(coinstake ? 2 : 1)}), 0};
             const CTxOut output{2 * COIN, CScript() << OP_TRUE};
             view.AddCoin(prev, Coin{output, 1, !coinstake, coinstake}, false);
             CMutableTransaction spend;

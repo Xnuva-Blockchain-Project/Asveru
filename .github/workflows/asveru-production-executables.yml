@@ -83,15 +83,19 @@ jobs:
           set -euo pipefail
           python3 -B programme/qualification/asveru/production_preflight.py /tmp/asveru-native | tee evidence/preflight.json
           cp /tmp/asveru-native/CMakeCache.txt evidence/CMakeCache.txt
+      - name: Compile changed regression translation unit before bulk compilation
+        run: |
+          set -euo pipefail
+          cmake --build /tmp/asveru-native --parallel 2 --target src/test/CMakeFiles/test_bitcoin.dir/mempool_tests.cpp.o 2>&1 | tee evidence/early-mempool-compile.log
       - name: Validate and generate pinned GUI localisation before full compilation
         run: |
           set -euo pipefail
           cmake --build /tmp/asveru-native --parallel 2 --target src/qt/localisation/xnuva_core_gui/translations.cpp 2>&1 | tee evidence/localisation-build.log
-      - name: Compile affected native mempool and GUI regression targets
+      - name: Compile outstanding GUI wallet target
         id: compile
         run: |
           set -euo pipefail
-          cmake --build /tmp/asveru-native --parallel 2 --target test_bitcoin-qt test_bitcoin 2>&1 | tee evidence/production-compile.log
+          cmake --build /tmp/asveru-native --parallel 2 --target test_bitcoin-qt 2>&1 | tee evidence/production-compile.log
       - name: Verify GUI test linkage and retain prior smoke qualification
         run: |
           set -euo pipefail
@@ -101,13 +105,6 @@ jobs:
           if grep -F 'not found' evidence/gui-test-linkage.txt; then exit 1; fi
           grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' evidence/gui-test-linkage.txt
           printf '%s\n' 'Prior daemon and GUI smoke PASS: run 47568028942, candidate 75482c2ceb203266bdb52d854591606addb0af4f' >> evidence/prior-qualification.txt
-      - name: Verify network-specific maturity consistency regression
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          test -x /tmp/asveru-native/bin/test_bitcoin
-          sha256sum /tmp/asveru-native/bin/test_bitcoin | tee evidence/native-test-sha256.txt
-          /tmp/asveru-native/bin/test_bitcoin --run_test=mempool_tests/asveru_mempool_network_reward_maturity --log_level=test_suite --report_level=detailed 2>&1 | tee evidence/mempool-maturity.log
       - name: Run only outstanding wallet suite
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
@@ -142,6 +139,19 @@ jobs:
           done
           cat evidence/gui-suite-results.tsv
           test "$failures" -eq 0
+      - name: Compile native regression executable after wallet result
+        id: native_compile
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          cmake --build /tmp/asveru-native --parallel 2 --target test_bitcoin 2>&1 | tee evidence/native-compile.log
+      - name: Verify network-specific maturity consistency regression
+        if: ${{ !cancelled() && steps.native_compile.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          test -x /tmp/asveru-native/bin/test_bitcoin
+          sha256sum /tmp/asveru-native/bin/test_bitcoin | tee evidence/native-test-sha256.txt
+          /tmp/asveru-native/bin/test_bitcoin --run_test=mempool_tests/asveru_mempool_network_reward_maturity --log_level=test_suite --report_level=detailed 2>&1 | tee evidence/mempool-maturity.log
       - name: Retain production executable evidence
         if: always()
         uses: actions/upload-artifact@v4
