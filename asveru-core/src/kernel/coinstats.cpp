@@ -47,7 +47,9 @@ template <typename T>
 static void TxOutSer(T& ss, const COutPoint& outpoint, const Coin& coin)
 {
     ss << outpoint;
-    ss << static_cast<uint32_t>((coin.nHeight << 1) + coin.fCoinBase);
+    // Commit to coinstake provenance as well as height and coinbase status.
+    // Asveru's development UTXO commitments must be rebuilt for this format.
+    ss << coin.MetadataCode();
     ss << coin.out;
 }
 

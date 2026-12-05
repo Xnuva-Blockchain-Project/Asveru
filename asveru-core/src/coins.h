@@ -28,7 +28,8 @@
  * A UTXO entry.
  *
  * Serialized format:
- * - VARINT((coinbase ? 1 : 0) | (height << 1))
+ * - VARINT((coinbase ? 1 : 0) | (height << 1) | (coinstake ? 1ULL << 32 : 0))
+ *   Ordinary and coinbase records retain their existing byte encoding.
  * - the non-spent CTxOut (via TxOutCompression)
  */
 class Coin
@@ -42,14 +43,16 @@ public:
 
     //! at which height this containing transaction was included in the active block chain
     uint32_t nHeight : 31;
+    bool fCoinStake{false};
 
     //! construct a Coin from a CTxOut and height/coinbase information.
-    Coin(CTxOut&& outIn, int nHeightIn, bool fCoinBaseIn) : out(std::move(outIn)), fCoinBase(fCoinBaseIn), nHeight(nHeightIn) {}
-    Coin(const CTxOut& outIn, int nHeightIn, bool fCoinBaseIn) : out(outIn), fCoinBase(fCoinBaseIn),nHeight(nHeightIn) {}
+    Coin(CTxOut&& outIn, int nHeightIn, bool fCoinBaseIn, bool fCoinStakeIn = false) : out(std::move(outIn)), fCoinBase(fCoinBaseIn), nHeight(nHeightIn), fCoinStake(fCoinStakeIn) {}
+    Coin(const CTxOut& outIn, int nHeightIn, bool fCoinBaseIn, bool fCoinStakeIn = false) : out(outIn), fCoinBase(fCoinBaseIn), nHeight(nHeightIn), fCoinStake(fCoinStakeIn) {}
 
     void Clear() {
         out.SetNull();
         fCoinBase = false;
+        fCoinStake = false;
         nHeight = 0;
     }
 
@@ -60,20 +63,35 @@ public:
         return fCoinBase;
     }
 
+    bool IsCoinStake() const { return fCoinStake; }
+    bool RequiresRewardMaturity() const { return IsCoinBase() || IsCoinStake(); }
+
+    static constexpr uint64_t STAKE_METADATA_BIT{uint64_t{1} << 32};
+    uint64_t MetadataCode() const {
+        return uint64_t{nHeight} * 2 + fCoinBase + (fCoinStake ? STAKE_METADATA_BIT : 0);
+    }
+    void SetMetadataCode(uint64_t code) {
+        if (code >= 2 * STAKE_METADATA_BIT || ((code & STAKE_METADATA_BIT) && (code & 1))) {
+            throw std::ios_base::failure("invalid Asveru coin metadata");
+        }
+        fCoinStake = (code & STAKE_METADATA_BIT) != 0;
+        fCoinBase = code & 1;
+        nHeight = static_cast<uint32_t>(code & (STAKE_METADATA_BIT - 1)) >> 1;
+    }
+
     template<typename Stream>
     void Serialize(Stream &s) const {
         assert(!IsSpent());
-        uint32_t code = nHeight * uint32_t{2} + fCoinBase;
+        uint64_t code = MetadataCode();
         ::Serialize(s, VARINT(code));
         ::Serialize(s, Using<TxOutCompression>(out));
     }
 
     template<typename Stream>
     void Unserialize(Stream &s) {
-        uint32_t code = 0;
+        uint64_t code = 0;
         ::Unserialize(s, VARINT(code));
-        nHeight = code >> 1;
-        fCoinBase = code & 1;
+        SetMetadataCode(code);
         ::Unserialize(s, Using<TxOutCompression>(out));
     }
 

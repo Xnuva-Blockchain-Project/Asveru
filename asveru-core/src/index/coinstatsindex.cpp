@@ -100,7 +100,7 @@ CoinStatsIndex::CoinStatsIndex(std::unique_ptr<interfaces::Chain> chain, size_t 
         LogWarning("Old version of coinstatsindex found at %s. This folder can be safely deleted unless you " \
             "plan to downgrade your node to version 29 or lower.", fs::PathToString(old_path));
     }
-    fs::path path{gArgs.GetDataDirNet() / "indexes" / "coinstatsindex"};
+    fs::path path{gArgs.GetDataDirNet() / "indexes" / "asveru-coinstatsindex-v2"};
     fs::create_directories(path);
 
     m_db = std::make_unique<CoinStatsIndex::DB>(path / "db", n_cache_size, f_memory, f_wipe);
@@ -108,7 +108,9 @@ CoinStatsIndex::CoinStatsIndex(std::unique_ptr<interfaces::Chain> chain, size_t 
 
 bool CoinStatsIndex::CustomAppend(const interfaces::BlockInfo& block)
 {
-    const CAmount block_subsidy{GetBlockSubsidy(block.height, Params().GetConsensus())};
+    // Reporting allowance, not the authoritative cumulative issuance total.
+    const CAmount block_subsidy{block.data && block.data->IsProofOfStake()
+        ? 5 * COIN : GetBlockSubsidy(block.height, Params().GetConsensus())};
     m_total_subsidy += block_subsidy;
 
     // Ignore genesis block
@@ -134,7 +136,7 @@ bool CoinStatsIndex::CustomAppend(const interfaces::BlockInfo& block)
 
             for (uint32_t j = 0; j < tx->vout.size(); ++j) {
                 const CTxOut& out{tx->vout[j]};
-                const Coin coin{out, block.height, is_coinbase};
+                const Coin coin{out, block.height, is_coinbase, tx->IsCoinStake()};
                 const COutPoint outpoint{tx->GetHash(), j};
 
                 // Skip unspendable coins
@@ -362,7 +364,7 @@ bool CoinStatsIndex::RevertBlock(const interfaces::BlockInfo& block)
         for (uint32_t j = 0; j < tx->vout.size(); ++j) {
             const CTxOut& out{tx->vout[j]};
             const COutPoint outpoint{tx->GetHash(), j};
-            const Coin coin{out, block.height, is_coinbase};
+            const Coin coin{out, block.height, is_coinbase, tx->IsCoinStake()};
 
             if (!coin.out.scriptPubKey.IsUnspendable()) {
                 RemoveCoinHash(m_muhash, outpoint, coin);

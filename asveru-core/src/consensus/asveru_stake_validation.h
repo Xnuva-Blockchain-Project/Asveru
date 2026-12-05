@@ -86,7 +86,9 @@ public:
         if (!record || !record->transaction || record->block_id!=ancestor->GetBlockHash() ||
             record->transaction->GetHash()!=prevout.hash ||
             output>=record->transaction->vout.size() ||
-            record->transaction->vout[output]!=coin.out) return {};
+            record->transaction->vout[output]!=coin.out ||
+            record->transaction->IsCoinBase()!=coin.IsCoinBase() ||
+            record->transaction->IsCoinStake()!=coin.IsCoinStake()) return {};
         return xnuva::pos::StakeOutput{coin.nHeight,coin.out.nValue,
             record->transaction->nTime,ancestor->nTime};
     }

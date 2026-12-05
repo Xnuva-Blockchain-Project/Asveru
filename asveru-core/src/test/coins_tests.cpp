@@ -35,6 +35,7 @@ bool operator==(const Coin &a, const Coin &b) {
     // Empty Coin objects are always equal.
     if (a.IsSpent() && b.IsSpent()) return true;
     return a.fCoinBase == b.fCoinBase &&
+           a.fCoinStake == b.fCoinStake &&
            a.nHeight == b.nHeight &&
            a.out == b.out;
 }
@@ -565,6 +566,41 @@ BOOST_AUTO_TEST_CASE(ccoins_serialization)
         BOOST_CHECK_MESSAGE(false, "We should have thrown");
     } catch (const std::ios_base::failure&) {
     }
+}
+
+BOOST_AUTO_TEST_CASE(asveru_coinstake_metadata)
+{
+    const Coin original{CTxOut{25 * COIN, CScript() << OP_TRUE}, 123, false, true};
+    DataStream coins_bytes{};
+    coins_bytes << original;
+    Coin restored;
+    coins_bytes >> restored;
+    BOOST_CHECK(restored == original);
+    BOOST_CHECK(restored.IsCoinStake());
+    BOOST_CHECK(!restored.IsCoinBase());
+    BOOST_CHECK(restored.RequiresRewardMaturity());
+
+    CTxUndo undo;
+    undo.vprevout.push_back(original);
+    DataStream undo_bytes{};
+    undo_bytes << undo;
+    CTxUndo decoded;
+    undo_bytes >> decoded;
+    BOOST_REQUIRE_EQUAL(decoded.vprevout.size(), 1U);
+    BOOST_CHECK(decoded.vprevout.front() == original);
+
+    CCoinsView base;
+    CCoinsViewCache view(&base);
+    const COutPoint outpoint{Txid::FromUint256(uint256{"01"}), 0};
+    BOOST_CHECK_EQUAL(ApplyTxInUndo(std::move(decoded.vprevout.front()), view, outpoint), 0);
+    BOOST_CHECK(view.AccessCoin(outpoint) == original);
+
+    Coin ordinary{original.out, 123, false};
+    BOOST_CHECK(!ordinary.RequiresRewardMaturity());
+    BOOST_CHECK(ordinary.MetadataCode() != original.MetadataCode());
+    restored.Clear();
+    BOOST_CHECK(!restored.IsCoinStake());
+    BOOST_CHECK(!restored.RequiresRewardMaturity());
 }
 
 const static COutPoint OUTPOINT;

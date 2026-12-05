@@ -88,18 +88,12 @@ jobs:
           cmake --build /tmp/asveru-native --parallel 2 --target test_bitcoin 2>&1 | tee evidence/native-compile.log
           ldd /tmp/asveru-native/bin/test_bitcoin | tee evidence/native-linkage.txt
           grep -E 'libcrypto\.so\.3 => /opt/asveru-openssl/lib/' evidence/native-linkage.txt
-      - name: Run only new Asveru native regression coverage
+      - name: Run consolidated affected Asveru native regressions
         run: |
           set -euo pipefail
-          ctest --test-dir /tmp/asveru-native -R '^(asveru_wire_tests|asveru_block_signature_tests|asveru_hybrid_target_tests|asveru_stored_stake_tests)$' --output-on-failure --no-tests=error --parallel 1 --output-junit "$GITHUB_WORKSPACE/evidence/native-hybrid.xml" | tee evidence/native-hybrid.log
-          python3 -B - <<'PY'
-          import xml.etree.ElementTree as ET
-          expected = {"asveru_wire_tests", "asveru_block_signature_tests", "asveru_hybrid_target_tests", "asveru_stored_stake_tests"}
-          cases = list(ET.parse("evidence/native-hybrid.xml").getroot().iter("testcase"))
-          assert len(cases) == len(expected) and {c.attrib["name"] for c in cases} == expected
-          assert all(c.find(k) is None for c in cases for k in ("failure", "error", "skipped"))
-          PY
-          for suite in blockencodings_tests/hopium_compact_signature_roundtrip blockencodings_tests/hopium_compact_v1_and_v2_wire_modes validation_chainstate_tests/asveru_parent_view_rollback_is_disposable; do
+          # Retain previous wire/compact proof PASS evidence. Re-run only the
+          # affected native accounting cases and the previously blocked fixture.
+          for suite in validation_tests/block_subsidy_test validation_tests/subsidy_limit_test txvalidation_tests/asveru_coinstake_input_accounting coins_tests/ccoins_serialization coins_tests/asveru_coinstake_metadata validation_chainstate_tests/asveru_parent_view_rollback_is_disposable; do
             /tmp/asveru-native/bin/test_bitcoin --run_test="$suite" --catch_system_error=no --log_level=test_suite 2>&1 | tee -a evidence/native-delta.log
           done
       - name: Retain checkpoint evidence

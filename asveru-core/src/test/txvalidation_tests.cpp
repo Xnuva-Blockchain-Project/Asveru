@@ -88,6 +88,19 @@ BOOST_AUTO_TEST_CASE(asveru_coinstake_input_accounting)
     BOOST_CHECK(!Consensus::CheckTxInputs(ordinary, overspend, view, 101, fee));
     TxValidationState wrong_context;
     BOOST_CHECK(!Consensus::CheckTxInputs(ordinary, wrong_context, view, 101, fee, &principal));
+
+    // Persisted coinstake outputs must obey the same maturity as coinbase.
+    const COutPoint earned{tx.GetHash(), 1};
+    view.AddCoin(earned, Coin{tx.vout[1], 10, false, true}, false);
+    CMutableTransaction spend;
+    spend.vin.emplace_back(earned);
+    spend.vout.emplace_back(24 * COIN, CScript() << OP_TRUE);
+    const CTransaction spend_tx{spend};
+    TxValidationState immature;
+    BOOST_CHECK(!Consensus::CheckTxInputs(spend_tx, immature, view, 109, fee));
+    TxValidationState mature;
+    BOOST_REQUIRE(Consensus::CheckTxInputs(spend_tx, mature, view, 110, fee));
+    BOOST_CHECK_EQUAL(fee, COIN);
 }
 
 // Generate a number of random, nonexistent outpoints.
