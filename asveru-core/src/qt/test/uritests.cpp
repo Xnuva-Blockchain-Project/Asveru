@@ -18,9 +18,9 @@ void URITests::uriTests()
     SendCoinsRecipient rv;
     QUrl uri;
 
-    // Historical Europa payment URI compatibility.
+    // Historical Hopium payment URI compatibility.
     QVERIFY(GUIUtil::parseBitcoinURI(
-        QUrl(QString("europa:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1")),
+        QUrl(QString("hopium:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1")),
         &rv));
     QVERIFY(rv.amount == 100000000);
 
@@ -29,84 +29,91 @@ void URITests::uriTests()
         QUrl(QString("denzuve:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1")),
         nullptr));
 
+    QVERIFY(!GUIUtil::parseBitcoinURI(
+        QUrl(QString("europa:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1")),
+        nullptr));
+    QVERIFY(!GUIUtil::parseBitcoinURI(
+        QUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1")),
+        nullptr));
+
     // Legacy URIs retain required-parameter validation.
     QVERIFY(!GUIUtil::parseBitcoinURI(
-        QUrl(QString("europa:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?req-unknown=1")),
+        QUrl(QString("hopium:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?req-unknown=1")),
         &rv));
 
     QVERIFY(!GUIUtil::parseBitcoinURI(QUrl(QString("bitcoin:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1")), nullptr));
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?req-dontexist="));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?req-dontexist="));
     QVERIFY(!GUIUtil::parseBitcoinURI(uri, &rv));
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?dontexist="));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?dontexist="));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.label == QString());
     QVERIFY(rv.amount == 0);
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?label=Wikipedia Example Address"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?label=Wikipedia Example Address"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.label == QString("Wikipedia Example Address"));
     QVERIFY(rv.amount == 0);
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=0.001"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=0.001"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.label == QString());
     QVERIFY(rv.amount == 100000);
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1.001"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1.001"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.label == QString());
     QVERIFY(rv.amount == 100100000);
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&label=Wikipedia Example"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&label=Wikipedia Example"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.amount == 10000000000LL);
     QVERIFY(rv.label == QString("Wikipedia Example"));
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?message=Wikipedia Example Address"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?message=Wikipedia Example Address"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.label == QString());
 
-    QVERIFY(GUIUtil::parseBitcoinURI("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?message=Wikipedia Example Address", &rv));
+    QVERIFY(GUIUtil::parseBitcoinURI("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?message=Wikipedia Example Address", &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.label == QString());
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?req-message=Wikipedia Example Address"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?req-message=Wikipedia Example Address"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
 
     // Commas in amounts are not allowed.
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1,000&label=Wikipedia Example"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1,000&label=Wikipedia Example"));
     QVERIFY(!GUIUtil::parseBitcoinURI(uri, &rv));
 
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1,000.0&label=Wikipedia Example"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=1,000.0&label=Wikipedia Example"));
     QVERIFY(!GUIUtil::parseBitcoinURI(uri, &rv));
 
     // There are two amount specifications. The last value wins.
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&amount=200&label=Wikipedia Example"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&amount=200&label=Wikipedia Example"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.amount == 20000000000LL);
     QVERIFY(rv.label == QString("Wikipedia Example"));
 
     // The first amount value is correct. However, the second amount value is not valid. Hence, the URI is not valid.
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&amount=1,000&label=Wikipedia Example"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&amount=1,000&label=Wikipedia Example"));
     QVERIFY(!GUIUtil::parseBitcoinURI(uri, &rv));
 
     // Test label containing a question mark ('?').
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&label=?"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&label=?"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.amount == 10000000000LL);
     QVERIFY(rv.label == QString("?"));
 
     // Escape sequences are not supported.
-    uri.setUrl(QString("aurzola:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&label=%3F"));
+    uri.setUrl(QString("asveru:175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W?amount=100&label=%3F"));
     QVERIFY(GUIUtil::parseBitcoinURI(uri, &rv));
     QVERIFY(rv.address == QString("175tWpb8K1S7NmH4Zx6rewF9WQrcZv245W"));
     QVERIFY(rv.amount == 10000000000LL);
@@ -135,11 +142,11 @@ void URITests::addressValidatorIdentity()
 void URITests::denominationIdentity()
 {
     using Unit = CurrencyUnit;
-    QCOMPARE(CurrencyUnits::longName(Unit::BTC), QString("AUZV"));
-    QCOMPARE(CurrencyUnits::longName(Unit::mBTC), QString("mAUZV"));
-    QCOMPARE(CurrencyUnits::shortName(Unit::uBTC), QString::fromUtf8("µAUZV"));
-    QCOMPARE(CurrencyUnits::longName(Unit::SAT), QString("Princeps"));
-    QCOMPARE(CurrencyUnits::description(Unit::BTC), QString("Aurzola"));
+    QCOMPARE(CurrencyUnits::longName(Unit::BTC), QString("ASVR"));
+    QCOMPARE(CurrencyUnits::longName(Unit::mBTC), QString("mASVR"));
+    QCOMPARE(CurrencyUnits::shortName(Unit::uBTC), QString::fromUtf8("µASVR"));
+    QCOMPARE(CurrencyUnits::longName(Unit::SAT), QString("Prince"));
+    QCOMPARE(CurrencyUnits::description(Unit::BTC), QString("Asveru"));
     const auto units = CurrencyUnits::availableUnits();
     QCOMPARE(units.size(), qsizetype(4));
     const qint64 factors[] = {100000000, 100000, 100, 1};

@@ -189,12 +189,12 @@ std::unique_ptr<const CChainParams> CChainParams::TestNet()
 
 std::unique_ptr<const CChainParams> CChainParams::TestNet4()
 {
-    throw std::runtime_error("Bitcoin testnet4 is not a TAO Revival network");
+    throw std::runtime_error("Bitcoin testnet4 is not an Asveru network");
 }
 
 std::unique_ptr<const CChainParams> CChainParams::SigNet(const SigNetOptions&)
 {
-    throw std::runtime_error("Signet is not a TAO Revival network");
+    throw std::runtime_error("Signet is not an Asveru network");
 }
 
 std::unique_ptr<const CChainParams> CChainParams::RegTest(const RegTestOptions&)

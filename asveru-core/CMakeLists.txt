@@ -37,7 +37,7 @@ set(CLIENT_VERSION_BUILD 0)
 set(CLIENT_VERSION_RC 0)
 set(CLIENT_VERSION_IS_RELEASE "false")
 
-# Independent Aurzola public release identity.
+# Independent Asveru public release identity.
 # CLIENT_VERSION_* retains the inherited compatibility
 # numbering until a separately qualified migration.
 set(AURZOLA_RELEASE_VERSION "1.0.0-transition3-dev")
@@ -61,8 +61,8 @@ set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES
 
 project(BitcoinCore
   VERSION ${CLIENT_VERSION_MAJOR}.${CLIENT_VERSION_MINOR}.${CLIENT_VERSION_BUILD}
-  DESCRIPTION "Aurzola cryptocurrency client software"
-  HOMEPAGE_URL "https://github.com/Xnuva-Blockchain-Project/Aurzola"
+  DESCRIPTION "Asveru cryptocurrency client software"
+  HOMEPAGE_URL "https://github.com/Xnuva-Blockchain-Project/Asveru"
   LANGUAGES NONE
 )
 

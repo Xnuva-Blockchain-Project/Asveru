@@ -1,0 +1,152 @@
+name: Asveru production executable and identity qualification
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - '.github/workflows/asveru-production-executables.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: asveru-production-executables
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  QT_QPA_PLATFORM: offscreen
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install established Denzuve qualification dependencies
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkgconf python3 perl libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate and historical reference
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = refs/heads/development/asveru-profundus
+          legacy=3362dbe5bb13a0e0049dcec3cc2a38f4a09afddb
+          git merge-base --is-ancestor "$legacy" HEAD
+          test "$(git rev-parse HEAD:legacy-source)" = "$(git rev-parse "$legacy^{tree}")"
+          git submodule update --init modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
+          mkdir -p evidence
+          git rev-parse HEAD | tee evidence/source-sha.txt
+          git -C modules/localisation rev-parse HEAD | tee evidence/localisation-sha.txt
+      - name: Verify exact OpenSSL 3.5.10 and ML-DSA
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch openssl-3.5.10 https://github.com/openssl/openssl.git /tmp/asveru-openssl-source
+          test "$(git -C /tmp/asveru-openssl-source rev-parse HEAD)" = 938b2b47eb2a7c2d12fd0f23aa14b560249883ca
+          cd /tmp/asveru-openssl-source
+          ./Configure linux-x86_64 shared no-tests --prefix=/opt/asveru-openssl --libdir=lib
+          make -j2
+          make install_sw
+          cd "$GITHUB_WORKSPACE"
+          export LD_LIBRARY_PATH=/opt/asveru-openssl/lib
+          /opt/asveru-openssl/bin/openssl version | tee evidence/openssl-version.txt
+          grep -E '^OpenSSL 3\.5\.10([[:space:]]|$)' evidence/openssl-version.txt
+          /opt/asveru-openssl/bin/openssl list -signature-algorithms | tee evidence/openssl-signatures.txt
+          for alg in ML-DSA-44 ML-DSA-65 ML-DSA-87; do grep -F "$alg" evidence/openssl-signatures.txt; done
+          echo "LD_LIBRARY_PATH=/opt/asveru-openssl/lib" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=/opt/asveru-openssl/lib/pkgconfig" >> "$GITHUB_ENV"
+      - name: Configure required native features ON
+        run: |
+          set -euo pipefail
+          cmake -G Ninja -S asveru-core -B /tmp/asveru-native -DCMAKE_BUILD_TYPE=Release \
+            -DASVERU_PRODUCTION_QUALIFICATION=ON -DXNUVA_ENABLE_RANDOMX=ON \
+            -DAURZOLA_NATIVE_CPU_MINING=ON -DAURZOLA_ENABLE_QUANTUMSHIELD=ON \
+            -DENABLE_WALLET=ON -DBUILD_TESTS=ON -DBUILD_GUI=ON -DBUILD_GUI_TESTS=ON \
+            -DBUILD_BITCOIN_BIN=ON -DBUILD_DAEMON=ON -DBUILD_CLI=ON \
+            -DBUILD_TX=ON -DBUILD_UTIL=ON -DBUILD_WALLET_TOOL=ON \
+            -DENABLE_IPC=OFF -DXNUVA_LEGACY_ARCHIVE_NAMES=OFF -DWITH_CCACHE=OFF \
+            -DOPENSSL_ROOT_DIR=/opt/asveru-openssl \
+            -DOPENSSL_CRYPTO_LIBRARY=/opt/asveru-openssl/lib/libcrypto.so \
+            -DOPENSSL_INCLUDE_DIR=/opt/asveru-openssl/include \
+            -DCMAKE_BUILD_RPATH=/opt/asveru-openssl/lib \
+            2>&1 | tee evidence/configure.log
+      - name: Fail fast on configured feature and dependency mismatch
+        run: |
+          set -euo pipefail
+          python3 -B programme/qualification/asveru/production_preflight.py /tmp/asveru-native | tee evidence/preflight.json
+          cp /tmp/asveru-native/CMakeCache.txt evidence/CMakeCache.txt
+      - name: Compile all seven production executables and first GUI qualification target
+        run: |
+          set -euo pipefail
+          cmake --build /tmp/asveru-native --parallel 2 --target xnuva_command xnuva_daemon xnuva_rpc_cli xnuva_wallet_gui xnuva_wallet_tool xnuva_transaction_tool xnuva_utility test_bitcoin-qt 2>&1 | tee evidence/production-compile.log
+      - name: Verify binary identities and linkage
+        run: |
+          set -euo pipefail
+          cd /tmp/asveru-native/bin
+          for bin in asveru asverud asveru-cli asveru-qt asveru-wallet asveru-tx asveru-util; do
+            test -x "$bin"
+            sha256sum "$bin" | tee -a "$GITHUB_WORKSPACE/evidence/production-sha256.txt"
+            ldd "./$bin" | tee "$GITHUB_WORKSPACE/evidence/$bin-linkage.txt"
+            if grep -F 'not found' "$GITHUB_WORKSPACE/evidence/$bin-linkage.txt"; then exit 1; fi
+            if grep -F 'libcrypto.so.3 =>' "$GITHUB_WORKSPACE/evidence/$bin-linkage.txt"; then
+              grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' "$GITHUB_WORKSPACE/evidence/$bin-linkage.txt"
+            fi
+          done
+          grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' "$GITHUB_WORKSPACE/evidence/asverud-linkage.txt"
+          grep -F 'libcrypto.so.3 => /opt/asveru-openssl/lib/' "$GITHUB_WORKSPACE/evidence/asveru-qt-linkage.txt"
+      - name: Exercise every executable and launcher dispatch without starting a node
+        run: |
+          set -euo pipefail
+          export HOME="$(mktemp -d)"
+          export XDG_CONFIG_HOME="$HOME/config"
+          export XDG_DATA_HOME="$HOME/data"
+          mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+          cd /tmp/asveru-native/bin
+          failures=0
+          printf 'check\tresult\texit_code\n' > "$GITHUB_WORKSPACE/evidence/production-smoke.tsv"
+          check() {
+            local label="$1"; shift
+            local log="$GITHUB_WORKSPACE/evidence/$label.log"
+            local rc=0
+            timeout 60 "$@" > "$log" 2>&1 || rc=$?
+            if [ "$rc" -eq 0 ] && grep -F 'Asveru' "$log" && ! grep -Ei 'aurzolad|aurzola-(cli|qt|wallet|util|tx)|Xnuva-Blockchain-Project/Aurzola' "$log"; then
+              printf '%s\tPASS\t0\n' "$label" | tee -a "$GITHUB_WORKSPACE/evidence/production-smoke.tsv"
+            else
+              printf '%s\tFAIL\t%s\n' "$label" "$rc" | tee -a "$GITHUB_WORKSPACE/evidence/production-smoke.tsv"
+              failures=$((failures+1))
+            fi
+            cat "$log"
+          }
+          check direct-launcher ./asveru --version
+          for bin in asverud asveru-cli asveru-qt asveru-wallet asveru-tx asveru-util; do
+            check "direct-$bin" "./$bin" -version
+          done
+          for cmd in node gui rpc wallet tx util; do
+            check "dispatch-$cmd" ./asveru --monolithic "$cmd" -version
+          done
+          test "$failures" -eq 0
+      - name: Run previously unqualified native GUI tests
+        if: always()
+        run: |
+          set -euo pipefail
+          test -x /tmp/asveru-native/bin/test_bitcoin-qt
+          export HOME="$(mktemp -d)"
+          export XDG_CONFIG_HOME="$HOME/config"
+          export XDG_DATA_HOME="$HOME/data"
+          mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+          ctest --test-dir /tmp/asveru-native --output-on-failure -R '^test_bitcoin-qt$' 2>&1 | tee evidence/gui-tests.log
+          grep -E '100% tests passed, 0 tests failed out of 1' evidence/gui-tests.log
+      - name: Retain production executable evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asveru-production-executable-evidence
+          path: evidence/
+          if-no-files-found: warn
