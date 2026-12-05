@@ -87,6 +87,9 @@ struct Params {
     int nSubsidyHalvingInterval;
     // Recovery disabled until network-specific integration.
     int nRecoveryActivationHeight{-1};
+    // Historical Hopium stake timestamp policy (all three networks).
+    int64_t asveru_protocol_v2_time{1739371452};
+    uint32_t asveru_stake_timestamp_mask{15};
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and

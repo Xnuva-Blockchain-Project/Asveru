@@ -83,6 +83,9 @@ enum BlockStatus : uint32_t {
 
     BLOCK_STATUS_RESERVED    =   256, //!< Unused flag that was previously set on assumeutxo snapshot blocks and their
                                       //!< ancestors before they were validated, and unset when they were validated.
+
+    BLOCK_ASVERU_PROOF_KNOWN = 512, //!< proof type derived from a checked full block
+    BLOCK_ASVERU_PROOF_STAKE = 1024, //!< only meaningful with PROOF_KNOWN
 };
 
 /** The block chain is a tree shaped structure starting with the

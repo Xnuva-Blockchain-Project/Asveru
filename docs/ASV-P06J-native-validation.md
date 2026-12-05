@@ -1,0 +1,5 @@
+# P06J.1 — native block signatures and proof classification
+
+Native CheckBlock now consumes the historical signature verifier and checks historical PoS block shape and timestamp. Bad block signatures are classified as mutated because the signature is not committed by the header. Full-block receipt stores proof-type-known/stake status bits in the existing persistent block-index status field. Header-only entries remain unknown; the status is classification, not proof of contextual stake validation. Added signature and disk roundtrip tests to native test target.
+
+Not yet compiled or qualified. Existing header acceptance, header pre-sync, index load and disk reads still assume PoW and must be adapted coherently. Existing Europa checkpoint hashes in validation.cpp are wrong for Hopium and must be replaced by independently verified Hopium anchors. Native retarget and stake kernel/branch modifier integration, subsidy, chain selection, RandomX activation, wallet staking and Quantum Shield remain outstanding. Do not launch the incomplete node on any live network. All mandatory production build switches remain ON. No mainnet activation or monetary changes in this batch.

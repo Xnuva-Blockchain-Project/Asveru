@@ -16,6 +16,7 @@
 #include <checkqueue.h>
 #include <clientversion.h>
 #include <consensus/amount.h>
+#include <consensus/asveru_block_signature.h>
 #include <consensus/consensus.h>
 #include <consensus/merkle.h>
 #include <consensus/tx_check.h>
@@ -3862,6 +3863,10 @@ void ChainstateManager::ReceivedBlockTransactions(const CBlock& block, CBlockInd
 {
     AssertLockHeld(cs_main);
     pindexNew->nTx = block.vtx.size();
+    // Proof classification comes from the Merkle-checked full block, not its header.
+    pindexNew->nStatus |= BLOCK_ASVERU_PROOF_KNOWN;
+    if (block.IsProofOfStake()) pindexNew->nStatus |= BLOCK_ASVERU_PROOF_STAKE;
+    else pindexNew->nStatus &= ~BLOCK_ASVERU_PROOF_STAKE;
     // Typically m_chain_tx_count will be 0 at this point, but it can be nonzero if this
     // is a pruned block which is being downloaded again, or if this is an
     // assumeutxo snapshot block which has a hardcoded m_chain_tx_count value from the
@@ -4072,6 +4077,27 @@ bool CheckBlock(const CBlock& block, BlockValidationState& state, const Consensu
     for (unsigned int i = 1; i < block.vtx.size(); i++)
         if (block.vtx[i]->IsCoinBase())
             return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-multiple", "more than one coinbase");
+
+    // Historical Hopium block shape and coinstake timestamp rules.
+    // The version-2 transaction omits nTime, so use the block timestamp.
+    if (block.IsProofOfStake()) {
+        if (block.vtx[0]->vout.size() != 1 || !block.vtx[0]->vout[0].IsEmpty())
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-not-empty");
+        const auto time = block.vtx[1]->nTime ? block.vtx[1]->nTime : block.nTime;
+        const bool v2 = block.GetBlockTime() > consensusParams.asveru_protocol_v2_time &&
+                        block.GetBlockTime() != 1739371452;
+        if (time != block.nTime || (v2 && (time & consensusParams.asveru_stake_timestamp_mask) != 0))
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cs-time");
+        for (size_t i = 2; i < block.vtx.size(); ++i) {
+            if (block.vtx[i]->IsCoinStake())
+                return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cs-multiple");
+        }
+    }
+    // Block signatures are outside the header/Merkle commitment. A bad
+    // signature must not permanently poison an otherwise valid block hash.
+    // Template dry-runs may omit signatures, but cannot set fChecked.
+    if (fCheckMerkleRoot && !asveru::consensus::check_block_signature(block))
+        return state.Invalid(BlockValidationResult::BLOCK_MUTATED, "bad-block-signature");
 
     // Check transactions
     // Must check for duplicate inputs (see CVE-2018-17144)
