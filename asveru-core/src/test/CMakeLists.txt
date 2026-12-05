@@ -116,6 +116,7 @@ add_executable(test_bitcoin
   asveru_wire_tests.cpp
   asveru_block_signature_tests.cpp
   asveru_hybrid_target_tests.cpp
+  asveru_stored_stake_tests.cpp
   translation_tests.cpp
   txdownload_tests.cpp
   txgraph_tests.cpp

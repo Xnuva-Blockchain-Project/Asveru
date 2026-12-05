@@ -4002,6 +4002,12 @@ void ChainstateManager::ReceivedBlockTransactions(const CBlock& block, CBlockInd
 
 static bool CheckBlockHeader(const CBlockHeader& block, BlockValidationState& state, const Consensus::Params& consensusParams, bool fCheckPOW = true)
 {
+    // Historical Hopium version gate applies to both proof types.
+    if (block.nVersion < 7 &&
+        block.GetBlockTime() > consensusParams.asveru_protocol_v2_time &&
+        block.GetBlockTime() != 1739371452)
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-version");
+
     // The selected PoW algorithm depends on block height and parent
     // ancestry. A context-free Scrypt check must not reject RandomX.
     //
@@ -4122,8 +4128,15 @@ bool CheckBlock(const CBlock& block, BlockValidationState& state, const Consensu
 
     // Check that the header is valid (particularly PoW).  This is mostly
     // redundant with the call in AcceptBlockHeader.
-    if (!CheckBlockHeader(block, state, consensusParams, fCheckPOW))
+    if (!CheckBlockHeader(block, state, consensusParams, fCheckPOW && block.IsProofOfWork()))
         return false;
+    if (block.IsProofOfStake()) {
+        const bool v2 = block.GetBlockTime() > consensusParams.asveru_protocol_v2_time &&
+                        block.GetBlockTime() != 1739371452;
+        const auto& limit = v2 ? consensusParams.asveru_pos_limit_v2 : consensusParams.asveru_pos_limit;
+        if (!DeriveTarget(block.nBits, limit))
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-pos-target");
+    }
 
     // Signet only: check block solution
     if (consensusParams.signet_blocks && fCheckPOW && !CheckSignetBlockSolution(block, consensusParams)) {
@@ -4327,29 +4340,15 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
         }
     }
 
-    // Preserve Europa's authoritative historical chain identity.
-    // This development baseline enforces the recorded checkpoint hashes.
-    if (chainman.GetParams().GetChainType() == ChainType::MAIN) {
-
-        if (nHeight == 1 &&
-            block.GetHash() != uint256{"b4bfd0c47191b145e6a74fedc9398cf3b08102418fc23639cca263bb533104e7"}) {
-            return state.Invalid(
-                BlockValidationResult::BLOCK_INVALID_HEADER,
-                "checkpoint-mismatch",
-                "Europa historical height-1 checkpoint mismatch");
-        }
-
-        if (nHeight == 12000 &&
-            block.GetHash() != uint256{"dd212cbd9315c45328e903bfa89e014878b09b2f6f16cff2cb3e9a24612715f1"}) {
-            return state.Invalid(
-                BlockValidationResult::BLOCK_INVALID_HEADER,
-                "checkpoint-mismatch",
-                "Europa historical height-12000 checkpoint mismatch");
-        }
-    }
+    // Pinned Hopium checkpoints contain genesis only; foreign Europa
+    // checkpoints are inapplicable. Independently verified historical
+    // Hopium anchors remain mandatory before production qualification.
 
     // Check timestamp against prev
-    if (block.GetBlockTime() <= pindexPrev->GetMedianTimePast())
+    const bool parent_v2 = pindexPrev->GetBlockTime() > consensusParams.asveru_protocol_v2_time &&
+                           pindexPrev->GetBlockTime() != 1739371452;
+    const auto past_limit = parent_v2 ? pindexPrev->GetBlockTime() : pindexPrev->GetMedianTimePast();
+    if (block.GetBlockTime() <= past_limit)
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "time-too-old", "block's timestamp is too early");
 
     // Testnet4 and regtest only: Check timestamp against prev for difficulty-adjustment

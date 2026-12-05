@@ -7,6 +7,8 @@
 #include <arith_uint256.h>
 #include <chain.h>
 #include <consensus/params.h>
+#include <consensus/asveru_stored_stake.h>
+#include <consensus/asveru_stake_validation.h>
 #include <crypto/hex_base.h>
 #include <dbwrapper.h>
 #include <flatfile.h>
@@ -491,6 +493,35 @@ bool BlockManager::LoadBlockIndex(const std::optional<uint256>& snapshot_blockha
             }
         }
 
+        const bool known = (pindex->nStatus & BLOCK_ASVERU_PROOF_KNOWN) != 0;
+        const bool stake = (pindex->nStatus & BLOCK_ASVERU_PROOF_STAKE) != 0;
+        const bool modifier_known = (pindex->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) != 0;
+        if ((stake || modifier_known) && !known) {
+            LogError("Asveru startup: inconsistent proof metadata at height %d", pindex->nHeight);
+            return false;
+        }
+        if (stake) {
+            // Only already connected stake entries with authenticated data
+            // and a reproducible modifier can be restored here.
+            if (!parent || !modifier_known ||
+                !(parent->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) ||
+                !(pindex->nStatus & BLOCK_HAVE_DATA) ||
+                !pindex->IsValid(BLOCK_VALID_SCRIPTS)) {
+                LogError("Asveru startup: incomplete stake context at height %d; replay required", pindex->nHeight);
+                return false;
+            }
+            CBlock stored;
+            if (!ReadBlock(stored, *pindex) || !stored.IsProofOfStake()) {
+                LogError("Asveru startup: stake block data failed at height %d", pindex->nHeight);
+                return false;
+            }
+            const auto expected = asveru::consensus::next_stake_modifier(
+                stored, parent, parent->asveru_stake_modifier);
+            if (!expected || *expected != pindex->asveru_stake_modifier) {
+                LogError("Asveru startup: stake modifier mismatch at height %d", pindex->nHeight);
+                return false;
+            }
+        } else {
         const auto algorithm = taox::consensus::SelectPoWAlgorithm(
             pindex->nHeight, GetConsensus());
         if (!algorithm) return false;
@@ -517,6 +548,22 @@ bool BlockManager::LoadBlockIndex(const std::optional<uint256>& snapshot_blockha
             !CheckProofOfWork(*pow_hash, pindex->nBits, GetConsensus())) {
             LogError("TaoX startup: contextual PoW failed at height %d", pindex->nHeight);
             return false;
+        }
+
+        if (modifier_known) {
+            if (!parent) {
+                if (!pindex->asveru_stake_modifier.IsNull()) return false;
+            } else {
+                if (!(parent->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN)) return false;
+                const auto expected = xnuva::pos::modifier(
+                    asveru::consensus::stake_bytes(header.GetHash()),
+                    asveru::consensus::stake_bytes(parent->asveru_stake_modifier));
+                if (expected != asveru::consensus::stake_bytes(pindex->asveru_stake_modifier)) {
+                    LogError("Asveru startup: work modifier mismatch at height %d", pindex->nHeight);
+                    return false;
+                }
+            }
+        }
         }
 
         verified_indices.insert(pindex);
@@ -1109,6 +1156,27 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
     }
 
     const auto block_hash{block.GetHash()};
+    if (expected_hash && block_hash != *expected_hash) {
+        LogError("Asveru disk read: unexpected block identifier at %s", pos.ToString());
+        return false;
+    }
+    {
+        LOCK(cs_main);
+        const auto* index = LookupBlockIndex(block_hash);
+        if (index && (index->nStatus & BLOCK_ASVERU_PROOF_KNOWN) &&
+            bool(index->nStatus & BLOCK_ASVERU_PROOF_STAKE) != block.IsProofOfStake()) {
+            LogError("Asveru disk read: proof classification mismatch at %s", pos.ToString());
+            return false;
+        }
+    }
+    if (block.IsProofOfStake()) {
+        // Data authenticity is not contextual kernel validity.
+        if (!asveru::consensus::check_stored_stake_block(block, GetConsensus())) {
+            LogError("Asveru disk read: invalid stake block data at %s", pos.ToString());
+            return false;
+        }
+        return true;
+    }
 
     // Check the header
     // TAOX_CONTEXTUAL_DISK_READ
