@@ -4,6 +4,7 @@
 
 # Wallet functionality used by bitcoind and bitcoin-wallet executables.
 add_library(xnuva_core_wallet STATIC EXCLUDE_FROM_ALL
+  asveru_staking.cpp
   coincontrol.cpp
   coinselection.cpp
   context.cpp

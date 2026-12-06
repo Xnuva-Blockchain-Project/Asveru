@@ -13,6 +13,7 @@
 #include <util/string.h>
 #include <util/translation.h>
 #include <wallet/context.h>
+#include <wallet/asveru_staking.h>
 #include <wallet/spend.h>
 #include <wallet/wallet.h>
 #include <wallet/walletdb.h>
@@ -171,10 +172,12 @@ void StartWallets(WalletContext& context)
     }
 
     context.scheduler->scheduleEvery([&context] { MaybeResendWalletTxs(context); }, 1min);
+    StartAsveruStaking(context);
 }
 
 void UnloadWallets(WalletContext& context)
 {
+    StopAsveruStaking(context);
     auto wallets = GetWallets(context);
     while (!wallets.empty()) {
         auto wallet = wallets.back();

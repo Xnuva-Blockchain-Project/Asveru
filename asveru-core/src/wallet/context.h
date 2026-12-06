@@ -10,6 +10,7 @@
 #include <functional>
 #include <list>
 #include <memory>
+#include <thread>
 #include <vector>
 
 class ArgsManager;
@@ -46,6 +47,8 @@ struct WalletContext {
     //! Declare default constructor and destructor that are not inline, so code
     //! instantiating the WalletContext struct doesn't need to #include class
     //! definitions for smart pointer and container members.
+    // Dedicated staking thread; joined before wallets or node networking are destroyed.
+    std::jthread asveru_staking_worker;
     WalletContext();
     ~WalletContext();
 };

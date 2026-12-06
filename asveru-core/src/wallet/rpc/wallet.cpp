@@ -20,6 +20,7 @@
 #include <univalue.h>
 #include <util/translation.h>
 #include <wallet/context.h>
+#include <wallet/asveru_staking.h>
 #include <wallet/receive.h>
 #include <wallet/rpc/util.h>
 #include <wallet/rpc/wallet.h>
@@ -926,10 +927,6 @@ static RPCHelpMan generatestakeblock()
         [&](const RPCHelpMan&, const JSONRPCRequest& request) -> UniValue {
             const auto wallet = GetWalletForJSONRPCRequest(request);
             if (!wallet) return UniValue::VNULL;
-            auto* manager = wallet->HaveChain() ? wallet->chain().localChainstateManager() : nullptr;
-            if (!manager || (manager->GetParams().GetChainType() != ChainType::REGTEST &&
-                             manager->GetParams().GetChainType() != ChainType::MAIN))
-                throw JSONRPCError(RPC_WALLET_ERROR, "Asveru native staking requires a local mainnet or regtest node");
             const auto index = request.params[1].getInt<int64_t>();
             const auto time = request.params[2].getInt<int64_t>();
             if (index < 0 || index > std::numeric_limits<uint32_t>::max() ||
@@ -937,55 +934,13 @@ static RPCHelpMan generatestakeblock()
                 throw JSONRPCError(RPC_INVALID_PARAMETER, "Invalid output index or timestamp");
             const COutPoint prevout{Txid::FromUint256(ParseHashV(request.params[0], "txid")), static_cast<uint32_t>(index)};
             wallet->BlockUntilSyncedToCurrentChain();
-            const bool has_peer = wallet->chain().hasLocalStakingPeer();
-            std::optional<CBlock> block;
-            {
-                LOCK2(::cs_main, wallet->cs_wallet);
-                EnsureWalletIsUnlocked(*wallet);
-                if (!wallet->IsWalletFlagSet(WALLET_FLAG_DESCRIPTORS) ||
-                    wallet->IsWalletFlagSet(WALLET_FLAG_DISABLE_PRIVATE_KEYS) ||
-                    wallet->IsWalletFlagSet(WALLET_FLAG_EXTERNAL_SIGNER) ||
-                    !wallet->IsMine(prevout) || wallet->IsSpent(prevout) || wallet->IsLockedCoin(prevout))
-                    throw JSONRPCError(RPC_WALLET_ERROR, "Stake output must be spendable, unlocked and owned by this descriptor wallet");
-                const auto* tip = manager->ActiveTip();
-                if (!tip || wallet->GetLastBlockHash() != tip->GetBlockHash())
-                    throw JSONRPCError(RPC_WALLET_ERROR, "Wallet tip changed; retry after synchronization");
-                auto& chainstate = manager->ActiveChainstate();
-                const auto& coin = chainstate.CoinsTip().AccessCoin(prevout);
-                if (coin.IsSpent()) throw JSONRPCError(RPC_WALLET_ERROR, "Stake output is not unspent on the active chain");
-                CTxDestination destination;
-                ExtractDestination(coin.out.scriptPubKey, destination);
-                std::optional<CKeyID> id;
-                if (const auto* pub = std::get_if<PubKeyDestination>(&destination)) id = pub->GetPubKey().GetID();
-                if (const auto* pkh = std::get_if<PKHash>(&destination)) id = ToKeyID(*pkh);
-                if (!id) throw JSONRPCError(RPC_WALLET_ERROR, "Only historical P2PK and P2PKH staking keys are supported");
-                auto key = wallet->GetKey(*id);
-                if (!key) throw JSONRPCError(RPC_WALLET_ERROR, "Stake signing key unavailable");
-                try {
-                    block = node::CreateAsveruStakeBlock(chainstate, prevout, key->GetPubKey(), static_cast<uint32_t>(time),
-                        [&](CMutableTransaction& tx, const Coin& verified_coin) {
-                            const std::map<COutPoint, Coin> coins{{prevout, verified_coin}};
-                            std::map<int, bilingual_str> errors;
-                            return wallet->SignTransaction(tx, coins, SIGHASH_ALL, errors);
-                        },
-                        [&](const uint256& hash, std::vector<unsigned char>& signature) {
-                            return key->Sign(hash, signature);
-                        }, has_peer);
-                } catch (const std::runtime_error& error) {
-                    throw JSONRPCError(RPC_WALLET_ERROR, error.what());
-                }
+            try {
+                const auto hash = TryAsveruStake(*wallet, prevout, static_cast<uint32_t>(time));
+                if (!hash) return UniValue::VNULL;
+                return hash->GetHex();
+            } catch (const std::runtime_error& error) {
+                throw JSONRPCError(RPC_WALLET_ERROR, error.what());
             }
-            if (!block) return UniValue::VNULL;
-            const auto hash = block->GetHash();
-            if (!manager->ProcessNewBlock(std::make_shared<const CBlock>(*block), true, true, nullptr))
-                throw JSONRPCError(RPC_WALLET_ERROR, "Native stake block submission rejected");
-            {
-                LOCK(::cs_main);
-                const auto* accepted = manager->m_blockman.LookupBlockIndex(hash);
-                if (!accepted || !manager->ActiveChain().Contains(accepted))
-                    throw JSONRPCError(RPC_WALLET_ERROR, "Stake candidate is not on the active chain; retry on the current tip");
-            }
-            return hash.GetHex();
         }};
 }
 
