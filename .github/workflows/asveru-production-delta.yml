@@ -73,6 +73,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B programme/qualification/asveru/production_preflight.py "$BUILD_DIR" --openssl-prefix "$SSL_PREFIX" | tee evidence/preflight.json
+      - name: Verify standalone wallet utility link before full compilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$BUILD_DIR" --parallel 2 --target xnuva_wallet_tool 2>&1 | tee evidence/wallet-tool-build.log
+          test -x "$BUILD_DIR/bin/asveru-wallet"
+          "$BUILD_DIR/bin/asveru-wallet" -version | tee evidence/wallet-tool-version.txt
       - name: Compile integrated client and test executables
         shell: bash
         run: |

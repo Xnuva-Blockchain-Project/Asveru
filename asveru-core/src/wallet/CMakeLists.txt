@@ -15,6 +15,7 @@ add_library(xnuva_core_wallet STATIC EXCLUDE_FROM_ALL
   feebumper.cpp
   fees.cpp
   interfaces.cpp
+  loader.cpp
   load.cpp
   migrate.cpp
   receive.cpp
