@@ -4,6 +4,7 @@
 
 #include <arith_uint256.h>
 #include <chain.h>
+#include <consensus/asveru_hybrid_target.h>
 #include <consensus/pow/retarget_arithmetic.h>
 #include <consensus/pow/target_work.h>
 #include <chainparams.h>
@@ -249,74 +250,63 @@ BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
 
 BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)
 {
-    auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
-
-    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 19000);
+    const auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
+    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 180000);
     BOOST_REQUIRE_EQUAL(params.randomx_seed_epoch_length, 2048);
+    BOOST_REQUIRE_EQUAL(params.nPowTargetSpacing, 120);
+    BOOST_REQUIRE_EQUAL(params.nPowTargetTimespan, 3600);
 
-    BOOST_REQUIRE_EQUAL(params.DifficultyAdjustmentInterval(), 2);
-    BOOST_CHECK(!params.fPowNoRetargeting);
-
-    // Artificial, isolated chain indexes: no real blocks or wallet data.
-    CBlockIndex blocks[5];
-
-    for (int i = 0; i < 5; ++i) {
-        blocks[i].nHeight = 18997 + i;
-        blocks[i].nTime = 1800000000 + 300 * i;
-        blocks[i].nBits = 0x1e01103e;
+    using namespace asveru::consensus;
+    constexpr uint32_t bits = 0x1d00ffffU;
+    CBlockIndex blocks[9];
+    for (int i = 0; i < 9; ++i) {
+        blocks[i].nHeight = 179994 + i;
+        blocks[i].nTime = 1800000000 + 60 * i;
+        blocks[i].nBits = bits;
         blocks[i].pprev = i ? &blocks[i - 1] : nullptr;
     }
-
-    CBlockHeader candidate;
-
-    // Height 19000: first RandomX block and retarget boundary.
-    candidate.nTime = blocks[2].nTime + 300;
-    BOOST_CHECK_EQUAL(
-        GetNextWorkRequired(&blocks[2], &candidate, params),
-        0x1e01103eU);
-
-    // Height 19001: RandomX continues, without retarget.
-    candidate.nTime = blocks[3].nTime + 300;
-    BOOST_CHECK_EQUAL(
-        GetNextWorkRequired(&blocks[3], &candidate, params),
-        0x1e01103eU);
-
-    // Height 19002: next two-block retarget boundary.
-    candidate.nTime = blocks[4].nTime + 300;
-    BOOST_CHECK_EQUAL(
-        GetNextWorkRequired(&blocks[4], &candidate, params),
-        0x1e01103eU);
+    const auto proof = [](const CBlockIndex& p) -> std::optional<ProofKind> {
+        return p.nHeight % 2 == 0 ? ProofKind::work : ProofKind::stake;
+    };
+    // Same-proof spacing is 120 seconds across the Scrypt/RandomX boundary.
+    // The current candidate retains the historical hybrid retarget arithmetic.
+    for (int i : {4, 5, 6, 7, 8}) {
+        for (auto kind : {ProofKind::work, ProofKind::stake}) {
+            const auto target = next_hybrid_target(&blocks[i], kind, native_policy(params), proof);
+            BOOST_REQUIRE(target);
+            BOOST_CHECK_EQUAL(*target, bits);
+        }
+    }
 }
 
-BOOST_AUTO_TEST_CASE(aurzola_retarget_fast_slow_and_clamped)
+BOOST_AUTO_TEST_CASE(asveru_header_retarget_fast_slow_and_clamped)
 {
-    const auto params=CreateChainParams(*m_node.args,ChainType::MAIN)->GetConsensus();
-    BOOST_REQUIRE_EQUAL(params.DifficultyAdjustmentInterval(),2);
-    BOOST_REQUIRE_EQUAL(params.nPowTargetSpacing,300);
-    BOOST_REQUIRE_EQUAL(params.nPowTargetTimespan,600);
+    const auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
+    BOOST_REQUIRE_EQUAL(params.DifficultyAdjustmentInterval(), 30);
+    BOOST_REQUIRE_EQUAL(params.nPowTargetSpacing, 120);
+    BOOST_REQUIRE_EQUAL(params.nPowTargetTimespan, 3600);
     BOOST_CHECK(!params.fPowAllowMinDifficultyBlocks);
-    const unsigned base=0x1d010000U;
-    CBlockIndex blocks[3];
-    for (int j=0;j<3;++j) {
-        blocks[j].nHeight=18997+j;
-        blocks[j].pprev=j?&blocks[j-1]:nullptr;
-        blocks[j].nBits=base;
+    const unsigned base = 0x1d010000U;
+    CBlockIndex blocks[31];
+    for (int j = 0; j < 31; ++j) {
+        blocks[j].nHeight = 179969 + j;
+        blocks[j].pprev = j ? &blocks[j - 1] : nullptr;
+        blocks[j].nBits = base;
     }
     CBlockHeader candidate;
     for (const auto& entry : std::vector<std::pair<unsigned,unsigned>>{
-        {1,0x1c400000U},{150,0x1c400000U},{300,0x1d008000U},
-        {600,base},{1200,0x1d020000U},{2400,0x1d040000U},{3600,0x1d040000U}}) {
-        blocks[0].nTime=1800000000;
-        blocks[1].nTime=1800000000+entry.first/2;
-        blocks[2].nTime=1800000000+entry.first;
-        candidate.nTime=blocks[2].nTime+300;
-        BOOST_CHECK_EQUAL(GetNextWorkRequired(&blocks[2],&candidate,params),entry.second);
-        BOOST_CHECK(PermittedDifficultyTransition(params,19000,base,entry.second));
+        {1,0x1c400000U},{900,0x1c400000U},{1800,0x1d008000U},
+        {3600,base},{7200,0x1d020000U},{14400,0x1d040000U},{21600,0x1d040000U}}) {
+        for (int j = 0; j < 31; ++j)
+            blocks[j].nTime = 1800000000 + entry.first * j / 30;
+        candidate.nTime = blocks[30].nTime + 120;
+        BOOST_CHECK_EQUAL(GetNextWorkRequired(&blocks[30], &candidate, params), entry.second);
+        BOOST_CHECK(PermittedDifficultyTransition(params, 180000, base, entry.second));
     }
-    BOOST_CHECK(!PermittedDifficultyTransition(params,19000,base,0x1c3fffffU));
-    BOOST_CHECK(!PermittedDifficultyTransition(params,19000,base,0x1d040001U));
-    BOOST_CHECK(!PermittedDifficultyTransition(params,19001,base,0x1d020000U));
-    BOOST_CHECK(PermittedDifficultyTransition(params,19001,base,base));
+    BOOST_CHECK(!PermittedDifficultyTransition(params, 180000, base, 0x1c3fffffU));
+    BOOST_CHECK(!PermittedDifficultyTransition(params, 180000, base, 0x1d040001U));
+    BOOST_CHECK(!PermittedDifficultyTransition(params, 180001, base, 0x1d020000U));
+    BOOST_CHECK(PermittedDifficultyTransition(params, 180001, base, base));
 }
 
 // Deliberately small exact integer fixtures with the native fixed-width type.
