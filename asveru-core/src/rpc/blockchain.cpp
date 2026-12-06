@@ -3498,6 +3498,42 @@ return RPCHelpMan{
 }
 
 
+// Read the native validated-chain issuance accumulator; never substitute
+// the current UTXO total for historical cumulative positive issuance.
+static RPCHelpMan getasveruissuance()
+{
+    return RPCHelpMan{"getasveruissuance",
+        "Returns cumulative issuance derived from the connected active chain. Does not activate the cap.\n",
+        {},
+        RPCResult{RPCResult::Type::OBJ, "", "", {
+            {RPCResult::Type::NUM, "height", "Validated active tip height"},
+            {RPCResult::Type::STR_HEX, "blockhash", "Active tip identity"},
+            {RPCResult::Type::STR_HEX, "chainwork", "Active tip cumulative chainwork"},
+            {RPCResult::Type::NUM, "issued_atomic", "Cumulative positive issuance in atomic units"},
+            {RPCResult::Type::NUM, "cap_atomic", "Prospective lifetime issuance cap in atomic units"},
+            {RPCResult::Type::NUM, "cap_activation_height", "Configured activation height; -1 means not scheduled"},
+        }},
+        RPCExamples{HelpExampleCli("getasveruissuance", "") + HelpExampleRpc("getasveruissuance", "")},
+        [](const RPCHelpMan&, const JSONRPCRequest& request) -> UniValue {
+            auto& chainman = EnsureAnyChainman(request.context);
+            LOCK(cs_main);
+            const auto* tip = chainman.ActiveChain().Tip();
+            if (!tip || !tip->IsValid(BLOCK_VALID_SCRIPTS) ||
+                !(tip->nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN) ||
+                tip->asveru_issued < 0) {
+                throw JSONRPCError(RPC_MISC_ERROR, "Asveru: validated cumulative issuance unavailable");
+            }
+            UniValue result(UniValue::VOBJ);
+            result.pushKV("height", tip->nHeight);
+            result.pushKV("blockhash", tip->GetBlockHash().GetHex());
+            result.pushKV("chainwork", tip->nChainWork.GetHex());
+            result.pushKV("issued_atomic", tip->asveru_issued);
+            result.pushKV("cap_atomic", MAX_MONEY);
+            result.pushKV("cap_activation_height", chainman.GetConsensus().asveru_issuance_cap_height);
+            return result;
+        }};
+}
+
 // Profundus development status only: no provider, wallet or consensus
 // integration is enabled by this RPC. Do not interpret it as a live network probe.
 static RPCHelpMan getquantumshieldinfo()
@@ -3545,6 +3581,7 @@ void RegisterBlockchainRPCCommands(CRPCTable& t)
 {
     static const CRPCCommand commands[]{
         {"blockchain", &getblockchaininfo},
+        {"blockchain", &getasveruissuance},
         {"blockchain", &getquantumshieldinfo},
         {"blockchain", &getchaintxstats},
         {"blockchain", &getblockstats},

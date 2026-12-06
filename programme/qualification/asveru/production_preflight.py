@@ -55,6 +55,7 @@ def verify_commonality_imports():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
+    parser.add_argument("--openssl-prefix", type=Path, default=Path("/opt/asveru-openssl"))
     args = parser.parse_args()
     cache = {}
     for line in (args.build / "CMakeCache.txt").read_text().splitlines():
@@ -64,8 +65,8 @@ def main():
     expected = dict.fromkeys(REQUIRED_ON, "ON")
     expected.update({"ENABLE_IPC": "OFF", "XNUVA_LEGACY_ARCHIVE_NAMES": "OFF",
                      "CMAKE_BUILD_TYPE": "Release",
-                     "OPENSSL_CRYPTO_LIBRARY": "/opt/asveru-openssl/lib/libcrypto.so",
-                     "OPENSSL_INCLUDE_DIR": "/opt/asveru-openssl/include"})
+                     "OPENSSL_CRYPTO_LIBRARY": str(args.openssl_prefix / "lib/libcrypto.so"),
+                     "OPENSSL_INCLUDE_DIR": str(args.openssl_prefix / "include")})
     bad = {key: cache.get(key) for key, value in expected.items() if cache.get(key) != value}
     for flag in ("BUILD_FOR_FUZZING", "PROFUNDUS_TEST_QUEUED_IMPORT_FAULT"):
         if cache.get(flag, "OFF") not in ("OFF", "FALSE", "0"):
