@@ -69,6 +69,18 @@ BOOST_AUTO_TEST_CASE(asveru_mainnet_cap_activation_parameters)
     }
 }
 
+BOOST_AUTO_TEST_CASE(asveru_quantumshield_activation_parameters)
+{
+    const auto main = CreateChainParams(*m_node.args, ChainType::MAIN);
+    const auto& params = main->GetConsensus();
+    BOOST_CHECK_EQUAL(params.quantumshield_activation_height, 180000);
+    BOOST_CHECK_EQUAL(params.SegwitHeight, 180000);
+    BOOST_CHECK_EQUAL(Consensus::Params::QUANTUMSHIELD_PROTECTED_INPUT_LIMIT, 32U);
+    BOOST_CHECK(!params.QuantumShieldActiveAt(179999));
+    BOOST_CHECK(params.QuantumShieldActiveAt(180000));
+    BOOST_CHECK(params.QuantumShieldActiveAt(180001));
+}
+
 BOOST_AUTO_TEST_CASE(subsidy_limit_test)
 {
     // Transaction sanity checks only. P05 cumulative issuance integration

@@ -47,7 +47,8 @@ std::optional<SpendPreview> PreviewSpend(
     try {
         if(genesis.IsNull() || spend_height<=0 || !validation::known_encoding(encoding) ||
            transaction.IsCoinBase() || transaction.vin.empty() || transaction.vout.empty() ||
-           transaction.vin.size()>tx::MAX_RECORDS || transaction.vout.size()>tx::MAX_RECORDS)
+           transaction.vin.size()>tx::MAX_RECORDS || transaction.vout.size()>tx::MAX_RECORDS ||
+           (encoding == validation::LabEncoding::regtest_v2 && HopiumHasTxTime(transaction.version)))
             return std::nullopt;
         const auto tip=coins.GetBestBlock();
         if(tip.IsNull()) return std::nullopt;

@@ -92,7 +92,10 @@ public:
         consensus.BIP65Height = std::numeric_limits<int>::max();
         consensus.BIP66Height = std::numeric_limits<int>::max();
         consensus.CSVHeight = std::numeric_limits<int>::max();
-        consensus.SegwitHeight = std::numeric_limits<int>::max();
+        // Proposed coordinated development candidate; historical blocks remain witness-inactive.
+        // Deployment requires legacy UTXO audit and full hybrid qualification.
+        consensus.SegwitHeight = main ? 180000 : std::numeric_limits<int>::max();
+        consensus.quantumshield_activation_height = consensus.SegwitHeight;
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
         DisableAllVersionBits(consensus);
         // Proposed coordinated development candidate: same forward boundary as cap.

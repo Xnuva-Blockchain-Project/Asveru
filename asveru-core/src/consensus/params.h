@@ -101,6 +101,15 @@ struct Params {
     // Forward-only cap: main/test activation must be anchored after verified
     // historical replay. Regtest qualifies the actual native cap path.
     int asveru_issuance_cap_height{-1};
+    // Forward-only native v2 witness deployment, no runtime mainnet override.
+    int quantumshield_activation_height{std::numeric_limits<int>::max()};
+    static constexpr uint64_t QUANTUMSHIELD_PROTECTED_INPUT_LIMIT{32};
+    bool QuantumShieldActiveAt(int height) const noexcept
+    {
+        return height >= 0 && quantumshield_activation_height > 0 &&
+            quantumshield_activation_height != std::numeric_limits<int>::max() &&
+            height >= quantumshield_activation_height;
+    }
     int asveru_max_reorganization_depth{500};
     // Historical Hopium compares active height to the incoming block height,
     // not its parent height or the fork point. Keep the exact boundary.
