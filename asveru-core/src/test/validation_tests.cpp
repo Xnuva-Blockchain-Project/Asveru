@@ -59,6 +59,16 @@ BOOST_AUTO_TEST_CASE(block_subsidy_test)
     }
 }
 
+BOOST_AUTO_TEST_CASE(asveru_mainnet_cap_activation_parameters)
+{
+    for (const auto chain : {ChainType::MAIN, ChainType::TESTNET, ChainType::REGTEST}) {
+        const auto params = CreateChainParams(*m_node.args, chain);
+        const auto& consensus = params->GetConsensus();
+        BOOST_CHECK_EQUAL(consensus.asveru_issuance_cap_height,
+                          chain == ChainType::MAIN ? 180000 : chain == ChainType::REGTEST ? 1 : -1);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(subsidy_limit_test)
 {
     // Transaction sanity checks only. P05 cumulative issuance integration

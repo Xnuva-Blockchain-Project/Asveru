@@ -112,7 +112,9 @@ public:
         consensus.asveru_protocol_v3_1_time = (!main && !reg) ? 1739371454LL : 4102437600LL;
         consensus.asveru_stake_maturity = main ? 100 : 10;
         consensus.asveru_reward_maturity = main ? 100 : 10;
-        consensus.asveru_issuance_cap_height = reg ? 1 : -1;
+        // Approved forward-only mainnet cap; preserve historical rules below 180000.
+        // Testnet retains its separate, unscheduled activation policy.
+        consensus.asveru_issuance_cap_height = main ? 180000 : reg ? 1 : -1;
         consensus.asveru_max_reorganization_depth = reg ? 50 : 500;
         consensus.asveru_last_pow_height = main ? 100000000 : reg ? 1000 : 0x7fffffff;
         consensus.asveru_no_pos_retarget = reg;

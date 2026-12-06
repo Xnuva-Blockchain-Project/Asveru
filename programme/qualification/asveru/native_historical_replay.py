@@ -60,6 +60,8 @@ def main():
     p.add_argument("--legacy-blocks", type=Path, required=True)
     p.add_argument("--headers", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--expected-cap-activation-height", type=int, choices=(-1, 180000), default=180000,
+                   help="Use -1 only for the original pre-activation candidate")
     args = p.parse_args()
     record = json.loads(RECORD.read_text())
     digest = hashlib.sha256(args.headers.read_bytes()).hexdigest()
@@ -185,7 +187,10 @@ def main():
         require(issuance["height"] == anchor and issuance["blockhash"] == record["buried_anchor_hash"],
                 "Replay did not reach the historical anchor")
         require(issuance["chainwork"] == record["candidate_minimum_chainwork"], "Native chainwork mismatch")
-        require(issuance["cap_activation_height"] == -1, "Unexpected mainnet cap activation")
+        require(issuance["cap_activation_height"] == args.expected_cap_activation_height,
+                "Unexpected mainnet cap activation")
+        require(args.expected_cap_activation_height == -1 or anchor < args.expected_cap_activation_height,
+                "Historical anchor must precede cap activation")
         require(0 <= issuance["issued_atomic"] <= issuance["cap_atomic"], "Historical issuance exceeds prospective cap")
         stop_node()
         start_node()
