@@ -91,13 +91,44 @@ jobs:
             ldd "$BUILD_DIR/bin/$binary" >> evidence/linkage.txt
           done
           grep -F libcrypto.so.3 evidence/linkage.txt
-      - name: Run only affected native production regression groups
+      - name: Execute exact native regression cases independently
         shell: bash
         run: |
           set -euo pipefail
-          "$BUILD_DIR/bin/test_bitcoin" \
-            --run_test=validation_tests/asveru_mainnet_cap_activation_parameters,validation_tests/asveru_quantumshield_activation_parameters,pow_tests/taox_randomx_activation_boundary,pow_tests/taox_randomx_difficulty_continuity,pow_tests/asveru_header_retarget_fast_slow_and_clamped,native_cpu_mining_tests,native_mainnet_mining_gate_tests,profundus_adapter_tests \
-            --catch_system_error=no --log_level=test_suite --report_level=detailed 2>&1 | tee evidence/native-delta.log
+          "$BUILD_DIR/bin/test_bitcoin" --list_content 2>&1 | tee evidence/native-test-inventory.txt
+          mkdir -p evidence/native
+          cases=(
+            validation_tests/asveru_mainnet_cap_activation_parameters
+            validation_tests/asveru_quantumshield_activation_parameters
+            pow_tests/taox_randomx_activation_boundary
+            pow_tests/taox_randomx_difficulty_continuity
+            pow_tests/asveru_header_retarget_fast_slow_and_clamped
+            native_cpu_mining_tests/opt_in_and_continuous_transition
+            native_cpu_mining_tests/immediate_stop_and_restart
+            native_cpu_mining_tests/accelerated_harder_target_reference_parity
+            native_mainnet_mining_gate_tests/default_disabled_and_unsynchronised_rejected
+            profundus_adapter_tests/native_coins_view_recovery_and_spend
+            profundus_adapter_tests/candidate_queue_disposition_contract
+            profundus_adapter_tests/regtest_block_dry_run
+          )
+          failures=0
+          printf 'selector\texit_code\n' > evidence/native-results.tsv
+          for selector in "${cases[@]}"; do
+            log="evidence/native/${selector//\//_}.log"
+            echo "=== $selector ==="
+            # One exact selector per invocation. Capture every result even
+            # after a failure; exit 200 (no matching test) is never success.
+            set +e
+            "$BUILD_DIR/bin/test_bitcoin" --run_test="$selector" \
+              --catch_system_error=no --log_level=test_suite --report_level=detailed 2>&1 | tee "$log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            printf '%s\t%s\n' "$selector" "$rc" >> evidence/native-results.tsv
+            if (( rc != 0 )); then failures=$((failures+1)); fi
+          done
+          cat evidence/native-results.tsv
+          echo "Native cases: ${#cases[@]}; failed: $failures"
+          test "$failures" -eq 0
       - name: Record qualification scope
         run: |
           printf '%s\n' 'PASS: integrated compilation and targeted native delta only.' 'Not a release approval: historical UTXO audit, native activation/ownership/automatic staking end-to-end tests, independent corroboration and live T620 Golden Standard remain required.' | tee evidence/scope.txt
