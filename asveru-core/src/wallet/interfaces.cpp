@@ -24,6 +24,7 @@
 #include <wallet/feebumper.h>
 #include <wallet/fees.h>
 #include <wallet/load.h>
+#include <wallet/asveru_staking.h>
 #include <wallet/receive.h>
 #include <wallet/rpc/wallet.h>
 #include <wallet/spend.h>
@@ -555,9 +556,15 @@ public:
     void start(CScheduler& scheduler) override
     {
         m_context.scheduler = &scheduler;
-        return StartWallets(m_context);
+        StartWallets(m_context);
+        // Connected wallet loader owns the live-node worker lifecycle.
+        StartAsveruStaking(m_context);
     }
-    void stop() override { return UnloadWallets(m_context); }
+    void stop() override
+    {
+        StopAsveruStaking(m_context);
+        UnloadWallets(m_context);
+    }
     void setMockTime(int64_t time) override { return SetMockTime(time); }
     void schedulerMockForward(std::chrono::seconds delta) override { Assert(m_context.scheduler)->MockForward(delta); }
 
