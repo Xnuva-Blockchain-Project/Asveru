@@ -915,7 +915,7 @@ RPCHelpMan abortrescan();
 static RPCHelpMan generatestakeblock()
 {
     return RPCHelpMan{"generatestakeblock",
-        "Generate and submit one signed Asveru proof-of-stake block from a selected wallet-owned output on isolated regtest. A kernel miss returns null. Mainnet activation is not authorized by this command.",
+        "Generate and submit one signed Asveru proof-of-stake block from a selected wallet-owned output on regtest or a synchronized canonical mainnet. A kernel miss returns null.",
         {
             {"txid", RPCArg::Type::STR_HEX, RPCArg::Optional::NO, "Wallet transaction ID"},
             {"vout", RPCArg::Type::NUM, RPCArg::Optional::NO, "Output index"},
@@ -927,8 +927,9 @@ static RPCHelpMan generatestakeblock()
             const auto wallet = GetWalletForJSONRPCRequest(request);
             if (!wallet) return UniValue::VNULL;
             auto* manager = wallet->HaveChain() ? wallet->chain().localChainstateManager() : nullptr;
-            if (!manager || manager->GetParams().GetChainType() != ChainType::REGTEST)
-                throw JSONRPCError(RPC_WALLET_ERROR, "Asveru native staking qualification requires isolated local regtest");
+            if (!manager || (manager->GetParams().GetChainType() != ChainType::REGTEST &&
+                             manager->GetParams().GetChainType() != ChainType::MAIN))
+                throw JSONRPCError(RPC_WALLET_ERROR, "Asveru native staking requires a local mainnet or regtest node");
             const auto index = request.params[1].getInt<int64_t>();
             const auto time = request.params[2].getInt<int64_t>();
             if (index < 0 || index > std::numeric_limits<uint32_t>::max() ||
@@ -936,6 +937,7 @@ static RPCHelpMan generatestakeblock()
                 throw JSONRPCError(RPC_INVALID_PARAMETER, "Invalid output index or timestamp");
             const COutPoint prevout{Txid::FromUint256(ParseHashV(request.params[0], "txid")), static_cast<uint32_t>(index)};
             wallet->BlockUntilSyncedToCurrentChain();
+            const bool has_peer = wallet->chain().hasLocalStakingPeer();
             std::optional<CBlock> block;
             {
                 LOCK2(::cs_main, wallet->cs_wallet);
@@ -968,7 +970,7 @@ static RPCHelpMan generatestakeblock()
                         },
                         [&](const uint256& hash, std::vector<unsigned char>& signature) {
                             return key->Sign(hash, signature);
-                        });
+                        }, has_peer);
                 } catch (const std::runtime_error& error) {
                     throw JSONRPCError(RPC_WALLET_ERROR, error.what());
                 }

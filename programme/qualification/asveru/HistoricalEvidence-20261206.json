@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "network": "main",
-  "status": "single-source-header-evidence",
+  "status": "single-source-native-replay-qualified",
   "source_label": "T620-Hopium",
   "capture_date_utc": "2026-12-06",
   "collector_revision": "74e9045e7dd93d6ee471df2a323f68ecc2e3683d",
@@ -22,13 +22,27 @@
   "reported_pruned": false,
   "evidence_sha256": "2cec933468e27245bba5c513c261af4fc4401ff4426e049cb78a1b1733990675",
   "checksum_matches_terminal_output": true,
-  "independent_node_corroboration": "PENDING",
-  "full_native_historical_replay": "PENDING",
-  "cumulative_issuance_verification": "PENDING",
+  "independent_node_corroboration": "DEFERRED (not passed)",
+  "full_native_historical_replay": "PASS (operator-supplied T620 result)",
+  "cumulative_issuance_verification": "PASS (operator-supplied T620 result)",
   "activation_authorized": false,
   "notes": [
     "Header ancestry and chainwork verification do not establish historical full-block validity or cumulative monetary issuance.",
     "Four connected peers are not independent anchor attestation.",
-    "Do not change production anchors, minimum chainwork or activation parameters until independently corroborated and qualified."
-  ]
+    "Do not change production anchors, minimum chainwork or activation parameters until independently corroborated and qualified.",
+    "Development candidate configuration may use the replayed anchor for integration tests. Production deployment remains unauthorized pending independent corroboration and final qualification."
+  ],
+  "native_replay": {
+    "source_revision": "4adc8b3fe78c9490fbb28095b04c637ec1e82d17",
+    "scope": "isolated native historical replay",
+    "height": 151084,
+    "blockhash": "8125feac1b9a85c45ac85d39971f503b51ccd124d5ee02397c14ca0a981ca743",
+    "chainwork": "000000000000000000000000000000000000000000000009d311265e9a6ce7a6",
+    "issued_atomic": 1086368000000000,
+    "cap_atomic": 11000000000000000,
+    "cap_activation_height": -1,
+    "restart": "PASS",
+    "headers_sha256": "2cec933468e27245bba5c513c261af4fc4401ff4426e049cb78a1b1733990675",
+    "daemon_sha256": "0fca6f2e63d1314466239093d93f5df9c2fe3b07f439f6fae91f78f78815b161"
+  }
 }

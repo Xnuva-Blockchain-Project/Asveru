@@ -43,15 +43,23 @@ namespace node {
 
 std::optional<CBlock> CreateAsveruStakeBlock(Chainstate& chainstate,
     const COutPoint& prevout, const CPubKey& pubkey, uint32_t timestamp,
-    const StakeInputSigner& sign_input, const StakeBlockSigner& sign_block)
+    const StakeInputSigner& sign_input, const StakeBlockSigner& sign_block,
+    bool has_peer)
 {
     AssertLockHeld(::cs_main);
     auto& manager = chainstate.m_chainman;
     const auto& params = manager.GetConsensus();
     const auto* parent = chainstate.m_chain.Tip();
-    if (manager.GetParams().GetChainType() != ChainType::REGTEST ||
-        &chainstate != &manager.ActiveChainstate())
-        throw std::runtime_error("Asveru stake production requires qualified network activation; isolated regtest only");
+    const auto network = manager.GetParams().GetChainType();
+    if (&chainstate != &manager.ActiveChainstate() ||
+        (network != ChainType::REGTEST && network != ChainType::MAIN))
+        throw std::runtime_error("Asveru stake production requires the active mainnet or regtest chainstate");
+    if (network == ChainType::MAIN &&
+        (!parent || manager.m_blockman.LoadingBlocks() || parent != manager.m_best_header ||
+         parent->GetBlockTime() < GetTime() - 2 * 60 * 60 ||
+         !asveru::security::CanCreateProductionBlock(asveru::security::MAINNET_CHAIN_IDENTITY_POLICY,
+             parent, manager.IsInitialBlockDownload(), has_peer)))
+        throw std::runtime_error("Asveru staking requires canonical synchronized mainnet and a live peer");
     if (!parent || !parent->IsValid(BLOCK_VALID_SCRIPTS) ||
         !(parent->nStatus & BLOCK_ASVERU_MODIFIER_KNOWN) ||
         !(parent->nStatus & BLOCK_ASVERU_ISSUANCE_KNOWN))

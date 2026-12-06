@@ -4,14 +4,16 @@
 
 namespace asveru::security {
 // Reuse the qualified identity predicate, not Europa's chain anchors.
-// Block 1, buried anchor and exact chainwork still need independently
-// corroborated Hopium network evidence. Empty values cannot pass the
-// existing predicate. This does not change mining build switches or
-// consensus rules, and is not a stale-tip recovery authorization.
+// T620 native replay candidate: genesis through height 151084, issuance and restart passed.
+// Independent node corroboration is deferred, not passed; release requires it.
+// This development candidate retains the identity, peer and IBD predicates.
+// It is not a stale-tip recovery authorization.
 inline constexpr aurzola::security::ChainIdentityPolicy MAINNET_CHAIN_IDENTITY_POLICY{
-    0,
+    151084,
     "00000270333dc42277a321c31bf0107115d8d6b551279e4c13c187a36ec6e133",
-    "", "", "", true,
+    "b50de3a8509d4d8e2e4a43b925f6ced489df85cc6ebab7e6214e8519d86c3027",
+    "8125feac1b9a85c45ac85d39971f503b51ccd124d5ee02397c14ca0a981ca743",
+    "000000000000000000000000000000000000000000000009d311265e9a6ce7a6", true,
 };
 inline constexpr aurzola::security::StaleTipRecoveryPolicy MAINNET_STALE_TIP_RECOVERY{
     -1, "", "",

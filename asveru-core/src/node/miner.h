@@ -60,13 +60,14 @@ struct CBlockTemplate
 };
 
 // Explicit local, single-input stake generation. The wallet retains its keys.
-// This first native producer is isolated to regtest until the production
-// historical anchors, activation and Quantum Shield gates are qualified.
+// Mainnet production candidate requires the canonical history, synchronized tip
+// and a live peer. Final release remains subject to all qualification gates.
 using StakeInputSigner = std::function<bool(CMutableTransaction&, const Coin&)>;
 using StakeBlockSigner = std::function<bool(const uint256&, std::vector<unsigned char>&)>;
 std::optional<CBlock> CreateAsveruStakeBlock(Chainstate& chainstate,
     const COutPoint& prevout, const CPubKey& pubkey, uint32_t timestamp,
-    const StakeInputSigner& sign_input, const StakeBlockSigner& sign_block)
+    const StakeInputSigner& sign_input, const StakeBlockSigner& sign_block,
+    bool has_peer = false)
     EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
 
 /** Generate a new block, without valid proof-of-work */

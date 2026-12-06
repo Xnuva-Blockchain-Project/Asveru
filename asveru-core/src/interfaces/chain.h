@@ -122,6 +122,8 @@ public:
 
     //! Local native staking/custody bridge (Denzuve reference); remote clients cannot access chainstate directly.
     virtual ChainstateManager* localChainstateManager() { return nullptr; }
+    //! Local production staking readiness; query outside cs_main and wallet locks.
+    virtual bool hasLocalStakingPeer() { return false; }
 
     //! Get current chain height, not including genesis block (returns 0 if
     //! chain only contains genesis block, nullopt if chain does not contain

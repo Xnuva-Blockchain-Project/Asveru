@@ -218,42 +218,33 @@ BOOST_AUTO_TEST_CASE(ChainParams_SIGNET_sanity)
 }
 
 
-// TaoX experimental activation policy. This fixture does not enable mainnet.
+// Asveru-specific forward-only transition and seed boundary.
 BOOST_AUTO_TEST_CASE(taox_randomx_activation_boundary)
 {
     auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
 
     // Exercise actual mainnet candidate configuration, not an override.
-    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 19000);
+    BOOST_REQUIRE_EQUAL(params.randomx_activation_height, 180000);
     BOOST_REQUIRE_EQUAL(params.randomx_seed_epoch_length, 2048);
 
     using taox::consensus::PoWAlgorithm;
     using taox::consensus::SelectPoWAlgorithm;
     using taox::consensus::RandomXSeedHeight;
 
-    BOOST_CHECK_EQUAL(params.nRecoveryActivationHeight, 18000);
-    BOOST_REQUIRE(SelectPoWAlgorithm(params.nRecoveryActivationHeight, params));
-    BOOST_CHECK(*SelectPoWAlgorithm(params.nRecoveryActivationHeight, params) == PoWAlgorithm::Scrypt);
-    BOOST_CHECK(!RandomXSeedHeight(params.nRecoveryActivationHeight, params));
-
-    BOOST_REQUIRE(SelectPoWAlgorithm(18999, params));
-    BOOST_CHECK(*SelectPoWAlgorithm(18999, params) == PoWAlgorithm::Scrypt);
-
-    BOOST_REQUIRE(SelectPoWAlgorithm(19000, params));
-    BOOST_CHECK(*SelectPoWAlgorithm(19000, params) == PoWAlgorithm::RandomX);
-
-    BOOST_CHECK(!RandomXSeedHeight(18999, params));
-
-    for (int height : {19000, 19001, 21047}) {
+    BOOST_CHECK_EQUAL(params.nRecoveryActivationHeight, -1);
+    BOOST_REQUIRE(SelectPoWAlgorithm(179999, params));
+    BOOST_CHECK(*SelectPoWAlgorithm(179999, params) == PoWAlgorithm::Scrypt);
+    BOOST_CHECK(!RandomXSeedHeight(179999, params));
+    BOOST_REQUIRE(SelectPoWAlgorithm(180000, params));
+    BOOST_CHECK(*SelectPoWAlgorithm(180000, params) == PoWAlgorithm::RandomX);
+    for (int height : {180000, 180001, 182047}) {
         BOOST_REQUIRE(RandomXSeedHeight(height, params));
-        BOOST_CHECK_EQUAL(*RandomXSeedHeight(height, params), 18999);
+        BOOST_CHECK_EQUAL(*RandomXSeedHeight(height, params), 179999);
     }
-
-    BOOST_REQUIRE(RandomXSeedHeight(21048, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(21048, params), 21047);
-
-    BOOST_REQUIRE(RandomXSeedHeight(23096, params));
-    BOOST_CHECK_EQUAL(*RandomXSeedHeight(23096, params), 23095);
+    BOOST_REQUIRE(RandomXSeedHeight(182048, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(182048, params), 182047);
+    BOOST_REQUIRE(RandomXSeedHeight(184096, params));
+    BOOST_CHECK_EQUAL(*RandomXSeedHeight(184096, params), 184095);
 }
 
 BOOST_AUTO_TEST_CASE(taox_randomx_difficulty_continuity)

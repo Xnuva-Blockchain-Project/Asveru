@@ -547,6 +547,11 @@ class ChainImpl : public Chain
 public:
     explicit ChainImpl(NodeContext& node) : m_node(node) {}
     ChainstateManager* localChainstateManager() override { return m_node.chainman.get(); }
+    bool hasLocalStakingPeer() override
+    {
+        return m_node.connman && m_node.connman->GetNetworkActive() &&
+               m_node.connman->GetNodeCount(ConnectionDirection::Both) > 0;
+    }
     std::optional<int> getHeight() override
     {
         const int height{WITH_LOCK(::cs_main, return chainman().ActiveChain().Height())};

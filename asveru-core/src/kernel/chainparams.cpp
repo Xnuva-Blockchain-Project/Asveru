@@ -95,10 +95,11 @@ public:
         consensus.SegwitHeight = std::numeric_limits<int>::max();
         consensus.MinBIP9WarningHeight = std::numeric_limits<int>::max();
         DisableAllVersionBits(consensus);
-        // Do not inherit Aurzola's activation height or seed epoch.
-        // Native RandomX support is required; mainnet parameters need approval.
-        consensus.randomx_activation_height = -1;
-        consensus.randomx_seed_epoch_length = 0;
+        // Proposed coordinated development candidate: same forward boundary as cap.
+        // 2048 blocks per seed epoch (~2.84 days at 120 seconds).
+        // Mainnet deployment requires hybrid transition/difficulty qualification.
+        consensus.randomx_activation_height = main ? 180000 : -1;
+        consensus.randomx_seed_epoch_length = main ? 2048 : 0;
 
         consensus.powLimit = main
             ? uint256{"00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
@@ -122,7 +123,7 @@ public:
         consensus.fPowNoRetargeting = reg;
         consensus.enforce_BIP94 = false;
         consensus.nMinimumChainWork = main
-            ? uint256{"0000000000000000000000000000000000000000000000000000000000100001"}
+            ? uint256{"000000000000000000000000000000000000000000000009d311265e9a6ce7a6"}
             : reg ? uint256{} : uint256{"0000000000000000000000000000000000000000000000302f630a91c2ec0230"};
         consensus.defaultAssumeValid.SetNull();
 
