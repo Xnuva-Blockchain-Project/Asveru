@@ -1,0 +1,102 @@
+name: Asveru consolidated production delta
+on:
+  push:
+    branches: [development/asveru-profundus]
+    paths:
+      - '.github/workflows/asveru-production-delta.yml'
+      - 'asveru-core/**'
+      - 'programme/qualification/asveru/**'
+      - 'programme/modules/**'
+      - 'modules/localisation'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: asveru-production-delta-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  QT_QPA_PLATFORM: offscreen
+  BUILD_DIR: /tmp/asveru-production
+  SSL_PREFIX: /tmp/asveru-openssl
+jobs:
+  consolidated:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 180
+    steps:
+      - name: Install qualification toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build pkgconf python3 libevent-dev libboost-dev libsqlite3-dev libssl-dev openssl qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libgl-dev libqrencode-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact source and OpenSSL 3.5 provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git submodule update --init modules/localisation
+          test "$(git -C modules/localisation rev-parse HEAD)" = e78d15a0db30585363ff8e4363e07c20d72c1c45
+          mkdir -p "$SSL_PREFIX/lib" "$GITHUB_WORKSPACE/evidence"
+          ln -s /usr/include "$SSL_PREFIX/include"
+          ln -s "/usr/lib/$(gcc -dumpmachine)/libcrypto.so" "$SSL_PREFIX/lib/libcrypto.so"
+          ln -s "/usr/lib/$(gcc -dumpmachine)/libssl.so" "$SSL_PREFIX/lib/libssl.so"
+          git rev-parse HEAD | tee evidence/source-revision.txt
+          openssl version -a | tee evidence/openssl.txt
+          openssl list -signature-algorithms | tee evidence/signatures.txt
+          for alg in ML-DSA-44 ML-DSA-65 ML-DSA-87; do
+            grep -F "$alg" evidence/signatures.txt
+          done
+      - name: Configure every required production feature
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -G Ninja -S asveru-core -B "$BUILD_DIR" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DASVERU_PRODUCTION_QUALIFICATION=ON \
+            -DXNUVA_ENABLE_RANDOMX=ON -DAURZOLA_NATIVE_CPU_MINING=ON \
+            -DAURZOLA_ENABLE_QUANTUMSHIELD=ON \
+            -DENABLE_WALLET=ON -DBUILD_DAEMON=ON -DBUILD_CLI=ON \
+            -DBUILD_GUI=ON -DBUILD_WALLET_TOOL=ON -DBUILD_TESTS=ON \
+            -DBUILD_GUI_TESTS=ON -DBUILD_BITCOIN_BIN=ON -DBUILD_TX=ON -DBUILD_UTIL=ON \
+            -DENABLE_IPC=OFF -DXNUVA_SHARED_LOCALISATION=ON \
+            -DXNUVA_LEGACY_ARCHIVE_NAMES=OFF -DINSTALL_MAN=OFF -DWITH_CCACHE=OFF \
+            -DOPENSSL_ROOT_DIR="$SSL_PREFIX" \
+            -DOPENSSL_CRYPTO_LIBRARY="$SSL_PREFIX/lib/libcrypto.so" \
+            -DOPENSSL_SSL_LIBRARY="$SSL_PREFIX/lib/libssl.so" \
+            -DOPENSSL_INCLUDE_DIR="$SSL_PREFIX/include" 2>&1 | tee evidence/configure.log
+      - name: Fail fast before compilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B programme/qualification/asveru/production_preflight.py "$BUILD_DIR" --openssl-prefix "$SSL_PREFIX" | tee evidence/preflight.json
+      - name: Compile integrated client and test executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$BUILD_DIR" --parallel 2 2>&1 | tee evidence/build.log
+          for binary in asverud asveru-cli asveru-qt asveru-wallet; do
+            test -x "$BUILD_DIR/bin/$binary"
+            sha256sum "$BUILD_DIR/bin/$binary" >> evidence/binary-sha256.txt
+            ldd "$BUILD_DIR/bin/$binary" >> evidence/linkage.txt
+          done
+          grep -F libcrypto.so.3 evidence/linkage.txt
+      - name: Run only affected native production regression groups
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$BUILD_DIR/bin/test_bitcoin" \
+            --run_test=validation_tests/asveru_mainnet_cap_activation_parameters,validation_tests/asveru_quantumshield_activation_parameters,pow_tests/taox_randomx_activation_boundary,pow_tests/taox_randomx_difficulty_continuity,pow_tests/asveru_header_retarget_fast_slow_and_clamped,native_cpu_mining_tests,native_mainnet_mining_gate_tests,profundus_adapter_tests \
+            --catch_system_error=no --log_level=test_suite --report_level=detailed 2>&1 | tee evidence/native-delta.log
+      - name: Record qualification scope
+        run: |
+          printf '%s\n' 'PASS: integrated compilation and targeted native delta only.' 'Not a release approval: historical UTXO audit, native activation/ownership/automatic staking end-to-end tests, independent corroboration and live T620 Golden Standard remain required.' | tee evidence/scope.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asveru-production-delta-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: warn
