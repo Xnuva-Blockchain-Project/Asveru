@@ -170,8 +170,8 @@ public:
             base58Prefixes[EXT_SECRET_KEY] = {0x04,0x35,0x83,0x94};
         }
         // CashAddr is not Bech32. Preserve the legacy HRP in its own field.
-        // Bech32 and modern address policy remain a separate native review.
-        bech32_hrp.clear();
+        // Distinct network-specific witness namespaces; Base58/CashAddr unchanged.
+        bech32_hrp = main ? "asvr" : reg ? "asvrrt" : "asvrtest";
         m_hopium_cashaddr_prefix = main ? "hopium" : reg ? "hopereg" : "hopetest";
         fDefaultConsistencyChecks = reg;
         m_is_mockable_chain = reg;
