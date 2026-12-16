@@ -39,6 +39,8 @@ class WalletFrame;
 class WalletModel;
 #ifdef AURZOLA_NATIVE_CPU_MINING
 class CpuMiningPage;
+class AsveruStakingPage;
+class AsveruShieldPage;
 #endif
 class HelpMessageDialog;
 class ModalOverlay;
@@ -125,9 +127,16 @@ private:
     WalletFrame* walletFrame = nullptr;
 #ifdef AURZOLA_NATIVE_CPU_MINING
     std::unique_ptr<CpuMiningPage> m_cpu_mining;
+    std::unique_ptr<AsveruStakingPage> m_asveru_staking;
+    std::unique_ptr<AsveruShieldPage> m_asveru_shield;
     QStackedWidget* m_wallet_pages{nullptr};
     QAction* m_mining_action{nullptr};
+    QAction* m_staking_action{nullptr};
+    QAction* m_shield_action{nullptr};
     void gotoMiningPage();
+    void gotoStakingPage();
+    void gotoShieldPage();
+    void invalidateParticipationPages();
 #endif
 
     UnitDisplayStatusBarControl* unitDisplayControl = nullptr;

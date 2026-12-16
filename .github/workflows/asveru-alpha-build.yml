@@ -76,6 +76,10 @@ jobs:
           if [[ "$PLATFORM" != macos-arm64 ]]; then
             dpkg-query -W > evidence/packages.txt
           fi
+      - name: Verify Asveru artwork and native GUI source
+        run: |
+          set -euxo pipefail
+          python3 programme/release/verify-asveru-branding.py | tee evidence/branding-preflight.txt
       - name: Verify dependency infrastructure and C++20 cancellation
         run: |
           set -euxo pipefail

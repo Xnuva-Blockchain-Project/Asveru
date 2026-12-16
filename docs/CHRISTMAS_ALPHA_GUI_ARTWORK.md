@@ -1,21 +1,51 @@
-# ASV-REL-03 — provisional Christmas Alpha GUI branding
+# ASV-REL-04 — Roman artwork and Uminta-aligned GUI participation
 
-The Asveru (ASVR) ticker icon and 480 × 270 splash artwork from
-`ec3c4f257dc8040d055faf4433b778824c9cefc1` are retained byte-for-byte.
-The splash renders at 960 × 540 logical pixels; the status panel and its
-text rectangles leave a clear gap to the centred ALPHA label.
-Existing Qt resource aliases and their source filenames remain stable to
-avoid changing shared GUI consumers. They are not public application names.
+## Artwork
 
-The public Windows executable metadata, Linux desktop icon installation,
-macOS ARM64 bundle identity, icon resource, payment URI and build/help
-descriptions now refer to Asveru. The dormant Windows installer template
-also uses Asveru only; it remains disabled and is not an approved installer.
-The macOS resource is copied from the existing Asveru-branded ICNS blob.
-No protocol version, release version, historical identifier, monetary policy,
-activation parameter, shared module pin or validation rule has changed.
+Original Asveru-specific Roman copper mint illustration and matching copper
+"A" coin mark generated for the project. Source artwork replaces the
+provisional pixel graphics in active Qt resources. The 960 × 540 splash
+provides a clear bottom-left area for the existing startup panel. Application
+artwork retains alpha; Windows ICO and macOS ICNS contain multiple sizes.
+Old internal Qt aliases and previous provisional files are retained for
+compatibility/history. The source manifest remains ASVR.
 
-Run `python3 programme/release/verify-asveru-branding.py` for source and
-resource consistency checks. Native GUI rendering, Windows executable
-resource inspection, Linux installed desktop/icon inspection and relocated
-macOS portable bundle qualification are still required.
+The Asveru Windows resource, Linux desktop installation and macOS bundle
+metadata point to the Asveru artwork. Existing installer/bundle enablement
+gates have not been changed. Build/portable packaging and native GUI runtime
+inspection remain mandatory.
+
+## GUI participation
+
+The Uminta family navigation, staking and Quantum Shield icons and native
+Qt conventions are used. Asveru does not have Uminta's native staking and
+protected-payment RPC contracts. The Staking page uses Asveru's existing
+listunspent and generatestakeblock interfaces for a single explicit native
+stake attempt; it does not implement runtime automatic staking start/stop
+or protected staking. Continuous staking remains a startup opt-in via
+-stakingwallet. Do not represent a kernel miss as acceptance or promise
+rewards. Native eligibility, maturity and canonical gates remain authoritative.
+
+Quantum Shield status now reflects the compiled native verifier, validated
+active tip, existing witness/Shield schedule, provider availability and
+actual wallet RPC compilation. This read-only status change does not
+activate Shield or qualify any release. GUI actions are disabled unless
+the real native chain/build/provider prerequisites are satisfied. Receiving
+uses the existing getquantumshieldaddress RPC with a new fresh backup
+destination; spending uses decoderawtransaction, previewquantumshieldspend
+and submitquantumshieldspend with an explicit exact-output/fee confirmation
+and native tip-bound approval. Advanced payment requires a prepared unsigned
+transaction; protected balance inventory, ordinary destination/amount
+construction and protected staking are not implemented by this GUI delta.
+
+## Scope and qualification
+
+No changes to consensus parameters, activation heights, monetary policy,
+historical identifiers, mining eligibility predicates, wallet custody,
+protected validation or existing stake submission rules. The only node-side
+change is the read-only status RPC and its build-capability flag.
+Run python3 programme/release/verify-asveru-branding.py for source and
+asset checks. This is not a build, a live payment, a live stake or
+an independent review. Qualify Ubuntu first, inspect the actual GUI,
+then include Windows native runtime and relocated macOS portable checks
+in the consolidated release programme.

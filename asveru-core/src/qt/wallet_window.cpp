@@ -7,6 +7,7 @@
 #include <qt/wallet_window.h>
 #ifdef AURZOLA_NATIVE_CPU_MINING
 #include <qt/cpuminingdialog.h>
+#include <qt/asveru_participation.h>
 #endif
 
 #include <qt/currency_units.h>
@@ -247,6 +248,8 @@ BitcoinGUI::BitcoinGUI(interfaces::Node& node, const PlatformStyle *_platformSty
 BitcoinGUI::~BitcoinGUI()
 {
 #ifdef AURZOLA_NATIVE_CPU_MINING
+    m_asveru_shield.reset();
+    m_asveru_staking.reset();
     m_cpu_mining.reset();
 #endif
     // Unsubscribe from notifications from core
@@ -303,6 +306,18 @@ void BitcoinGUI::createActions()
     m_mining_action->setShortcut(QKeySequence(QStringLiteral("Alt+5")));
     tabGroup->addAction(m_mining_action);
     connect(m_mining_action, &QAction::triggered, this, &BitcoinGUI::gotoMiningPage);
+    m_staking_action = new QAction(platformStyle->SingleColorIcon(":/icons/tx_staked"), tr("&Staking"), this);
+    m_staking_action->setStatusTip(tr("Inspect eligible outputs and attempt native proof of stake"));
+    m_staking_action->setCheckable(true);
+    m_staking_action->setShortcut(QKeySequence(QStringLiteral("Alt+6")));
+    tabGroup->addAction(m_staking_action);
+    connect(m_staking_action, &QAction::triggered, this, &BitcoinGUI::gotoStakingPage);
+    m_shield_action = new QAction(platformStyle->SingleColorIcon(":/icons/tx_protected_stake"), tr("Quantum Shield"), this);
+    m_shield_action->setStatusTip(tr("Inspect native Quantum Shield status and protected wallet actions"));
+    m_shield_action->setCheckable(true);
+    m_shield_action->setShortcut(QKeySequence(QStringLiteral("Alt+7")));
+    tabGroup->addAction(m_shield_action);
+    connect(m_shield_action, &QAction::triggered, this, &BitcoinGUI::gotoShieldPage);
 #endif
 
 #ifdef ENABLE_WALLET
@@ -546,6 +561,9 @@ void BitcoinGUI::createActions()
         });
         connect(m_mask_values_action, &QAction::toggled, this, &BitcoinGUI::setPrivacy);
         connect(m_mask_values_action, &QAction::toggled, this, &BitcoinGUI::enableHistoryAction);
+#ifdef AURZOLA_NATIVE_CPU_MINING
+        connect(m_mask_values_action, &QAction::toggled, this, [this]{ invalidateParticipationPages(); });
+#endif
     }
 #endif // ENABLE_WALLET
 
@@ -662,6 +680,8 @@ void BitcoinGUI::createToolBars()
         toolbar->addAction(historyAction);
 #ifdef AURZOLA_NATIVE_CPU_MINING
         toolbar->addAction(m_mining_action);
+        toolbar->addAction(m_staking_action);
+        toolbar->addAction(m_shield_action);
 #endif
         overviewAction->setChecked(true);
 
@@ -692,8 +712,12 @@ void BitcoinGUI::setClientModel(ClientModel *_clientModel, interfaces::BlockAndH
 #ifdef AURZOLA_NATIVE_CPU_MINING
     if (!_clientModel) {
         if (m_wallet_pages) m_wallet_pages->setCurrentWidget(walletFrame);
+        m_asveru_shield.reset();
+        m_asveru_staking.reset();
         m_cpu_mining.reset();
         if (m_mining_action) m_mining_action->setEnabled(false);
+        if (m_staking_action) m_staking_action->setEnabled(false);
+        if (m_shield_action) m_shield_action->setEnabled(false);
     }
 #endif
     this->clientModel = _clientModel;
@@ -838,6 +862,7 @@ void BitcoinGUI::removeWallet(WalletModel* walletModel)
 {
 #ifdef AURZOLA_NATIVE_CPU_MINING
     if (m_cpu_mining) m_cpu_mining->requestStop();
+    invalidateParticipationPages();
 #endif
     if (!walletFrame) return;
 
@@ -862,7 +887,10 @@ void BitcoinGUI::setCurrentWallet(WalletModel* wallet_model)
 {
     if (!walletFrame || !m_wallet_controller) return;
 #ifdef AURZOLA_NATIVE_CPU_MINING
-    if (m_cpu_mining && walletFrame->currentWalletModel() != wallet_model) m_cpu_mining->requestStop();
+    if (walletFrame->currentWalletModel() != wallet_model) {
+        if (m_cpu_mining) m_cpu_mining->requestStop();
+        invalidateParticipationPages();
+    }
 #endif
     walletFrame->setCurrentWallet(wallet_model);
     for (int index = 0; index < m_wallet_selector->count(); ++index) {
@@ -884,6 +912,7 @@ void BitcoinGUI::removeAllWallets()
 {
 #ifdef AURZOLA_NATIVE_CPU_MINING
     if (m_cpu_mining) m_cpu_mining->requestStop();
+    invalidateParticipationPages();
 #endif
     if(!walletFrame)
         return;
@@ -900,6 +929,9 @@ void BitcoinGUI::setWalletActionsEnabled(bool enabled)
     historyAction->setEnabled(enabled && !isPrivacyModeActivated());
 #ifdef AURZOLA_NATIVE_CPU_MINING
     m_mining_action->setEnabled(enabled);
+    m_staking_action->setEnabled(enabled);
+    m_shield_action->setEnabled(enabled);
+    if (!enabled) invalidateParticipationPages();
     if (!enabled && m_wallet_pages) {
         m_wallet_pages->setCurrentWidget(walletFrame);
         overviewAction->setChecked(true);
@@ -1073,6 +1105,46 @@ void BitcoinGUI::gotoMiningPage()
     }
     m_mining_action->setChecked(true);
     m_wallet_pages->setCurrentWidget(m_cpu_mining.get());
+}
+
+void BitcoinGUI::invalidateParticipationPages()
+{
+    if (m_asveru_staking) m_asveru_staking->invalidate();
+    if (m_asveru_shield) m_asveru_shield->invalidate();
+}
+
+void BitcoinGUI::gotoStakingPage()
+{
+    if (!clientModel || !m_wallet_pages || !walletFrame || !walletFrame->currentWalletModel()) {
+        gotoOverviewPage();
+        return;
+    }
+    if (!m_asveru_staking) {
+        m_asveru_staking = std::make_unique<AsveruStakingPage>(m_node,
+            [this]{ return walletFrame->currentWalletModel(); },
+            [this]{ return isPrivacyModeActivated(); }, m_wallet_pages);
+        m_wallet_pages->addWidget(m_asveru_staking.get());
+    }
+    m_staking_action->setChecked(true);
+    m_wallet_pages->setCurrentWidget(m_asveru_staking.get());
+    m_asveru_staking->refresh();
+}
+
+void BitcoinGUI::gotoShieldPage()
+{
+    if (!clientModel || !m_wallet_pages || !walletFrame || !walletFrame->currentWalletModel()) {
+        gotoOverviewPage();
+        return;
+    }
+    if (!m_asveru_shield) {
+        m_asveru_shield = std::make_unique<AsveruShieldPage>(m_node,
+            [this]{ return walletFrame->currentWalletModel(); },
+            [this]{ return isPrivacyModeActivated(); }, m_wallet_pages);
+        m_wallet_pages->addWidget(m_asveru_shield.get());
+    }
+    m_shield_action->setChecked(true);
+    m_wallet_pages->setCurrentWidget(m_asveru_shield.get());
+    m_asveru_shield->refresh();
 }
 #endif
 
@@ -1419,6 +1491,8 @@ void BitcoinGUI::changeEvent(QEvent *e)
         historyAction->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/history")));
 #ifdef AURZOLA_NATIVE_CPU_MINING
         if (m_mining_action) m_mining_action->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/tx_mined")));
+        if (m_staking_action) m_staking_action->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/tx_staked")));
+        if (m_shield_action) m_shield_action->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/tx_protected_stake")));
 #endif
     }
 

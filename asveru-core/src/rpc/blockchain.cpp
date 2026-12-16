@@ -3534,47 +3534,79 @@ static RPCHelpMan getasveruissuance()
         }};
 }
 
-// Profundus development status only: no provider, wallet or consensus
-// integration is enabled by this RPC. Do not interpret it as a live network probe.
+// Read-only status of the existing native forward activation and provider.
+// This is not independent qualification or a wallet balance/eligibility query.
 static RPCHelpMan getquantumshieldinfo()
 {
     return RPCHelpMan{"getquantumshieldinfo",
-        "Returns the Quantum Shield integration status of this software build. This is not a network activation or wallet balance query.\n",
+        "Report the compiled native Quantum Shield verifier, validated active-chain activation, local provider and wallet RPC availability. This does not activate any consensus rule or qualify a release.\n",
         {},
         RPCResult{RPCResult::Type::OBJ, "", "", {
-            {RPCResult::Type::STR, "status", "Integration status of this build"},
-            {RPCResult::Type::BOOL, "candidate_modules_built", "Whether the candidate modules are included in this build"},
+            {RPCResult::Type::STR, "status", "Local integration and activation status"},
+            {RPCResult::Type::BOOL, "candidate_modules_built", "Whether the native verifier modules are compiled"},
             {RPCResult::Type::BOOL, "provider_available", "Whether the candidate ML-DSA provider is available locally (not a self-test or approval)"},
-            {RPCResult::Type::BOOL, "consensus_integrated", "Whether the build enforces Quantum Shield consensus"},
-            {RPCResult::Type::BOOL, "protected_receiving_enabled", "Whether this build supports protected receiving"},
-            {RPCResult::Type::BOOL, "protected_spending_enabled", "Whether this build supports protected spending"},
-            {RPCResult::Type::STR, "notice", "Important limitation of this development build"},
+            {RPCResult::Type::BOOL, "consensus_integrated", "Whether this build contains native enforcement"},
+            {RPCResult::Type::BOOL, "active", "Whether the validated active tip has reached the witness/Shield activation boundary"},
+            {RPCResult::Type::NUM, "height", "Validated active tip height, or -1"},
+            {RPCResult::Type::NUM, "activation_height", "Configured activation height"},
+            {RPCResult::Type::BOOL, "wallet_rpc_built", "Whether the existing protected wallet RPC implementation is compiled"},
+            {RPCResult::Type::BOOL, "protected_receiving_enabled", "Whether chain, provider and build prerequisites permit protected receiving; wallet eligibility and backup still required"},
+            {RPCResult::Type::BOOL, "protected_spending_enabled", "Whether chain, provider and build prerequisites permit protected spending; exact native approval and wallet eligibility still required"},
+            {RPCResult::Type::STR, "notice", "Important limitations of this status"},
         }},
         RPCExamples{HelpExampleCli("getquantumshieldinfo", "") + HelpExampleRpc("getquantumshieldinfo", "")},
-        [](const RPCHelpMan&, const JSONRPCRequest&) -> UniValue {
-            UniValue result{UniValue::VOBJ};
-            result.pushKV("status", "not_integrated");
+        [](const RPCHelpMan&, const JSONRPCRequest& request) -> UniValue {
+            auto& chainman=EnsureAnyChainman(request.context);
+            int height{-1};
+            int activation;
+            bool active{false}, synced{false};
+            {
+                LOCK(cs_main);
+                const auto& consensus=chainman.GetConsensus();
+                activation=consensus.quantumshield_activation_height;
+                const auto* tip=chainman.ActiveChain().Tip();
+                if(tip && tip->IsValid(BLOCK_VALID_SCRIPTS)) {
+                    height=tip->nHeight;
+                    active=consensus.QuantumShieldActiveAt(height) &&
+                        DeploymentActiveAt(*tip,chainman,Consensus::DEPLOYMENT_SEGWIT);
+                    synced=!chainman.IsInitialBlockDownload();
+                }
+            }
 #ifdef AURZOLA_ENABLE_QUANTUMSHIELD
-            result.pushKV("candidate_modules_built", true);
+            constexpr bool integrated{true};
             bool provider_available{false};
             try {
                 const profundus::pq::Provider provider;
-                provider_available = provider.ready();
-            } catch (...) {
-                // Availability probe only; do not misreport an exception as readiness.
+                provider_available=provider.ready();
+            } catch(...) {
+                // Provider availability is never assumed on failure.
             }
-            result.pushKV("provider_available", provider_available);
 #else
-            result.pushKV("candidate_modules_built", false);
-            result.pushKV("provider_available", false);
+            constexpr bool integrated{false};
+            constexpr bool provider_available{false};
 #endif
-            result.pushKV("consensus_integrated", false);
-            result.pushKV("protected_receiving_enabled", false);
-            result.pushKV("protected_spending_enabled", false);
-            result.pushKV("notice", "Quantum Shield is not active in this build. Existing wallet outputs are not made quantum-resistant by this software.");
+#ifdef ASVERU_NATIVE_SHIELD_WALLET_AVAILABLE
+            constexpr bool wallet_rpc_built{true};
+#else
+            constexpr bool wallet_rpc_built{false};
+#endif
+            active=active && integrated;
+            const bool wallet_ready=active && synced && provider_available && wallet_rpc_built;
+            UniValue result(UniValue::VOBJ);
+            result.pushKV("status", !integrated?"not_integrated":height<0?"tip_unavailable":
+                !active?"pending_activation":wallet_ready?"active":"active_local_prerequisites_pending");
+            result.pushKV("candidate_modules_built",integrated);
+            result.pushKV("provider_available",provider_available);
+            result.pushKV("consensus_integrated",integrated);
+            result.pushKV("active",active);
+            result.pushKV("height",height);
+            result.pushKV("activation_height",activation);
+            result.pushKV("wallet_rpc_built",wallet_rpc_built);
+            result.pushKV("protected_receiving_enabled",wallet_ready);
+            result.pushKV("protected_spending_enabled",wallet_ready);
+            result.pushKV("notice","Local status only; independent release qualification is separate. Existing ordinary outputs are not automatically quantum-resistant. Native protected wallet actions still require wallet eligibility, fresh backup or exact payment approval.");
             return result;
-        }
-    };
+        }};
 }
 
 void RegisterBlockchainRPCCommands(CRPCTable& t)
