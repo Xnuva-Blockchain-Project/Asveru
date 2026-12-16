@@ -99,8 +99,8 @@ SplashScreen::SplashScreen(const NetworkStyle* networkStyle)
             QStringLiteral("XNUVA Blockchain Project"));
     }
 
-    // Bottom-left panel, consistent across the wallet family.
-    const QRect statusPanel(18, 418, 410, 116);
+    // Bottom-left panel: leave a clear gap to the centred ALPHA artwork.
+    const QRect statusPanel(18, 418, 390, 116);
 
     painter.fillRect(
         statusPanel,
@@ -114,7 +114,7 @@ SplashScreen::SplashScreen(const NetworkStyle* networkStyle)
     painter.setPen(Qt::white);
 
     painter.drawText(
-        QRect(30, 424, 386, 23),
+        QRect(30, 424, 366, 23),
         Qt::AlignLeft | Qt::AlignVCenter,
         QStringLiteral("Version ") + versionText);
 
@@ -130,7 +130,7 @@ SplashScreen::SplashScreen(const NetworkStyle* networkStyle)
             : networkText;
 
     painter.drawText(
-        QRect(30, 449, 386, 20),
+        QRect(30, 449, 366, 20),
         Qt::AlignLeft | Qt::AlignVCenter,
         displayedNetwork);
 
@@ -253,7 +253,7 @@ void SplashScreen::paintEvent(QPaintEvent *event)
     painter.setPen(QColor(235, 245, 255));
 
     painter.drawText(
-        QRect(30, 472, 386, 56),
+        QRect(30, 472, 366, 56),
         Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
         curMessage);
 }

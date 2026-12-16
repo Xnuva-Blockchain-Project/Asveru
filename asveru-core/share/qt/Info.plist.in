@@ -7,11 +7,11 @@
 
   <key>LSArchitecturePriority</key>
   <array>
-    <string>x86_64</string>
+    <string>arm64</string>
   </array>
 
   <key>CFBundleIconFile</key>
-  <string>aurzola.icns</string>
+  <string>asveru.icns</string>
 
   <key>CFBundlePackageType</key>
   <string>APPL</string>
@@ -34,16 +34,19 @@
   <string>????</string>
 
   <key>CFBundleExecutable</key>
-  <string>Aurzola-Qt</string>
+  <string>asveru-qt</string>
 
   <key>CFBundleName</key>
-  <string>Aurzola-Qt</string>
+  <string>Asveru Core</string>
+
+  <key>CFBundleDisplayName</key>
+  <string>Asveru Core</string>
 
   <key>LSHasLocalizedDisplayName</key>
   <true/>
 
   <key>CFBundleIdentifier</key>
-  <string>org.xnuva.aurzola</string>
+  <string>org.xnuva.asveru</string>
 
   <key>CFBundleURLTypes</key>
   <array>
@@ -51,10 +54,10 @@
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>CFBundleURLName</key>
-      <string>org.xnuva.aurzola.payment</string>
+      <string>org.xnuva.asveru.payment</string>
       <key>CFBundleURLSchemes</key>
       <array>
-        <string>aurzola</string>
+        <string>asveru</string>
       </array>
     </dict>
   </array>
