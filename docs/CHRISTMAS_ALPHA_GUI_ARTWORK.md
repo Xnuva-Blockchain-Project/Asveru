@@ -1,5 +1,11 @@
 # ASV-REL-04 — Roman artwork and Uminta-aligned GUI participation
 
+## 17 December 2026 — Owner-approved distinctive artwork
+
+ASV-REL-04 artwork is superseded by the Roman aqueduct landscape (deep teal, ivory limestone and gold) and an architectural A emblem. Application icons use the same A as raised silver and gold relief on a metallic teal coin face. The new splash contains only permanent Asveru identity; its existing dynamic startup panel remains unchanged. The same approved coin artwork is packaged in all active platform icon variants. No functional, consensus, activation or wallet changes. The prior compilation is retained as scoped evidence, not a build of the new assets. Native runtime verification remains outstanding.
+
+## Previous ASV-REL-04 record (16 December 2026)
+
 ## Artwork
 
 Original Asveru-specific Roman copper mint illustration and matching copper

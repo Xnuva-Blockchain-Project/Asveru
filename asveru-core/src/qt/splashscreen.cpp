@@ -99,7 +99,7 @@ SplashScreen::SplashScreen(const NetworkStyle* networkStyle)
             QStringLiteral("XNUVA Blockchain Project"));
     }
 
-    // Bottom-left panel: leave a clear gap to the centred ALPHA artwork.
+    // Bottom-left startup panel: keep the permanent coin-specific artwork unobstructed.
     const QRect statusPanel(18, 418, 390, 116);
 
     painter.fillRect(
