@@ -1,0 +1,111 @@
+name: Asveru portable macOS packaging
+on:
+  push:
+    branches: [development/asv-rel-11-macos-portable]
+    paths:
+      - '.github/workflows/asveru-macos-portable.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_SHA: d2fc825f1a848997c24a0e897b959411259f8ed9
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retrieve exact approved binaries and build evidence
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 15
+          git diff --exit-code "$SOURCE_SHA" HEAD -- asveru-core modules
+          mkdir -p input evidence
+          gh api repos/"$GH_REPO"/actions/artifacts/17116404645/zip > input/original.zip
+          gh api repos/"$GH_REPO"/actions/artifacts/17115419971/zip > input/evidence.zip
+          (cd input; shasum -a 256 -c <<'EOF'
+          1e9bd69a31b38cabc047aa59ec237352adb980159605576e08d339b7509d04b8  original.zip
+          17e796ba52c5acdbf1ba2ad4a38f0236723bb8adea14cca779a1b98faf1cd895  evidence.zip
+          EOF
+          )
+          unzip -q input/original.zip -d input
+          unzip -q input/evidence.zip -d input/build-evidence
+          tar -xzf input/qualification-macos-arm64.tar.gz -C input
+          (cd input/qualification; shasum -a 256 -c SHA256SUMS)
+          grep -Fx "$SOURCE_SHA" input/build-evidence/source-sha.txt
+          cp input/qualification/SHA256SUMS evidence/original-SHA256SUMS
+          cp input/build-evidence/{source-sha,packages,runtime-dependencies}.txt evidence/
+          git rev-parse HEAD > evidence/packaging-source-sha.txt
+          printf '%s\n' 50051475177 > evidence/build-run-id.txt
+      - name: Restore matching runtime dependencies without compiling Asveru
+        run: |
+          set -euo pipefail
+          brew install --force-bottle llvm@21 qt@6 boost libevent sqlite zeromq qrencode
+          brew list --versions > evidence/packaging-packages.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          from subprocess import check_output
+          old = {s[0]: set(s[1:]) for l in Path("input/build-evidence/packages.txt").read_text().splitlines() if (s := l.split())}
+          for name in ("llvm@21", "qtbase", "boost", "libevent", "sqlite", "zeromq", "qrencode"):
+              active = Path(check_output(["brew", "--prefix", name], text=True).strip()).resolve(strict=True)
+              if active.parent.name != name or active.name not in old.get(name, set()):
+                  raise SystemExit(f"Runtime version mismatch: {name}: original={old.get(name)}, active={active}")
+              print(f"{name}: {active.name} matches build manifest")
+          PY
+      - name: Bundle and audit existing binaries
+        run: |
+          set -euo pipefail
+          python3 programme/release/package-macos.py input/qualification input/build-evidence/packages.txt portable/Asveru.app evidence
+      - name: Relocated runtime checks and archive
+        run: |
+          set -euo pipefail
+          DEST="$(mktemp -d "$RUNNER_TEMP/asveru-relocated.XXXXXX")"
+          ditto portable/Asveru.app "$DEST/Asveru.app"
+          APP="$DEST/Asveru.app"
+          codesign --verify --deep --strict "$APP"
+          mkdir "$DEST/home"
+          for name in asverud asveru-cli asveru-wallet asveru-qt; do
+            env -i HOME="$DEST/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+              DYLD_PRINT_LIBRARIES=1 QT_QPA_PLATFORM=cocoa \
+              "$APP/Contents/MacOS/$name" --version \
+              > "evidence/$name-version.txt" 2> "evidence/$name-loaded-libraries.txt"
+            grep -F "${SOURCE_SHA:0:12}" "evidence/$name-version.txt"
+            test -s "evidence/$name-loaded-libraries.txt"
+            if grep -E '/opt/homebrew/|/usr/local/|/Users/runner/work/_temp/asveru-(openssl|capnp)' "evidence/$name-loaded-libraries.txt"; then exit 1; fi
+          done
+          grep -F "$APP/Contents/PlugIns/platforms/libqcocoa.dylib" evidence/asveru-qt-loaded-libraries.txt
+          mkdir output
+          ditto -c -k --sequesterRsrc --keepParent "$APP" output/asveru-macos-arm64-portable.zip
+          CHECK="$(mktemp -d "$RUNNER_TEMP/asveru-archive-check.XXXXXX")"
+          ditto -x -k output/asveru-macos-arm64-portable.zip "$CHECK"
+          codesign --verify --deep --strict --verbose=2 "$CHECK/Asveru.app"
+          (cd "$CHECK/Asveru.app"; shasum -a 256 -c "$GITHUB_WORKSPACE/evidence/packaged-mach-o-SHA256SUMS")
+          (cd output; shasum -a 256 asveru-macos-arm64-portable.zip > SHA256SUMS)
+          cp output/SHA256SUMS evidence/portable-archive-SHA256SUMS
+          (cd input/qualification; shasum -a 256 -c SHA256SUMS)
+      - name: Upload packaging candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: asveru-portable-macos-arm64
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-macos-portable
+          path: evidence/
+          retention-days: 14
