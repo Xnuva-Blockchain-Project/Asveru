@@ -4,6 +4,7 @@ on:
     branches: [development/asv-rel-12-native-smoke]
     paths:
       - '.github/workflows/asveru-alpha-package.yml'
+      - 'programme/release/qualify-runtime.py'
   workflow_dispatch:
 permissions:
   contents: read
