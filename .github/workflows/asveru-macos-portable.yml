@@ -53,6 +53,40 @@ jobs:
         run: |
           set -euo pipefail
           brew install --force-bottle llvm@21 qt@6 boost libevent sqlite zeromq qrencode
+          # Restore the exact SQLite bottle from the build manifest, using
+          # Uminta's qualified historical-bottle restoration procedure.
+          SQLITE_SHA=886d8e4d904b3620857849082953f230e2851320c973516fa1e3343738c18b81
+          mkdir -p input/bottles
+          BOTTLE="$PWD/input/bottles/sqlite--3.55.0.arm64_sequoia.bottle.tar.gz"
+          test "$(brew --prefix)" = /opt/homebrew
+          grep -Eq '^sqlite 3\.55\.0([[:space:]]|$)' input/build-evidence/packages.txt
+          TOKEN="$(curl --fail --silent --show-error --retry 3 'https://ghcr.io/token?service=ghcr.io&scope=repository:homebrew/core/sqlite:pull' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+          echo "::add-mask::$TOKEN"
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer $TOKEN" \
+            "https://ghcr.io/v2/homebrew/core/sqlite/blobs/sha256:$SQLITE_SHA" -o "$BOTTLE"
+          unset TOKEN
+          printf '%s  %s\n' "$SQLITE_SHA" "$BOTTLE" | shasum -a 256 -c -
+          printf '%s  %s\n' "$SQLITE_SHA" "$(basename "$BOTTLE")" > evidence/sqlite-bottle-SHA256SUMS
+          export HOMEBREW_NO_INSTALL_UPGRADE=1
+          export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          QUARANTINE="$(mktemp -d "$RUNNER_TEMP/asveru-sqlite.XXXXXX")"
+          TARGET=/opt/homebrew/Cellar/sqlite/3.55.0
+          OPT=/opt/homebrew/opt/sqlite
+          brew unlink sqlite
+          if [[ -L "$OPT" ]]; then rm "$OPT"; fi
+          test ! -e "$OPT"
+          if [[ -e "$TARGET" || -L "$TARGET" ]]; then
+            test -d "$TARGET"
+            test ! -L "$TARGET"
+            test "$(cd "$TARGET" && pwd -P)" = "$TARGET"
+            mv "$TARGET" "$QUARANTINE/"
+          fi
+          test ! -e "$TARGET"
+          brew install --force-bottle --ignore-dependencies "$BOTTLE"
+          test -f "$TARGET/INSTALL_RECEIPT.json"
+          test "$(cd "$OPT" && pwd -P)" = "$TARGET"
+          printf 'RESTORED sqlite 3.55.0 %s\n' "$TARGET" > evidence/sqlite-bottle-restoration.txt
           brew list --versions > evidence/packaging-packages.txt
           python3 - <<'PY'
           from pathlib import Path
