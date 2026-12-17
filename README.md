@@ -1,9 +1,48 @@
-# Asveru — Profundus
+# Asveru (ASVR)
 
-Development project for the existing Hopium (HOPE) blockchain. Not a released client.
+An independent, decentralised cryptocurrency continuing the historical
+Hopium blockchain with hybrid proof-of-work and proof-of-stake,
+RandomX integration and a modern graphical wallet.
 
-Legacy source: https://github.com/Xnuva-Blockchain-Project/Hopium/tree/hope-repair-final-20260904
+Part of the [XNUVA Blockchain Project](https://europazeus.org/).
 
-Preserve genesis, history, ownership, transaction encoding and historical consensus. Strict 110,000,000 coin total issuance including existing premine; audit historical issuance before defining forward reward rules. No tail emission. No activation until independently qualified. Reuse shared Profundus modules from Denzuve/Aurzola, pinned to verified revisions. Preserve MIT notices and source history. GitHub-first; final native qualification on T620, including real-network acceptance, wallet credit, restart/recovery and 24–48h sustained operation.
+## Download — Alpha Release
 
-Status: historical Hopium and pinned Aurzola source imports completed; native wire and network-identity adaptation staged. Native consumers, activation parameters and production qualification remain incomplete. No production binaries or activation approved.
+**[Asveru Core v0.1.0-alpha](https://github.com/Xnuva-Blockchain-Project/Asveru/releases/tag/v0.1.0-alpha) · 17 December 2026**
+
+| Platform | Download |
+| --- | --- |
+| Ubuntu x86-64 | [Linux package](https://github.com/Xnuva-Blockchain-Project/Asveru/releases/download/v0.1.0-alpha/asveru-ubuntu-x86_64.tar.gz) |
+| Windows x86-64 | [Windows package](https://github.com/Xnuva-Blockchain-Project/Asveru/releases/download/v0.1.0-alpha/asveru-windows-x86_64.tar.gz) |
+| macOS Apple Silicon ARM64 | [Portable application](https://github.com/Xnuva-Blockchain-Project/Asveru/releases/download/v0.1.0-alpha/asveru-macos-arm64-portable.zip) |
+
+[Release notes](https://github.com/Xnuva-Blockchain-Project/Asveru/releases/tag/v0.1.0-alpha) · [SHA-256 checksums](https://github.com/Xnuva-Blockchain-Project/Asveru/releases/download/v0.1.0-alpha/SHA256SUMS)
+
+## Mainnet status
+
+RandomX V2, SegWit and Quantum Shield activation is scheduled at
+block 180,000. Operational protected transactions and live activation
+qualification remain outstanding.
+
+Historical blockchain balances and ownership are preserved.
+No compulsory coin swap is required.
+
+## Getting started
+
+Preserve original wallet backups and verify package checksums.
+See the release notes for outstanding alpha limitations.
+
+The macOS portable application is ad-hoc signed and not notarised.
+
+> Alpha software is experimental and not production-qualified.
+> Keep wallet backups and RPC credentials private.
+
+## Resources
+
+[Source code](https://github.com/Xnuva-Blockchain-Project/Asveru/tree/main/asveru-core) ·
+[Blockchain explorer](https://ezhscan.com/) ·
+[Report an issue](https://github.com/Xnuva-Blockchain-Project/Asveru/issues) ·
+[Licence](asveru-core/COPYING)
+
+[Historical Hopium repository](https://github.com/Xnuva-Blockchain-Project/Hopium) ·
+[Archived documentation](https://github.com/Xnuva-Blockchain-Project/Asveru/blob/7f072895f231d5947dde348c71093f264443367d/README.md)
