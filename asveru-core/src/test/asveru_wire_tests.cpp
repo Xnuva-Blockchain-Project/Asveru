@@ -1,3 +1,4 @@
+#include <asveru/headers_wire.h>
 // SPDX-License-Identifier: MIT
 #include <primitives/block.h>
 #include <primitives/transaction.h>
@@ -56,4 +57,46 @@ BOOST_AUTO_TEST_CASE(transaction_time_predicate)
     BOOST_CHECK(id2 == tx.GetHash());
     BOOST_CHECK_EQUAL(CTransaction(tx).nTime, 0U);
 }
+
+BOOST_AUTO_TEST_CASE(hopium_headers_envelope)
+{
+    CBlockHeader first;
+    first.nVersion = 1;
+    first.nNonce = 12345;
+
+    CBlockHeader second = first;
+    second.hashPrevBlock = first.GetHash();
+    second.nNonce = 67890;
+
+    DataStream wire;
+    std::vector<CBlock> sent{
+        CBlock(first), CBlock(second)
+    };
+
+    wire << TX_NO_WITNESS(sent);
+
+    BOOST_REQUIRE_EQUAL(ReadCompactSize(wire), 2U);
+
+    CBlockHeader decoded_first;
+    CBlockHeader decoded_second;
+
+    ReadAsveruHeaderEntry(wire, decoded_first);
+    ReadAsveruHeaderEntry(wire, decoded_second);
+
+    BOOST_CHECK(wire.empty());
+    BOOST_CHECK(decoded_first.GetHash() == first.GetHash());
+    BOOST_CHECK(decoded_second.GetHash() == second.GetHash());
+    BOOST_CHECK(decoded_second.hashPrevBlock ==
+                decoded_first.GetHash());
+
+    DataStream truncated;
+    truncated << first;
+    WriteCompactSize(truncated, 0);
+
+    BOOST_CHECK_THROW(
+        ReadAsveruHeaderEntry(truncated, decoded_first),
+        std::ios_base::failure
+    );
+}
+
 BOOST_AUTO_TEST_SUITE_END()
