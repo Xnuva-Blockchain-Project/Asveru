@@ -1,0 +1,123 @@
+name: Asveru native package smoke
+on:
+  push:
+    branches: [development/asv-rel-12-native-smoke]
+    paths:
+      - '.github/workflows/asveru-alpha-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-x86_64
+            runner: ubuntu-22.04
+            artifact: 17117515086
+            digest: 54d8406703356d4b243b38db7be4e7d2f40f255cc439f859844aa9c6569e949e
+            evidence: 17117255489
+            evidence_digest: 8d47b628a4ccd8f620c0036e398e550a3dc1e061b1963ee0f37ee2c2beea0a20
+          - platform: windows-x86_64
+            runner: windows-2025
+            artifact: 17118628058
+            digest: cacd7bbe7b29190e800368d8ef00b02e55542ddb3254a380910be7b7d83aab77
+            evidence: 17118554085
+            evidence_digest: fc7a56aa29e13e13d6af37cb1f3686087eadac15828ebf87e0ff41dbdb1d7e5f
+          - platform: macos-arm64
+            runner: macos-15
+            artifact: 17124115921
+            digest: 666500e17f9ad5998c70a8978e5578a867c55abbfc21cd1a42aff1f882a98e3e
+            evidence: 17124120924
+            evidence_digest: e3c0e9b9afa2585308d1cf5b81d8711b4a6498d338f1e801982dfe65546a3398
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PLATFORM: ${{ matrix.platform }}
+      ARTIFACT: ${{ matrix.artifact }}
+      DIGEST: ${{ matrix.digest }}
+      EVIDENCE_ARTIFACT: ${{ matrix.evidence }}
+      EVIDENCE_DIGEST: ${{ matrix.evidence_digest }}
+      BUILD_SOURCE: d2fc825f1a84
+      FULL_SOURCE: d2fc825f1a848997c24a0e897b959411259f8ed9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'x64' }}
+      - name: Retrieve immutable build and evidence
+        run: |
+          set -euxo pipefail
+          mkdir -p input/build-evidence evidence output
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > input/original.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$EVIDENCE_ARTIFACT/zip" > input/build-evidence.zip
+          python - <<'PY'
+          import hashlib, os, zipfile
+          from pathlib import Path
+          for name, digest, dest in (("original.zip","DIGEST","input"),("build-evidence.zip","EVIDENCE_DIGEST","input/build-evidence")):
+              p=Path("input")/name
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==os.environ[digest], name
+              with zipfile.ZipFile(p) as z:
+                  z.extractall(dest)
+          assert Path("input/build-evidence/source-sha.txt").read_text().strip()==os.environ["FULL_SOURCE"]
+          PY
+          if [[ "$PLATFORM" == macos-arm64 ]]; then
+            (cd input; shasum -a 256 -c SHA256SUMS)
+            ditto -x -k input/asveru-macos-arm64-portable.zip input
+            cp input/build-evidence/packaged-mach-o-SHA256SUMS evidence/
+            cp input/asveru-macos-arm64-portable.zip output/
+          else
+            tar -xzf "input/qualification-$PLATFORM.tar.gz" -C input
+            cp input/qualification/SHA256SUMS evidence/original-SHA256SUMS
+            cp "input/qualification-$PLATFORM.tar.gz" "output/asveru-$PLATFORM.tar.gz"
+          fi
+          cp input/build-evidence/source-sha.txt evidence/
+          git rev-parse HEAD > evidence/packaging-source-sha.txt
+      - name: Install Ubuntu runtime prerequisites
+        if: matrix.platform == 'ubuntu-x86_64'
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libevent-2.1-7 libevent-pthreads-2.1-7 libevent-extra-2.1-7 libsqlite3-0 libzmq5 libqrencode4 libqt6core6 libqt6gui6 libqt6widgets6 libqt6network6 libqt6dbus6 qt6-qpa-plugins xvfb xauth
+          for bin in input/qualification/asveru*; do ldd "$bin" | tee -a evidence/ldd.txt; done
+          if grep -q 'not found' evidence/ldd.txt; then exit 1; fi
+      - name: Native startup, shutdown, wallet utility and scheduled Shield checks
+        run: |
+          set -euxo pipefail
+          python programme/release/qualify-runtime.py prepare
+          if [[ "$PLATFORM" == ubuntu-x86_64 ]]; then
+            xvfb-run -a python programme/release/qualify-runtime.py run
+          else
+            python programme/release/qualify-runtime.py run
+          fi
+      - name: Collect final archives and SHA256
+        run: |
+          set -euxo pipefail
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          out=Path("output")
+          (out/"SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(out.iterdir())))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: alpha-package-${{ matrix.platform }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: alpha-runtime-evidence-${{ matrix.platform }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14
