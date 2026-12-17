@@ -126,7 +126,12 @@ public:
         };
         options.allow_stale_tip_recovery=context.args->GetBoolArg("-recoverstalemainnettip",false);
         ApplyArgsManOptions(*context.args,options);
-        auto t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
+        std::unique_ptr<CBlockTemplate> t;
+        try {
+            t=BlockAssembler{chain.ActiveChainstate(),context.mempool.get(),options}.CreateNewBlock();
+        } catch (const BlockTemplateNotReady&) {
+            return {}; // Lost readiness is no work, not a session fault.
+        }
         if (!t || stop.stop_requested() || chain.m_interrupt) return {};
         auto next=std::make_shared<Candidate>();
         next->block=t->block;

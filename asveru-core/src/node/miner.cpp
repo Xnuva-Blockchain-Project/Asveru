@@ -268,6 +268,8 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
         const bool has_peer = m_options.has_mining_peer && m_options.has_mining_peer();
         const bool loading = chainman.m_blockman.LoadingBlocks();
         const bool normal_ready = !loading && pindexPrev &&
+            pindexPrev->IsValid(BLOCK_VALID_SCRIPTS) &&
+            pindexPrev->GetBlockTime() >= GetTime() - 2 * 60 * 60 &&
             pindexPrev == chainman.m_best_header &&
             asveru::security::CanCreateProductionBlock(
                 asveru::security::MAINNET_CHAIN_IDENTITY_POLICY, pindexPrev,
@@ -277,9 +279,11 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
             asveru::security::MAINNET_STALE_TIP_RECOVERY, pindexPrev,
             chainman.m_best_header, loading, has_peer,
             m_options.allow_stale_tip_recovery, GetTime());
-        if (chainparams.GetChainType() != ChainType::MAIN ||
-            (!normal_ready && !recovery_ready)) {
-            throw std::runtime_error("Asveru: canonical historical chain evidence required for production block creation");
+        if (chainparams.GetChainType() != ChainType::MAIN) {
+            throw std::runtime_error("Asveru: production block creation unsupported on this network");
+        }
+        if (!normal_ready && !recovery_ready) {
+            throw BlockTemplateNotReady("Asveru: canonical historical chain evidence required for production block creation");
         }
     }
     assert(pindexPrev != nullptr);

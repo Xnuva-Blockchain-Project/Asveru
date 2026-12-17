@@ -3,6 +3,7 @@
 #include <asveru/mining_identity.h>
 #include <consensus/asveru_stake_validation.h>
 #include <streams.h>
+#include <kernel/chainparams.h>
 #include <hash.h>
 #include <boost/test/unit_test.hpp>
 #include <array>
@@ -10,6 +11,20 @@
 using namespace asveru::consensus;
 
 BOOST_AUTO_TEST_SUITE(asveru_hybrid_target_tests)
+BOOST_AUTO_TEST_CASE(mainnet_optional_bootstrap_hints)
+{
+    // BIP155 IPv4 network ID, address length, IPv4 bytes, big-endian port.
+    const std::vector<uint8_t> expected{
+        0x01, 0x04, 84, 247, 181, 132, 0x58, 0x08,
+        0x01, 0x04, 81, 130, 208, 151, 0x58, 0x08,
+    };
+    const auto main = CChainParams::Main();
+    const auto& seeds = main->FixedSeeds();
+    BOOST_CHECK_EQUAL_COLLECTIONS(seeds.begin(), seeds.end(), expected.begin(), expected.end());
+    BOOST_CHECK(main->DNSSeeds().empty());
+    BOOST_CHECK(CChainParams::TestNet()->FixedSeeds().empty());
+    BOOST_CHECK(CChainParams::RegTest({})->FixedSeeds().empty());
+}
 BOOST_AUTO_TEST_CASE(historical_reorganization_height_boundary)
 {
     Consensus::Params policy{};

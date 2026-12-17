@@ -5,7 +5,9 @@
 namespace asveru::security {
 // Reuse the qualified identity predicate, not Europa's chain anchors.
 // T620 native replay candidate: genesis through height 151084, issuance and restart passed.
-// Independent node corroboration is deferred, not passed; release requires it.
+// 2026-12-17: Node01, mail server and Contabo legacy nodes reported matching
+// genesis, block 1, buried anchor and anchor chainwork at common height 157973.
+// Native continuation and release remain unqualified.
 // This development candidate retains the identity, peer and IBD predicates.
 // It is not a stale-tip recovery authorization.
 inline constexpr aurzola::security::ChainIdentityPolicy MAINNET_CHAIN_IDENTITY_POLICY{

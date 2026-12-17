@@ -154,9 +154,16 @@ public:
         if (!CheckProofOfWork(genesis.GetPoWHash(), genesis.nBits, consensus))
             throw std::runtime_error("Hopium genesis Scrypt target mismatch");
 
-        // No inherited Europa bootstrap addresses. Import Hopium seeds separately.
+        // Optional BIP155 fixed-seed hints; ordinary peer discovery and validation
+        // remain authoritative. Never depend on a project-operated peer.
         vSeeds.clear();
         vFixedSeeds.clear();
+        if (main) {
+            vFixedSeeds = {
+                0x01, 0x04, 84, 247, 181, 132, 0x58, 0x08, // Contabo, TCP 22536
+                0x01, 0x04, 81, 130, 208, 151, 0x58, 0x08, // UK, TCP 22536
+            };
+        }
         base58Prefixes[PUBKEY_ADDRESS] = {40};
         base58Prefixes[SCRIPT_ADDRESS] = {41};
         // Existing shared encoder uses SCRIPT_ADDRESS2 for P2SH.
