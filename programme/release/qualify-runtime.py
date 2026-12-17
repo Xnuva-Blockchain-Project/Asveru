@@ -120,7 +120,11 @@ def run():
                             and chain["headers"] == 0 and chain["bestblockhash"] == GENESIS,
                             "unexpected mainnet genesis state")
                     shield = json.loads(command("asveru-cli", common + ["getquantumshieldinfo"], name + "-shield"))
-                    require(shield["activation_height"] == 180000 and shield["status"] == "pending_activation"
+                    # The isolated historical genesis is not a script-validated tip.
+                    # RPC must fail closed at this exact genesis, not claim activation.
+                    print(f"{name} Shield genesis status: {json.dumps(shield, sort_keys=True)}", flush=True)
+                    require(shield["activation_height"] == 180000 and shield["status"] == "tip_unavailable"
+                            and shield["height"] == -1 and shield["candidate_modules_built"] is True
                             and shield["active"] is False and shield["consensus_integrated"] is True
                             and shield["provider_available"] is True and shield["wallet_rpc_built"] is True
                             and shield["protected_receiving_enabled"] is False
