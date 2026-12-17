@@ -134,7 +134,7 @@ BOOST_FIXTURE_TEST_CASE(asveru_native_stake_producer_submission, AsveruStakeProd
     }
 }
 
-BOOST_FIXTURE_TEST_CASE(asveru_parent_view_rollback_is_disposable, TestChain100Setup)
+BOOST_FIXTURE_TEST_CASE(asveru_parent_view_rollback_is_disposable, AsveruStakeProductionSetup)
 {
     LOCK(cs_main);
     auto& manager = *Assert(m_node.chainman);

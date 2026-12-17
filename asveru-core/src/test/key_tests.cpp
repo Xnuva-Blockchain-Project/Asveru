@@ -24,14 +24,14 @@
 using namespace util::hex_literals;
 using util::ToString;
 
-static const std::string strSecret1 = "6Q75kaUxijrHzczhy1njQgTPNVYrBEwMFmEJcfysUPUWoNwtn1E";
-static const std::string strSecret2 = "6RLdUPfGrxKYUKTDJAc4xnoGF8sJXZZZQTKU4iyYp7V2EjrYzao";
-static const std::string strSecret1C = "QpyqyLnQwE8a1KshpEUrBX9Tjs1a4CWtQADikT41mtCSXQBtyq8x";
-static const std::string strSecret2C = "QvRdyu1w1VAquaShGmPnVF9CHPj2Mtii2XAWTSGbQwcgTTWsAq3Z";
-static const std::string addr1 = "F5kMK3c1DDKGr83B8qDQoU8AAt6XHJFDg9";
-static const std::string addr2 = "EvaUYvD3VjqLoN3q1R2B4jtoSQz2QTwrDv";
-static const std::string addr1C = "F4HpLW1g6Ww7Tw2r8nmtmqt4FgBJKLV3bq";
-static const std::string addr2C = "EsvEVz799LHJo1uUAgDYkcES5XDDhpvVxD";
+static const std::string strSecret1 = "6diHzCdBgiaswN4eK58j5veonHrsjAqUmEj4Kio9RyXEFiMrGVX";
+static const std::string strSecret2 = "6ewqi1oVpw48R4X9eDx4e2zgewBL5VTguvpDmmnpmhXjh9gozUQ";
+static const std::string strSecret1C = "Rs3FyUJiAJYXpwy5gmF6kjosUuR8u8QyYFadfdUgDEURVibS56vn";
+static const std::string strSecret2C = "RxV3z2YEEZaojCY59JA34Toc2S8bCpcoAcXRNchFrHtfRmqZN6Yz";
+static const std::string addr1 = "HVmyDhPjUJ6XkishHMDKiDkswueBaXtcGo";
+static const std::string addr2 = "HLc6TZzmkpcbhxtM9w25yVXXDSXgfzkQb2";
+static const std::string addr1C = "HUKSF9oQMbiNNXsNHJmogbWn2hixdLH9F3";
+static const std::string addr2C = "HHwrQdtsQR4ZhcjzKCDTfMs9rYkstt69D4";
 
 static const std::string strAddressBad = "1HV9Lc3sNHZxwj4Zk6fB38tEmBryq2cBiF";
 
@@ -41,13 +41,13 @@ BOOST_FIXTURE_TEST_SUITE(key_tests, BasicTestingSetup)
 BOOST_AUTO_TEST_CASE(key_test1)
 {
     CKey key1  = DecodeSecret(strSecret1);
-    BOOST_CHECK(key1.IsValid() && !key1.IsCompressed());
+    BOOST_REQUIRE(key1.IsValid() && !key1.IsCompressed());
     CKey key2  = DecodeSecret(strSecret2);
-    BOOST_CHECK(key2.IsValid() && !key2.IsCompressed());
+    BOOST_REQUIRE(key2.IsValid() && !key2.IsCompressed());
     CKey key1C = DecodeSecret(strSecret1C);
-    BOOST_CHECK(key1C.IsValid() && key1C.IsCompressed());
+    BOOST_REQUIRE(key1C.IsValid() && key1C.IsCompressed());
     CKey key2C = DecodeSecret(strSecret2C);
-    BOOST_CHECK(key2C.IsValid() && key2C.IsCompressed());
+    BOOST_REQUIRE(key2C.IsValid() && key2C.IsCompressed());
     CKey bad_key = DecodeSecret(strAddressBad);
     BOOST_CHECK(!bad_key.IsValid());
 
